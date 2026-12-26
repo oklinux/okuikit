@@ -241,11 +241,21 @@ struct _GtkTextBuffer {
     GtkTextMark *insert_mark;
     GtkTextMark *selection_mark;
     int modified;
+    int deser_can_tags;
 };
 
 struct _GtkTextTagTable {
     GObject parent_instance;
+    GList *tags;
 };
+struct _GtkTextTag {
+    GObject parent_instance;
+    char *name;
+    int priority;
+    GtkTextTagTable *table;
+    gpointer priv;
+};
+struct _GtkTextChildAnchor { int deleted; GList *widgets; };
 
 struct _GtkWidget {
     GObject parent_instance;

@@ -7365,6 +7365,7 @@ GtkTextBuffer *gtk_text_buffer_new(GtkTextTagTable *table) {
     text_buffer_ensure_cap(b, 16);
     b->text[0] = 0;
     b->len = 0;
+    b->deser_can_tags = 1;
     b->insert_mark = text_buffer_add_mark(b, "insert", 0, 0, 1);
     b->selection_mark = text_buffer_add_mark(b, "selection_bound", 0, 0, 0);
     return b;

@@ -4422,6 +4422,52 @@ static void test_round34_headless(void) {
     CHECK(rd && g_strcmp0(rd->text, "Recent") == 0, "recent chooser dialog new");
 }
 
+static void r35_tag_foreach(GtkTextTag *tag, gpointer d) { (void)tag; (*(int *)d)++; }
+static void test_round35_headless(void) {
+    GtkTextAttributes *ta = gtk_text_attributes_new();
+    CHECK(ta && gtk_text_attributes_get_type() != 0, "text attributes new/type");
+    GtkTextAttributes *ta2 = gtk_text_attributes_copy(ta);
+    gtk_text_attributes_copy_values(ta, ta2);
+    CHECK(ta2 != NULL && gtk_text_attributes_ref(ta2) == ta2, "text attributes copy/copy_values/ref");
+    gtk_text_attributes_unref(ta2); gtk_text_attributes_unref(ta2); gtk_text_attributes_unref(ta);
+    GtkTextTagTable *tt = gtk_text_tag_table_new();
+    CHECK(tt && gtk_text_tag_table_get_type() != 0 && gtk_text_tag_get_type() != 0, "text tag types");
+    GtkTextTag *tg1 = gtk_text_tag_new("bold"), *tg2 = gtk_text_tag_new("italic");
+    gtk_text_tag_table_add(tt, tg1); gtk_text_tag_table_add(tt, tg2);
+    CHECK(gtk_text_tag_table_get_size(tt) == 2 && gtk_text_tag_table_lookup(tt, "bold") == tg1, "text tag table add/lookup/size");
+    gtk_text_tag_set_priority(tg1, 10);
+    CHECK(gtk_text_tag_get_priority(tg1) == 10, "text tag priority");
+    int cnt = 0; gtk_text_tag_table_foreach(tt, r35_tag_foreach, &cnt);
+    CHECK(cnt == 2, "text tag table foreach");
+    gtk_text_tag_changed(tg1, TRUE);
+    CHECK(!gtk_text_tag_event(tg1, NULL, NULL, NULL), "text tag changed/event");
+    gtk_text_tag_table_remove(tt, tg1);
+    CHECK(gtk_text_tag_table_get_size(tt) == 1 && gtk_text_tag_table_lookup(tt, "bold") == NULL, "text tag table remove");
+    GtkTextChildAnchor *ca = gtk_text_child_anchor_new();
+    CHECK(ca && gtk_text_child_anchor_get_type() != 0 && gtk_text_child_anchor_get_widgets(ca) == NULL && !gtk_text_child_anchor_get_deleted(ca), "text child anchor");
+    GtkTextMark *mk = gtk_text_mark_new("my-mark", TRUE);
+    CHECK(mk && gtk_text_mark_get_type() != 0 && g_strcmp0(gtk_text_mark_get_name(mk), "my-mark") == 0 && gtk_text_mark_get_left_gravity(mk) && gtk_text_mark_get_buffer(mk) == NULL, "text mark new/getters");
+    GtkTextBuffer *b = gtk_text_buffer_new(tt);
+    gtk_text_buffer_set_text(b, "hello world", -1);
+    GtkTextIter st, en; gtk_text_buffer_get_bounds(b, &st, &en);
+    CHECK(!gtk_text_iter_starts_tag(&st, tg2), "text iter starts tag");
+    GdkAtom fmt = gtk_text_buffer_register_serialize_format(b, "text/plain", NULL, NULL, NULL);
+    CHECK(fmt != 0, "text serialize register format");
+    gsize len = 0; guint8 *data = gtk_text_buffer_serialize(b, b, fmt, &st, &en, &len);
+    CHECK(data && len == 11 && memcmp(data, "hello world", 11) == 0, "text buffer serialize");
+    gtk_text_buffer_set_text(b, "x", -1);
+    GtkTextIter it; gtk_text_buffer_get_start_iter(b, &it);
+    CHECK(gtk_text_buffer_deserialize(b, b, fmt, &it, data, len, NULL), "text buffer deserialize");
+    gchar *txt = gtk_text_buffer_get_text(b, &st, &en, FALSE);
+    CHECK(g_strcmp0(txt, "hello world") == 0, "text buffer deserialized text");
+    g_free(txt); g_free(data);
+    gtk_text_buffer_deserialize_set_can_create_tags(b, fmt, FALSE);
+    CHECK(!gtk_text_buffer_deserialize_get_can_create_tags(b, fmt), "text deserialize create tags");
+    gint nf = -1; gtk_text_buffer_get_serialize_formats(b, &nf);
+    CHECK(nf == 0 && gtk_text_buffer_get_deserialize_formats(b, &nf) == NULL, "text format lists empty");
+    gtk_text_buffer_unregister_serialize_format(b, fmt); gtk_text_buffer_unregister_deserialize_format(b, fmt);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4468,6 +4514,7 @@ int main(void) {
     test_round32_headless();
     test_round33_headless();
     test_round34_headless();
+    test_round35_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
