@@ -4948,6 +4948,15 @@ static void test_round51_headless(void) {
     CHECK(gtk_message_dialog_get_type() != 0 && gtk_message_dialog_get_image(NULL) == NULL, "message dialog getters");
 }
 
+static void test_round52_headless(void) {
+    GdkRectangle clip = { 0, 0, 0, 0 };
+    gtk_render_background_get_clip(NULL, 2, 3, 40, 50, &clip);
+    CHECK(gtk_get_major_version() == 3 && gtk_get_minor_version() == 24 && gtk_get_micro_version() == 41 && clip.x == 2 && clip.y == 3 && clip.width == 40 && clip.height == 50, "render clip and version");
+    gtk_render_background(NULL, NULL, 0, 0, 10, 10); gtk_render_frame(NULL, NULL, 0, 0, 10, 10); gtk_render_check(NULL, NULL, 0, 0, 10, 10); gtk_render_option(NULL, NULL, 0, 0, 10, 10); gtk_render_focus(NULL, NULL, 0, 0, 10, 10); gtk_render_arrow(NULL, NULL, 0, 0, 0, 10);
+    gtk_render_expander(NULL, NULL, 0, 0, 10, 10); gtk_render_handle(NULL, NULL, 0, 0, 10, 10); gtk_render_slider(NULL, NULL, 0, 0, 10, 10, GTK_ORIENTATION_HORIZONTAL); gtk_render_line(NULL, NULL, 0, 0, 1, 1); gtk_render_activity(NULL, NULL, 0, 0, 1, 1);
+    CHECK(gtk_render_icon_pixbuf(NULL, NULL, 0) == NULL && gtk_cairo_should_draw_window(NULL, NULL), "render null-safe");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -5007,6 +5016,7 @@ int main(void) {
     test_round47_headless();
     test_round49_headless();
     test_round51_headless();
+    test_round52_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

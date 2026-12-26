@@ -65,6 +65,7 @@ compat/gtk_interfaces_extra.c Round 47 替换占位：Scrollable 调整量与策
 compat/gtk_more_extra.c Round 48 替换占位：Actionable 动作名/目标值、GtkImage 各来源 setter、Viewport 调整量；Round 49 补齐 entry max length 与 widget accelerator 声明对应实现
 compat/gtk_state_extra.c Round 50 替换占位：GTK 版本/全局查询、GtkSettings 属性存储、CSS Section 引用计数与范围、StyleProvider 查询
 compat/gtk_widgetstate_extra.c Round 51 替换占位：WindowGroup、Box 打包/居中控件、Dialog 按钮、Frame/Toggle/Revealer/Orientable/SizeGroup/Calendar/LevelBar/Progress/Popover/HeaderBar/ShortcutLabel/Invisible/MountOperation/MessageDialog 状态
+compat/gtk_render_extra.c Round 52 替换占位：基于 cairo 的背景/边框/焦点/勾选/箭头/滑块/手柄/活动条等渲染原语
 compat/gtk_fontpaper_extra.c Round 31 扩展：字体选择器字体/字号/语言/预览/级别与 GtkPaperSize 尺寸/单位/边距/复制比较
 compat/gtk_internal.h  兼容层内部结构体与原型
 compat/examples/gtk_settings.c  标准 GTK3 API 设置中心示例
