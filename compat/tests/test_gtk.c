@@ -4878,6 +4878,28 @@ static void test_round46_headless(void) {
     CHECK(gtk_list_store_get_path(ls, &i1) != NULL, "list store reorder/swap/move");
 }
 
+static void test_round47_headless(void) {
+    GtkWidget *w = gtk_scrolled_window_new(NULL, NULL); GtkAdjustment *ha = gtk_adjustment_new(0, 0, 10, 1, 1, 1), *va = gtk_adjustment_new(0, 0, 10, 1, 1, 1);
+    gtk_scrollable_set_hadjustment((GtkScrollable *)w, ha); gtk_scrollable_set_vadjustment((GtkScrollable *)w, va); gtk_scrollable_set_hscroll_policy((GtkScrollable *)w, 1); gtk_scrollable_set_vscroll_policy((GtkScrollable *)w, 0);
+    GtkBorder bd; memset(&bd, 0x7f, sizeof(bd));
+    CHECK(gtk_scrollable_get_type() != 0 && gtk_scrollable_get_hadjustment((GtkScrollable *)w) == ha && gtk_scrollable_get_vadjustment((GtkScrollable *)w) == va && gtk_scrollable_get_border((GtkScrollable *)w, &bd) && bd.left == 0, "scrollable accessors");
+
+    GtkWidget *b = gtk_button_new(); gtk_buildable_set_name((GtkBuildable *)b, "my-button");
+    CHECK(gtk_buildable_get_type() != 0 && g_strcmp0(gtk_buildable_get_name((GtkBuildable *)b), "my-button") == 0 && gtk_buildable_construct_child((GtkBuildable *)b, NULL, "x") == NULL && gtk_buildable_get_internal_child((GtkBuildable *)b, NULL, "x") == NULL, "buildable name/child");
+    gtk_buildable_add_child((GtkBuildable *)b, NULL, NULL, NULL); gtk_buildable_parser_finished((GtkBuildable *)b, NULL); gtk_buildable_set_buildable_property((GtkBuildable *)b, NULL, "x", NULL); gtk_buildable_custom_finished((GtkBuildable *)b, NULL, NULL, "t", NULL); gtk_buildable_custom_tag_end((GtkBuildable *)b, NULL, NULL, "t", NULL);
+    CHECK(!gtk_buildable_custom_tag_start((GtkBuildable *)b, NULL, NULL, "t", NULL, NULL), "buildable custom tag");
+
+    GtkWidget *cc = gtk_color_chooser_widget_new(); GdkRGBA in = { 0.25, 0.5, 0.75, 0.5 }, out = { 0, 0, 0, 1 };
+    gtk_color_chooser_set_rgba((GtkColorChooser *)cc, &in); gtk_color_chooser_get_rgba((GtkColorChooser *)cc, &out); gtk_color_chooser_set_use_alpha((GtkColorChooser *)cc, TRUE);
+    CHECK(gtk_color_chooser_get_type() != 0 && gtk_color_chooser_widget_get_type() != 0 && out.red == 0.25 && out.green == 0.5 && out.blue == 0.75 && out.alpha == 0.5 && gtk_color_chooser_get_use_alpha((GtkColorChooser *)cc), "color chooser rgba");
+    gtk_color_chooser_add_palette((GtkColorChooser *)cc, GTK_ORIENTATION_HORIZONTAL, 1, 0, NULL);
+    GtkWidget *cd = gtk_color_chooser_dialog_new("Color", NULL);
+    CHECK(gtk_color_chooser_dialog_get_type() != 0 && cd != NULL, "color chooser dialog");
+
+    GtkWidget *pb = gtk_progress_bar_new(); gtk_progress_bar_set_inverted((GtkProgressBar *)pb, TRUE); gtk_progress_bar_set_ellipsize((GtkProgressBar *)pb, 2);
+    CHECK(!gtk_progress_bar_get_inverted((GtkProgressBar *)pb) && gtk_progress_bar_get_ellipsize((GtkProgressBar *)pb) == 2 && gtk_progress_bar_get_text((GtkProgressBar *)pb) == NULL && !gtk_progress_bar_get_show_text((GtkProgressBar *)pb), "progress bar accessors");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4934,6 +4956,7 @@ int main(void) {
     test_round42_headless();
     test_round43_headless();
     test_round46_headless();
+    test_round47_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

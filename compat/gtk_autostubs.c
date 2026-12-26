@@ -34,17 +34,6 @@ void gtk_box_reorder_child (GtkBox *box, GtkWidget *child, gint position) { }
 void gtk_box_set_baseline_position (GtkBox *box, GtkBaselinePosition position) { }
 void gtk_box_set_center_widget (GtkBox *box, GtkWidget *widget) { }
 void gtk_box_set_child_packing (GtkBox *box, GtkWidget *child, gboolean expand, gboolean fill, guint padding, GtkPackType pack_type) { }
-void gtk_buildable_add_child (GtkBuildable *buildable, GtkBuilder *builder, GObject *child, const gchar *type) { }
-GObject * gtk_buildable_construct_child (GtkBuildable *buildable, GtkBuilder *builder, const gchar *name) { return NULL; }
-void gtk_buildable_custom_finished (GtkBuildable *buildable, GtkBuilder *builder, GObject *child, const gchar *tagname, gpointer data) { }
-void gtk_buildable_custom_tag_end (GtkBuildable *buildable, GtkBuilder *builder, GObject *child, const gchar *tagname, gpointer *data) { }
-gboolean gtk_buildable_custom_tag_start (GtkBuildable *buildable, GtkBuilder *builder, GObject *child, const gchar *tagname, GMarkupParser *parser, gpointer *data) { return 0; }
-GObject * gtk_buildable_get_internal_child (GtkBuildable *buildable, GtkBuilder *builder, const gchar *childname) { return NULL; }
-const gchar * gtk_buildable_get_name (GtkBuildable *buildable) { return NULL; }
-GType gtk_buildable_get_type (void) { return 0; }
-void gtk_buildable_parser_finished (GtkBuildable *buildable, GtkBuilder *builder) { }
-void gtk_buildable_set_buildable_property (GtkBuildable *buildable, GtkBuilder *builder, const gchar *name, const GValue *value) { }
-void gtk_buildable_set_name (GtkBuildable *buildable, const gchar *name) { }
 gboolean gtk_cairo_should_draw_window (cairo_t *cr, GdkWindow *window) { return 0; }
 void gtk_cairo_transform_to_window (cairo_t *cr, GtkWidget *widget, GdkWindow *window) { }
 gint gtk_calendar_get_detail_height_rows (GtkCalendar *calendar) { return 0; }
@@ -55,16 +44,6 @@ void gtk_calendar_set_detail_width_chars (GtkCalendar *calendar, gint chars) { }
 GType gtk_check_button_get_type (void) { return 0; }
 const gchar* gtk_check_version (guint required_major, guint required_minor, guint required_micro) { return NULL; }
 GType gtk_color_button_get_type (void) { return 0; }
-void gtk_color_chooser_add_palette (GtkColorChooser *chooser, GtkOrientation orientation, gint colors_per_line, gint n_colors, GdkRGBA *colors) { }
-GType gtk_color_chooser_dialog_get_type (void) { return 0; }
-GtkWidget * gtk_color_chooser_dialog_new (const gchar *title, GtkWindow *parent) { return NULL; }
-void gtk_color_chooser_get_rgba (GtkColorChooser *chooser, GdkRGBA *color) { }
-GType gtk_color_chooser_get_type (void) { return 0; }
-gboolean gtk_color_chooser_get_use_alpha (GtkColorChooser *chooser) { return 0; }
-void gtk_color_chooser_set_rgba (GtkColorChooser *chooser, const GdkRGBA *color) { }
-void gtk_color_chooser_set_use_alpha (GtkColorChooser *chooser, gboolean use_alpha) { }
-GType gtk_color_chooser_widget_get_type (void) { return 0; }
-GtkWidget * gtk_color_chooser_widget_new (void) { return NULL; }
 GType gtk_combo_box_text_get_type (void) { return 0; }
 guint gtk_css_section_get_end_line (const GtkCssSection *section) { return 0; }
 guint gtk_css_section_get_end_position (const GtkCssSection *section) { return 0; }
@@ -209,13 +188,8 @@ GtkWidget * gtk_popover_new_from_model (GtkWidget *relative_to, GMenuModel *mode
 void gtk_popover_set_default_widget (GtkPopover *popover, GtkWidget *widget) { }
 GtkPageSetup *gtk_print_run_page_setup_dialog (GtkWindow *parent, GtkPageSetup *page_setup, GtkPrintSettings *settings) { return NULL; }
 void gtk_print_run_page_setup_dialog_async (GtkWindow *parent, GtkPageSetup *page_setup, GtkPrintSettings *settings, GtkPageSetupDoneFunc done_cb, gpointer data) { }
-PangoEllipsizeMode gtk_progress_bar_get_ellipsize (GtkProgressBar *pbar) { return 0; }
-gboolean gtk_progress_bar_get_inverted (GtkProgressBar *pbar) { return 0; }
 gdouble gtk_progress_bar_get_pulse_step (GtkProgressBar *pbar) { return 0; }
-gboolean gtk_progress_bar_get_show_text (GtkProgressBar *pbar) { return 0; }
-const gchar * gtk_progress_bar_get_text (GtkProgressBar *pbar) { return NULL; }
 GType gtk_progress_bar_get_type (void) { return 0; }
-void gtk_progress_bar_set_ellipsize (GtkProgressBar *pbar, PangoEllipsizeMode mode) { }
 void gtk_progress_bar_set_pulse_step (GtkProgressBar *pbar, gdouble fraction) { }
 void gtk_propagate_event (GtkWidget *widget, GdkEvent *event) { }
 GType gtk_radio_button_get_type (void) { return 0; }
@@ -250,16 +224,6 @@ guint gtk_revealer_get_transition_duration (GtkRevealer *revealer) { return 0; }
 GtkRevealerTransitionType gtk_revealer_get_transition_type (GtkRevealer *revealer) { return 0; }
 GType gtk_revealer_get_type (void) { return 0; }
 void gtk_rgb_to_hsv (gdouble r, gdouble g, gdouble b, gdouble *h, gdouble *s, gdouble *v) { }
-gboolean gtk_scrollable_get_border (GtkScrollable *scrollable, GtkBorder *border) { return 0; }
-GtkAdjustment *gtk_scrollable_get_hadjustment (GtkScrollable *scrollable) { return NULL; }
-GtkScrollablePolicy gtk_scrollable_get_hscroll_policy (GtkScrollable *scrollable) { return 0; }
-GType gtk_scrollable_get_type (void) { return 0; }
-GtkAdjustment *gtk_scrollable_get_vadjustment (GtkScrollable *scrollable) { return NULL; }
-GtkScrollablePolicy gtk_scrollable_get_vscroll_policy (GtkScrollable *scrollable) { return 0; }
-void gtk_scrollable_set_hadjustment (GtkScrollable *scrollable, GtkAdjustment *hadjustment) { }
-void gtk_scrollable_set_hscroll_policy (GtkScrollable *scrollable, GtkScrollablePolicy policy) { }
-void gtk_scrollable_set_vadjustment (GtkScrollable *scrollable, GtkAdjustment *vadjustment) { }
-void gtk_scrollable_set_vscroll_policy (GtkScrollable *scrollable, GtkScrollablePolicy policy) { }
 GType gtk_scrollbar_get_type (void) { return 0; }
 GtkWidget * gtk_scrollbar_new (GtkOrientation orientation, GtkAdjustment *adjustment) { return NULL; }
 GType gtk_search_bar_get_type (void) { return 0; }
