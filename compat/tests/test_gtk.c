@@ -4667,6 +4667,59 @@ static void test_round39_headless(void) {
     CHECK(gtk_app_chooser_button_get_type() != 0 && gtk_app_chooser_dialog_get_type() != 0 && gtk_app_chooser_get_type() != 0, "app chooser type ids");
 }
 
+static void test_round40_headless(void) {
+    GdkPixbuf *pb = (GdkPixbuf *)0x1111;
+    GtkWidget *im = gtk_image_new_from_pixbuf(pb);
+    CHECK(gtk_image_get_type() != 0 && gtk_image_get_storage_type((GtkImage *)im) == GTK_IMAGE_PIXBUF && gtk_image_get_pixbuf((GtkImage *)im) == pb, "image pixbuf storage");
+    GtkWidget *im2 = gtk_image_new_from_icon_name("folder", GTK_ICON_SIZE_BUTTON);
+    const gchar *nm = NULL; GtkIconSize sz = 0; gtk_image_get_icon_name((GtkImage *)im2, &nm, &sz);
+    CHECK(gtk_image_get_storage_type((GtkImage *)im2) == GTK_IMAGE_ICON_NAME && g_strcmp0(nm, "folder") == 0, "image icon name getter");
+    gtk_image_set_pixel_size((GtkImage *)im2, 32);
+    CHECK(gtk_image_get_pixel_size((GtkImage *)im2) == 32, "image pixel size getter");
+    GtkWidget *im3 = gtk_image_new_from_gicon((gpointer)0x2222, GTK_ICON_SIZE_MENU);
+    CHECK(gtk_image_get_gicon((GtkImage *)im3) == (gpointer)0x2222 && gtk_image_get_pixbuf((GtkImage *)im3) == NULL, "image gicon storage");
+    gtk_image_clear((GtkImage *)im3);
+    CHECK(gtk_image_get_storage_type((GtkImage *)im3) == GTK_IMAGE_EMPTY, "image clear storage");
+
+    GtkListStore *ls = gtk_list_store_new(2, G_TYPE_STRING, G_TYPE_STRING);
+    for (int i = 0; i < 4; i++) { GtkTreeIter it; gtk_list_store_insert_with_values(ls, &it, -1, 0, "icon", 1, "name", -1); }
+    GtkWidget *iv = gtk_icon_view_new_with_model((GtkTreeModel *)ls);
+    CHECK(gtk_icon_view_get_type() != 0 && gtk_icon_view_get_model((GtkIconView *)iv) == (GtkTreeModel *)ls, "icon view model");
+    gtk_icon_view_set_columns((GtkIconView *)iv, 2);
+    gtk_icon_view_set_item_width((GtkIconView *)iv, 64);
+    gtk_icon_view_set_spacing((GtkIconView *)iv, 4);
+    gtk_icon_view_set_row_spacing((GtkIconView *)iv, 5);
+    gtk_icon_view_set_column_spacing((GtkIconView *)iv, 7);
+    gtk_icon_view_set_margin((GtkIconView *)iv, 3);
+    gtk_icon_view_set_item_padding((GtkIconView *)iv, 2);
+    gtk_icon_view_set_selection_mode((GtkIconView *)iv, GTK_SELECTION_MULTIPLE);
+    gtk_icon_view_set_item_orientation((GtkIconView *)iv, GTK_ORIENTATION_HORIZONTAL);
+    gtk_icon_view_set_reorderable((GtkIconView *)iv, TRUE);
+    gtk_icon_view_set_activate_on_single_click((GtkIconView *)iv, TRUE);
+    gtk_icon_view_set_text_column((GtkIconView *)iv, 1);
+    gtk_icon_view_set_pixbuf_column((GtkIconView *)iv, 0);
+    CHECK(gtk_icon_view_get_columns((GtkIconView *)iv) == 2 && gtk_icon_view_get_item_width((GtkIconView *)iv) == 64 && gtk_icon_view_get_spacing((GtkIconView *)iv) == 4 && gtk_icon_view_get_row_spacing((GtkIconView *)iv) == 5 && gtk_icon_view_get_column_spacing((GtkIconView *)iv) == 7 && gtk_icon_view_get_margin((GtkIconView *)iv) == 3 && gtk_icon_view_get_item_padding((GtkIconView *)iv) == 2, "icon view layout getters");
+    CHECK(gtk_icon_view_get_selection_mode((GtkIconView *)iv) == GTK_SELECTION_MULTIPLE && gtk_icon_view_get_item_orientation((GtkIconView *)iv) == GTK_ORIENTATION_HORIZONTAL && gtk_icon_view_get_reorderable((GtkIconView *)iv) && gtk_icon_view_get_activate_on_single_click((GtkIconView *)iv), "icon view flags");
+    CHECK(gtk_icon_view_get_text_column((GtkIconView *)iv) == 1 && gtk_icon_view_get_pixbuf_column((GtkIconView *)iv) == 0 && gtk_icon_view_get_markup_column((GtkIconView *)iv) == -1 && gtk_icon_view_get_tooltip_column((GtkIconView *)iv) == -1, "icon view columns");
+    gtk_icon_view_select_all((GtkIconView *)iv);
+    GList *sel = gtk_icon_view_get_selected_items((GtkIconView *)iv);
+    GtkTreePath *p0 = gtk_tree_path_new_from_indices(0, -1);
+    CHECK(g_list_length(sel) == 4 && gtk_icon_view_path_is_selected((GtkIconView *)iv, p0), "icon view select all");
+    gtk_icon_view_unselect_path((GtkIconView *)iv, p0);
+    CHECK(!gtk_icon_view_path_is_selected((GtkIconView *)iv, p0), "icon view unselect path");
+    gtk_icon_view_select_path((GtkIconView *)iv, p0);
+    gtk_icon_view_set_cursor((GtkIconView *)iv, p0, NULL, FALSE);
+    GtkTreePath *cp = NULL; gtk_icon_view_get_cursor((GtkIconView *)iv, &cp, NULL);
+    CHECK(cp && gtk_tree_path_to_string(cp) && g_strcmp0(gtk_tree_path_to_string(cp), "0") == 0, "icon view cursor");
+    GtkTreePath *ip = gtk_icon_view_get_path_at_pos((GtkIconView *)iv, 3 + 10, 3 + 10);
+    CHECK(ip && gtk_tree_path_to_string(ip)[0] == '0', "icon view path at pos");
+    CHECK(gtk_icon_view_get_item_row((GtkIconView *)iv, p0) == 0 && gtk_icon_view_get_item_column((GtkIconView *)iv, p0) == 0, "icon view item row col");
+    gtk_icon_view_unselect_all((GtkIconView *)iv);
+    CHECK(gtk_icon_view_get_selected_items((GtkIconView *)iv) == NULL, "icon view unselect all");
+    gtk_icon_view_set_model((GtkIconView *)iv, NULL);
+    CHECK(gtk_icon_view_get_model((GtkIconView *)iv) == NULL, "icon view clear model");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4718,6 +4771,7 @@ int main(void) {
     test_round37_headless();
     test_round38_headless();
     test_round39_headless();
+    test_round40_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

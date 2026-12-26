@@ -582,6 +582,8 @@ struct _GtkWidget {
     guint accel_label_key; GdkModifierType accel_label_mods; gpointer accel_label_widget; gpointer accel_label_closure;
     GtkWidget *focus_child; GList *focus_chain; GtkAdjustment *focus_hadj, *focus_vadj; int resize_mode;
     char *ac_content_type, *ac_heading, *ac_default_text; int ac_show_default, ac_show_fallback, ac_show_other, ac_show_recommended, ac_show_all, ac_show_dialog_item, ac_show_default_item, ac_active_custom; gpointer ac_help_overlay; guint appwin_id; int appwin_show_menubar;
+    GdkPixbuf *img_pixbuf; gpointer img_gicon, img_anim, img_surface, img_icon_set; int img_storage, img_pixel_size2;
+    gpointer iv_model; GList *iv_selected; int iv_columns, iv_item_width, iv_spacing, iv_row_spacing, iv_col_spacing, iv_margin, iv_item_padding, iv_text_col, iv_markup_col, iv_pixbuf_col, iv_tooltip_col, iv_sel_mode, iv_orientation, iv_reorderable, iv_single_click, iv_cursor_row, iv_dest_row;
     gpointer rc_manager; GList *rc_filters, *rc_uris; gpointer rc_filter, rc_sort_func, rc_sort_data; char *rc_current_uri; int rc_limit, rc_local_only, rc_select_multiple, rc_show_icons, rc_show_not_found, rc_show_private, rc_show_tips, rc_sort_type, rc_show_numbers, rc_is_menu;
     gpointer cellview_model; gpointer cellview_row; GdkPixbuf *cellview_pixbuf; GdkRGBA cellview_bg; int cellview_fit, cellview_draw_sensitive; gpointer cell_layout_area; GList *cell_layout_cells;
     gpointer drag_src_targets, drag_dest_targets; guint drag_src_actions, drag_dest_actions, drag_src_mask; int drag_dest_flags, drag_dest_track, drag_dest_proxy;

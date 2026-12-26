@@ -5405,36 +5405,36 @@ static GtkWidget *image_alloc(const char *icon, const char *file) {
     }
     return w;
 }
-GtkWidget *gtk_image_new(void) { return image_alloc(NULL, NULL); }
+GtkWidget *gtk_image_new(void) { GtkWidget *w = image_alloc(NULL, NULL); w->img_storage = 0; return w; }
 GtkWidget *gtk_image_new_from_icon_name(const gchar *icon_name, GtkIconSize size) {
     (void)size;
-    return image_alloc(icon_name, NULL);
+    GtkWidget *w = image_alloc(icon_name, NULL); w->img_storage = 3; return w;
 }
-GtkWidget *gtk_image_new_from_file(const gchar *filename) { return image_alloc(NULL, filename); }
+GtkWidget *gtk_image_new_from_file(const gchar *filename) { GtkWidget *w = image_alloc(NULL, filename); w->img_storage = 1; w->img_pixbuf = NULL; return w; }
 GtkWidget *gtk_image_new_from_stock(const gchar *stock_id, GtkIconSize size) {
     (void)size;
-    return image_alloc(stock_id, NULL);
+    GtkWidget *w = image_alloc(stock_id, NULL); w->img_storage = 2; w->img_icon_set = NULL; return w;
 }
 void gtk_image_set_from_icon_name(GtkImage *image, const gchar *icon_name, GtkIconSize size) {
     GtkWidget *w = (GtkWidget *)image;
     (void)size;
-    if (w) { set_string(&w->icon_name, icon_name); okgtk_request_redraw(w); }
+    if (w) { set_string(&w->icon_name, icon_name); w->img_storage = 3; w->img_pixbuf = NULL; w->img_gicon = NULL; okgtk_request_redraw(w); }
 }
 void gtk_image_set_from_file(GtkImage *image, const gchar *filename) {
     GtkWidget *w = (GtkWidget *)image;
     if (!w) return;
     const char *base = filename ? strrchr(filename, '/') : NULL;
     base = base ? base + 1 : filename;
-    set_string(&w->text, base);
+    set_string(&w->text, base); w->img_storage = 1; w->img_pixbuf = NULL;
     okgtk_request_redraw(w);
 }
 void gtk_image_clear(GtkImage *image) {
     GtkWidget *w = (GtkWidget *)image;
-    if (w) { set_string(&w->icon_name, NULL); set_string(&w->text, NULL); okgtk_request_redraw(w); }
+    if (w) { set_string(&w->icon_name, NULL); set_string(&w->text, NULL); w->img_storage = 0; w->img_pixbuf = NULL; w->img_gicon = NULL; w->img_anim = NULL; w->img_surface = NULL; w->img_icon_set = NULL; okgtk_request_redraw(w); }
 }
 void gtk_image_set_pixel_size(GtkImage *image, gint pixel_size) {
     GtkWidget *w = (GtkWidget *)image;
-    if (w) { w->pixel_size = pixel_size > 0 ? pixel_size : 24; okgtk_request_redraw(w); }
+    if (w) { w->pixel_size = pixel_size > 0 ? pixel_size : 24; w->img_pixel_size2 = w->pixel_size; okgtk_request_redraw(w); }
 }
 
 /* ------------------------------------------------------------------ */
