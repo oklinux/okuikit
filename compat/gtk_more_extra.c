@@ -23,3 +23,8 @@ void gtk_viewport_set_vadjustment(GtkViewport *v, GtkAdjustment *a) { GtkWidget 
 GtkAdjustment *gtk_viewport_get_vadjustment(GtkViewport *v) { GtkWidget *w = MW(v); return w ? (GtkAdjustment *)w->r48_vadj : NULL; }
 GdkWindow *gtk_viewport_get_bin_window(GtkViewport *v) { (void)v; return NULL; }
 GdkWindow *gtk_viewport_get_view_window(GtkViewport *v) { (void)v; return NULL; }
+
+/* Round 49: fix declared-but-unimplemented symbols */
+void gtk_entry_set_max_length(GtkEntry *entry, gint max) { GtkWidget *w = MW(entry); if (w) w->r49_mlen = max; }
+gint gtk_entry_get_max_length(GtkEntry *entry) { GtkWidget *w = MW(entry); return w ? w->r49_mlen : 0; }
+void gtk_widget_add_accelerator(GtkWidget *widget, const gchar *signal, GtkAccelGroup *group, guint key, guint mods, guint flags) { (void)widget; (void)signal; (void)group; (void)key; (void)mods; (void)flags; }

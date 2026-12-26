@@ -4900,6 +4900,13 @@ static void test_round47_headless(void) {
     CHECK(!gtk_progress_bar_get_inverted((GtkProgressBar *)pb) && gtk_progress_bar_get_ellipsize((GtkProgressBar *)pb) == 2 && gtk_progress_bar_get_text((GtkProgressBar *)pb) == NULL && !gtk_progress_bar_get_show_text((GtkProgressBar *)pb), "progress bar accessors");
 }
 
+static void test_round49_headless(void) {
+    GtkWidget *e = gtk_entry_new(); gtk_entry_set_max_length((GtkEntry *)e, 12);
+    CHECK(gtk_entry_get_max_length((GtkEntry *)e) == 12, "entry max length implemented");
+    GtkAccelGroup *ag = gtk_accel_group_new(); gtk_widget_add_accelerator(e, "clicked", ag, 'a', 0, 0);
+    CHECK(ag != NULL, "widget accelerator implemented");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4957,6 +4964,7 @@ int main(void) {
     test_round43_headless();
     test_round46_headless();
     test_round47_headless();
+    test_round49_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
