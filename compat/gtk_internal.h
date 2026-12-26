@@ -181,6 +181,7 @@ struct _GtkListStore {
     int n_rows, cap_rows;
     int stamp;
     gpointer store_priv;
+    int sort_id; gpointer sort_func, default_sort_func;
 };
 
 struct _GtkCellRenderer {

@@ -4531,6 +4531,56 @@ static void test_round36_headless(void) {
     gtk_tree_path_free(p);
 }
 
+static void test_round37_headless(void) {
+    GtkListStore *ls = gtk_list_store_new(1, G_TYPE_STRING);
+    GtkTreeModel *m = (GtkTreeModel *)ls;
+    CHECK(gtk_tree_iter_get_type() != 0 && gtk_tree_sortable_get_type() != 0 && gtk_tree_model_filter_get_type() != 0 && gtk_tree_model_sort_get_type() != 0 && gtk_tree_drag_source_get_type() != 0 && gtk_tree_drag_dest_get_type() != 0, "tree model extra types");
+    GtkTreeIter it = { 0, 5 }; gtk_tree_iter_copy(&it);
+    GtkTreeIter *ic = gtk_tree_iter_copy(&it);
+    CHECK(ic && ic->row == 5, "tree iter copy"); gtk_tree_iter_free(ic);
+    gint sc = 0; GtkSortType so = GTK_SORT_DESCENDING;
+    gtk_tree_sortable_set_sort_column_id((GtkTreeSortable *)ls, 0, GTK_SORT_ASCENDING);
+    CHECK(gtk_tree_sortable_get_sort_column_id((GtkTreeSortable *)ls, &sc, &so) && sc == 0, "tree sortable set/get column");
+    gtk_tree_sortable_set_sort_func((GtkTreeSortable *)ls, 0, (gpointer)1, NULL, NULL);
+    CHECK(!gtk_tree_sortable_has_default_sort_func((GtkTreeSortable *)ls), "tree sortable func flags");
+    gtk_tree_sortable_set_default_sort_func((GtkTreeSortable *)ls, (gpointer)1, NULL, NULL);
+    CHECK(gtk_tree_sortable_has_default_sort_func((GtkTreeSortable *)ls), "tree sortable default func");
+    gtk_tree_sortable_sort_column_changed((GtkTreeSortable *)ls);
+    GtkTreeModel *fm = gtk_tree_model_filter_new(m, NULL);
+    CHECK(fm && gtk_tree_model_filter_get_model((GtkTreeModelFilter *)fm) == m && gtk_tree_model_get_n_columns(fm) == 1, "tree model filter new/get model");
+    gtk_tree_model_filter_set_visible_func((GtkTreeModelFilter *)fm, (gpointer)1, NULL, NULL);
+    gtk_tree_model_filter_set_visible_column((GtkTreeModelFilter *)fm, 0);
+    gtk_tree_model_filter_set_modify_func((GtkTreeModelFilter *)fm, 1, ls->types, (gpointer)1, NULL, NULL);
+    gtk_tree_model_filter_refilter((GtkTreeModelFilter *)fm); gtk_tree_model_filter_clear_cache((GtkTreeModelFilter *)fm);
+    GtkTreePath *p = gtk_tree_path_new_from_string("0");
+    GtkTreePath *cp = gtk_tree_model_filter_convert_child_path_to_path((GtkTreeModelFilter *)fm, p);
+    GtkTreePath *fp = gtk_tree_model_filter_convert_path_to_child_path((GtkTreeModelFilter *)fm, p);
+    CHECK(cp && fp && gtk_tree_path_compare(cp, p) == 0 && gtk_tree_path_compare(fp, p) == 0, "tree filter path convert");
+    gtk_tree_path_free(cp); gtk_tree_path_free(fp);
+    GtkTreeIter ci = { 0, 1 }, fi = { 0, 0 };
+    gtk_tree_model_filter_convert_child_iter_to_iter((GtkTreeModelFilter *)fm, &fi, &ci);
+    CHECK(fi.row == 1, "tree filter child iter to iter");
+    gtk_tree_model_filter_convert_iter_to_child_iter((GtkTreeModelFilter *)fm, &ci, &fi);
+    CHECK(ci.row == 1, "tree filter iter to child iter");
+    GtkTreeModel *sm = gtk_tree_model_sort_new_with_model(m);
+    CHECK(sm && gtk_tree_model_sort_get_model((GtkTreeModelSort *)sm) == m, "tree model sort new/get model");
+    gtk_tree_model_sort_clear_cache((GtkTreeModelSort *)sm);
+    gtk_tree_model_sort_reset_default_sort_func((GtkTreeModelSort *)sm);
+    CHECK(gtk_tree_model_sort_iter_is_valid((GtkTreeModelSort *)sm, &it), "tree sort iter valid");
+    cp = gtk_tree_model_sort_convert_child_path_to_path((GtkTreeModelSort *)sm, p);
+    fp = gtk_tree_model_sort_convert_path_to_child_path((GtkTreeModelSort *)sm, p);
+    CHECK(cp && fp, "tree sort path convert"); gtk_tree_path_free(cp); gtk_tree_path_free(fp);
+    gtk_tree_model_sort_convert_child_iter_to_iter((GtkTreeModelSort *)sm, &fi, &it);
+    CHECK(fi.row == 5, "tree sort child iter to iter");
+    gtk_tree_model_sort_convert_iter_to_child_iter((GtkTreeModelSort *)sm, &ci, &fi);
+    CHECK(ci.row == 5, "tree sort iter to child iter");
+    gtk_tree_path_free(p);
+    CHECK(gtk_tree_drag_source_row_draggable(NULL, NULL) && !gtk_tree_drag_source_drag_data_delete(NULL, NULL) && !gtk_tree_drag_source_drag_data_get(NULL, NULL, NULL), "tree drag source stubs");
+    CHECK(!gtk_tree_drag_dest_drag_data_received(NULL, NULL, NULL) && !gtk_tree_drag_dest_row_drop_possible(NULL, NULL, NULL), "tree drag dest stubs");
+    GtkTreeModel *dm = m; GtkTreePath *dp = p;
+    CHECK(!gtk_tree_get_row_drag_data(NULL, &dm, &dp) && gtk_tree_set_row_drag_data(NULL, m, NULL), "tree row drag data stubs");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4579,6 +4629,7 @@ int main(void) {
     test_round34_headless();
     test_round35_headless();
     test_round36_headless();
+    test_round37_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
