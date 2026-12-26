@@ -127,6 +127,7 @@ struct _GtkFileFilter {
     guint needed;
     gpointer custom_func, custom_data, custom_destroy;
 };
+typedef struct OkECompAction { int index; char *text; int markup; } OkECompAction;
 struct _GtkEntryCompletion {
     GtkTreeModel *model;
     int text_column;
@@ -134,6 +135,13 @@ struct _GtkEntryCompletion {
     int popup_completion;
     int inline_completion;
     int popup_set_width;
+    GtkWidget *entry;
+    char *prefix;
+    int inline_selection;
+    int popup_single_match;
+    gpointer match_func;
+    gpointer match_data;
+    GList *actions;
 };
 
 typedef struct OkGtkGridChild {

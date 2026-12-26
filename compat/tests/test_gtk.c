@@ -4084,6 +4084,47 @@ static void test_round26_headless(void) {
     CHECK(gtk_container_get_path_for_child(GTK_CONTAINER(box), a) == NULL, "container path null");
 }
 
+static void test_round27_headless(void) {
+    GtkEntryBuffer *b = gtk_entry_buffer_new("hello", -1);
+    CHECK(b && gtk_entry_buffer_get_type() != 0, "entry buffer new/type");
+    CHECK(strcmp(gtk_entry_buffer_get_text(b), "hello") == 0 && gtk_entry_buffer_get_bytes(b) == 5 && gtk_entry_buffer_get_length(b) == 5, "entry buffer text/bytes/length");
+    CHECK(gtk_entry_buffer_insert_text(b, 5, " world", 6) == 6 && strcmp(gtk_entry_buffer_get_text(b), "hello world") == 0, "entry buffer insert end");
+    CHECK(gtk_entry_buffer_insert_text(b, 0, ">>", 2) == 2 && strcmp(gtk_entry_buffer_get_text(b), ">>hello world") == 0, "entry buffer insert middle");
+    CHECK(gtk_entry_buffer_delete_text(b, 0, 2) == 2 && strcmp(gtk_entry_buffer_get_text(b), "hello world") == 0, "entry buffer delete");
+    CHECK(gtk_entry_buffer_delete_text(b, 5, 100) == 6 && strcmp(gtk_entry_buffer_get_text(b), "hello") == 0, "entry buffer delete clamp");
+    gtk_entry_buffer_set_max_length(b, 3);
+    CHECK(gtk_entry_buffer_get_max_length(b) == 3 && strcmp(gtk_entry_buffer_get_text(b), "hel") == 0, "entry buffer max truncate");
+    CHECK(gtk_entry_buffer_insert_text(b, 0, "xyz", 3) == 0, "entry buffer max blocks insert");
+    gtk_entry_buffer_set_text(b, "abcdef", 6);
+    CHECK(strcmp(gtk_entry_buffer_get_text(b), "abc") == 0, "entry buffer set_text max");
+    gtk_entry_buffer_emit_inserted_text(b, 0, "a", 1); gtk_entry_buffer_emit_deleted_text(b, 0, 1);
+    GtkEntryBuffer *b2 = gtk_entry_buffer_new(NULL, -1);
+    CHECK(strcmp(gtk_entry_buffer_get_text(b2), "") == 0, "entry buffer empty");
+    GtkWidget *e = gtk_entry_new();
+    GtkEntryCompletion *c = gtk_entry_completion_new_with_area(NULL);
+    CHECK(c && gtk_entry_completion_get_type() != 0, "entry completion type");
+    gtk_entry_set_completion((GtkEntry *)e, c);
+    CHECK(gtk_entry_completion_get_entry(c) == e && gtk_entry_get_completion((GtkEntry *)e) == c, "entry completion linkage");
+    gtk_entry_completion_set_inline_selection(c, TRUE);
+    CHECK(gtk_entry_completion_get_inline_selection(c), "entry completion inline selection");
+    CHECK(gtk_entry_completion_get_popup_single_match(c), "entry completion single match default");
+    gtk_entry_completion_set_popup_single_match(c, FALSE);
+    CHECK(!gtk_entry_completion_get_popup_single_match(c), "entry completion single match");
+    gtk_entry_completion_set_match_func(c, (gpointer)1, NULL, NULL);
+    gtk_entry_set_text((GtkEntry *)e, "hello");
+    gtk_entry_completion_complete(c);
+    CHECK(strcmp(gtk_entry_completion_get_completion_prefix(c), "") == 0, "entry completion complete/prefix");
+    gchar *cp = gtk_entry_completion_compute_prefix(c, "he");
+    CHECK(cp != NULL && cp[0] == '\0', "entry completion compute prefix");
+    g_free(cp);
+    gtk_entry_completion_insert_action_text(c, 0, "one");
+    gtk_entry_completion_insert_action_markup(c, 1, "<b>two</b>");
+    gtk_entry_completion_delete_action(c, 0);
+    gtk_entry_completion_insert_prefix(c);
+    gtk_entry_set_icon_tooltip_markup((GtkEntry *)e, GTK_ENTRY_ICON_SECONDARY, "<b>tip</b>");
+    CHECK(e->tooltip_markup && strcmp(e->tooltip_markup, "<b>tip</b>") == 0, "entry icon tooltip markup");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4122,6 +4163,7 @@ int main(void) {
     test_round24_headless();
     test_round25_headless();
     test_round26_headless();
+    test_round27_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

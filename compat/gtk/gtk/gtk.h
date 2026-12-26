@@ -3687,3 +3687,34 @@ void gtk_container_child_set_valist(GtkContainer *container, GtkWidget *child, c
 void gtk_container_child_get_valist(GtkContainer *container, GtkWidget *child, const gchar *first_property_name, va_list var_args);
 void gtk_container_child_notify(GtkContainer *container, GtkWidget *child, const gchar *child_property);
 void gtk_container_child_notify_by_pspec(GtkContainer *container, GtkWidget *child, gpointer pspec);
+
+/* Round 27: entry buffer / completion extras */
+typedef struct _GtkEntryBuffer GtkEntryBuffer;
+GType gtk_entry_buffer_get_type(void);
+GtkEntryBuffer *gtk_entry_buffer_new(const gchar *initial_text, gint n_initial_chars);
+const gchar *gtk_entry_buffer_get_text(GtkEntryBuffer *buffer);
+void gtk_entry_buffer_set_text(GtkEntryBuffer *buffer, const gchar *chars, gint n_chars);
+gsize gtk_entry_buffer_get_bytes(GtkEntryBuffer *buffer);
+guint gtk_entry_buffer_get_length(GtkEntryBuffer *buffer);
+gint gtk_entry_buffer_get_max_length(GtkEntryBuffer *buffer);
+void gtk_entry_buffer_set_max_length(GtkEntryBuffer *buffer, gint max_length);
+guint gtk_entry_buffer_insert_text(GtkEntryBuffer *buffer, guint position, const gchar *chars, gint n_chars);
+guint gtk_entry_buffer_delete_text(GtkEntryBuffer *buffer, guint position, gint n_chars);
+void gtk_entry_buffer_emit_inserted_text(GtkEntryBuffer *buffer, guint position, const gchar *chars, guint n_chars);
+void gtk_entry_buffer_emit_deleted_text(GtkEntryBuffer *buffer, guint position, guint n_chars);
+GType gtk_entry_completion_get_type(void);
+GtkEntryCompletion *gtk_entry_completion_new_with_area(GtkCellArea *area);
+GtkWidget *gtk_entry_completion_get_entry(GtkEntryCompletion *completion);
+void gtk_entry_completion_set_inline_selection(GtkEntryCompletion *completion, gboolean inline_selection);
+gboolean gtk_entry_completion_get_inline_selection(GtkEntryCompletion *completion);
+void gtk_entry_completion_set_popup_single_match(GtkEntryCompletion *completion, gboolean popup_single_match);
+gboolean gtk_entry_completion_get_popup_single_match(GtkEntryCompletion *completion);
+void gtk_entry_completion_set_match_func(GtkEntryCompletion *completion, gpointer func, gpointer func_data, gpointer func_notify);
+const gchar *gtk_entry_completion_get_completion_prefix(GtkEntryCompletion *completion);
+void gtk_entry_completion_complete(GtkEntryCompletion *completion);
+gchar *gtk_entry_completion_compute_prefix(GtkEntryCompletion *completion, const gchar *key);
+void gtk_entry_completion_insert_action_text(GtkEntryCompletion *completion, gint index_, const gchar *text);
+void gtk_entry_completion_insert_action_markup(GtkEntryCompletion *completion, gint index_, const gchar *markup);
+void gtk_entry_completion_delete_action(GtkEntryCompletion *completion, gint index_);
+void gtk_entry_completion_insert_prefix(GtkEntryCompletion *completion);
+void gtk_entry_set_icon_tooltip_markup(GtkEntry *entry, GtkEntryIconPosition icon_pos, const gchar *tooltip);

@@ -9806,6 +9806,7 @@ GtkEntryCompletion *gtk_entry_completion_new(void) {
     ec->popup_completion = 1;
     ec->inline_completion = 0;
     ec->popup_set_width = 1;
+    ec->popup_single_match = 1;
     return ec;
 }
 void gtk_entry_completion_set_model(GtkEntryCompletion *completion, GtkTreeModel *model) {
@@ -10323,7 +10324,7 @@ void gtk_file_chooser_button_set_width_chars(GtkFileChooserButton *button, gint 
 /* Round-6 API: entry completion and icons */
 void gtk_entry_set_completion(GtkEntry *entry, GtkEntryCompletion *completion) {
     GtkWidget *w = (GtkWidget *)entry;
-    if (w) w->entry_completion = completion;
+    if (w) { w->entry_completion = completion; if (completion) completion->entry = w; }
 }
 GtkEntryCompletion *gtk_entry_get_completion(GtkEntry *entry) {
     GtkWidget *w = (GtkWidget *)entry;
