@@ -5150,7 +5150,7 @@ GtkWidget *gtk_separator_new(GtkOrientation orientation) {
 /* ------------------------------------------------------------------ */
 /* Notebook                                                            */
 /* ------------------------------------------------------------------ */
-GtkWidget *gtk_notebook_new(void) { return gw_alloc(OKGTK_KIND_NOTEBOOK); }
+GtkWidget *gtk_notebook_new(void) { GtkWidget *n = gw_alloc(OKGTK_KIND_NOTEBOOK); if (n) { n->show_tabs = 1; n->show_border = 1; } return n; }
 static gint notebook_add_page(GtkNotebook *notebook, GtkWidget *child, GtkWidget *tab_label, const char *id, gboolean prepend) {
     GtkWidget *nb = (GtkWidget *)notebook;
     if (!nb || !child) return -1;
@@ -5245,10 +5245,10 @@ gint gtk_notebook_page_num(GtkNotebook *notebook, GtkWidget *child) {
         if (nb->pages[i].child == child) return i;
     return -1;
 }
-void gtk_notebook_set_show_tabs(GtkNotebook *notebook, gboolean show_tabs) { (void)notebook; (void)show_tabs; }
-void gtk_notebook_set_tab_pos(GtkNotebook *notebook, GtkPositionType pos) { (void)notebook; (void)pos; }
-void gtk_notebook_set_scrollable(GtkNotebook *notebook, gboolean scrollable) { (void)notebook; (void)scrollable; }
-void gtk_notebook_set_show_border(GtkNotebook *notebook, gboolean show_border) { (void)notebook; (void)show_border; }
+void gtk_notebook_set_show_tabs(GtkNotebook *notebook, gboolean show_tabs) { GtkWidget *n = (GtkWidget *)notebook; if (n) n->show_tabs = show_tabs ? 1 : 0; }
+void gtk_notebook_set_tab_pos(GtkNotebook *notebook, GtkPositionType pos) { GtkWidget *n = (GtkWidget *)notebook; if (n) n->tab_pos = pos; }
+void gtk_notebook_set_scrollable(GtkNotebook *notebook, gboolean scrollable) { GtkWidget *n = (GtkWidget *)notebook; if (n) n->scrollable = scrollable ? 1 : 0; }
+void gtk_notebook_set_show_border(GtkNotebook *notebook, gboolean show_border) { GtkWidget *n = (GtkWidget *)notebook; if (n) n->show_border = show_border ? 1 : 0; }
 void gtk_notebook_set_tab_label_text(GtkNotebook *notebook, GtkWidget *child, const gchar *tab_text) {
     GtkWidget *nb = (GtkWidget *)notebook;
     if (!nb || !child) return;

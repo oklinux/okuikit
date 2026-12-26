@@ -153,6 +153,9 @@ typedef struct OkGtkPage {
     GtkWidget *child;
     char *title;
     char *id;
+    GtkWidget *tab_label;
+    GtkWidget *menu_label;
+    int detachable, reorderable;
 } OkGtkPage;
 
 typedef struct OkGtkOption {
@@ -332,6 +335,7 @@ struct _GtkWidget {
     int range_inited;
     int dialog_default_response;
     int nb_current;
+    GtkPositionType tab_pos; int show_tabs, show_border, scrollable, nb_menu_popup; char *group_name; GtkWidget *action_widget;
     int width_chars;
     int pixel_size;
 

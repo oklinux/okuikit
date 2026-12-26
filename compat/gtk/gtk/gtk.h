@@ -3718,3 +3718,35 @@ void gtk_entry_completion_insert_action_markup(GtkEntryCompletion *completion, g
 void gtk_entry_completion_delete_action(GtkEntryCompletion *completion, gint index_);
 void gtk_entry_completion_insert_prefix(GtkEntryCompletion *completion);
 void gtk_entry_set_icon_tooltip_markup(GtkEntry *entry, GtkEntryIconPosition icon_pos, const gchar *tooltip);
+
+/* Round 28: GtkNotebook extras */
+GType gtk_notebook_get_type(void);
+gint gtk_notebook_insert_page(GtkNotebook *notebook, GtkWidget *child, GtkWidget *tab_label, gint position);
+gint gtk_notebook_append_page_menu(GtkNotebook *notebook, GtkWidget *child, GtkWidget *tab_label, GtkWidget *menu_label);
+gint gtk_notebook_prepend_page_menu(GtkNotebook *notebook, GtkWidget *child, GtkWidget *tab_label, GtkWidget *menu_label);
+gint gtk_notebook_insert_page_menu(GtkNotebook *notebook, GtkWidget *child, GtkWidget *tab_label, GtkWidget *menu_label, gint position);
+void gtk_notebook_detach_tab(GtkNotebook *notebook, GtkWidget *child);
+GtkWidget *gtk_notebook_get_tab_label(GtkNotebook *notebook, GtkWidget *child);
+void gtk_notebook_set_tab_label(GtkNotebook *notebook, GtkWidget *child, GtkWidget *tab_label);
+const gchar *gtk_notebook_get_tab_label_text(GtkNotebook *notebook, GtkWidget *child);
+GtkWidget *gtk_notebook_get_menu_label(GtkNotebook *notebook, GtkWidget *child);
+void gtk_notebook_set_menu_label(GtkNotebook *notebook, GtkWidget *child, GtkWidget *menu_label);
+const gchar *gtk_notebook_get_menu_label_text(GtkNotebook *notebook, GtkWidget *child);
+void gtk_notebook_set_menu_label_text(GtkNotebook *notebook, GtkWidget *child, const gchar *menu_text);
+gboolean gtk_notebook_get_scrollable(GtkNotebook *notebook);
+gboolean gtk_notebook_get_show_border(GtkNotebook *notebook);
+gboolean gtk_notebook_get_show_tabs(GtkNotebook *notebook);
+GtkPositionType gtk_notebook_get_tab_pos(GtkNotebook *notebook);
+gboolean gtk_notebook_get_tab_detachable(GtkNotebook *notebook, GtkWidget *child);
+void gtk_notebook_set_tab_detachable(GtkNotebook *notebook, GtkWidget *child, gboolean detachable);
+gboolean gtk_notebook_get_tab_reorderable(GtkNotebook *notebook, GtkWidget *child);
+void gtk_notebook_set_tab_reorderable(GtkNotebook *notebook, GtkWidget *child, gboolean reorderable);
+gint gtk_notebook_get_tab_hborder(GtkNotebook *notebook);
+gint gtk_notebook_get_tab_vborder(GtkNotebook *notebook);
+void gtk_notebook_set_group_name(GtkNotebook *notebook, const gchar *group_name);
+const gchar *gtk_notebook_get_group_name(GtkNotebook *notebook);
+GtkWidget *gtk_notebook_get_action_widget(GtkNotebook *notebook, GtkPackType pack_type);
+void gtk_notebook_set_action_widget(GtkNotebook *notebook, GtkWidget *widget, GtkPackType pack_type);
+gboolean gtk_notebook_reorder_child(GtkNotebook *notebook, GtkWidget *child, gint position);
+void gtk_notebook_popup_enable(GtkNotebook *notebook);
+void gtk_notebook_popup_disable(GtkNotebook *notebook);

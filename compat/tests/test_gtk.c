@@ -4125,6 +4125,44 @@ static void test_round27_headless(void) {
     CHECK(e->tooltip_markup && strcmp(e->tooltip_markup, "<b>tip</b>") == 0, "entry icon tooltip markup");
 }
 
+static void test_round28_headless(void) {
+    GtkWidget *nb = gtk_notebook_new();
+    GtkWidget *a = gtk_label_new("a"), *b = gtk_label_new("b"), *c = gtk_label_new("c");
+    CHECK(gtk_notebook_get_type() != 0 && gtk_notebook_get_show_tabs((GtkNotebook *)nb) && gtk_notebook_get_show_border((GtkNotebook *)nb), "notebook type/defaults");
+    gtk_notebook_append_page((GtkNotebook *)nb, a, NULL);
+    gtk_notebook_append_page((GtkNotebook *)nb, c, NULL);
+    CHECK(gtk_notebook_insert_page((GtkNotebook *)nb, b, NULL, 1) == 1 && gtk_notebook_get_nth_page((GtkNotebook *)nb, 1) == b, "notebook insert page");
+    CHECK(gtk_notebook_get_nth_page((GtkNotebook *)nb, 2) == c, "notebook insert shifts pages");
+    gtk_notebook_set_tab_label_text((GtkNotebook *)nb, a, "AA");
+    CHECK(g_strcmp0(gtk_notebook_get_tab_label_text((GtkNotebook *)nb, a), "AA") == 0, "notebook tab label text");
+    GtkWidget *tl = gtk_label_new("B tab"); gtk_notebook_set_tab_label((GtkNotebook *)nb, b, tl);
+    CHECK(gtk_notebook_get_tab_label((GtkNotebook *)nb, b) == tl && g_strcmp0(gtk_notebook_get_tab_label_text((GtkNotebook *)nb, b), "B tab") == 0, "notebook tab label widget");
+    gtk_notebook_set_menu_label_text((GtkNotebook *)nb, a, "A menu");
+    CHECK(g_strcmp0(gtk_notebook_get_menu_label_text((GtkNotebook *)nb, a), "A menu") == 0, "notebook menu label text");
+    GtkWidget *ml = gtk_label_new("B menu"); gtk_notebook_set_menu_label((GtkNotebook *)nb, b, ml);
+    CHECK(gtk_notebook_get_menu_label((GtkNotebook *)nb, b) == ml, "notebook menu label widget");
+    gtk_notebook_set_tab_detachable((GtkNotebook *)nb, a, TRUE);
+    CHECK(gtk_notebook_get_tab_detachable((GtkNotebook *)nb, a) && !gtk_notebook_get_tab_detachable((GtkNotebook *)nb, b), "notebook detachable");
+    gtk_notebook_set_tab_reorderable((GtkNotebook *)nb, c, TRUE);
+    CHECK(gtk_notebook_get_tab_reorderable((GtkNotebook *)nb, c) && !gtk_notebook_get_tab_reorderable((GtkNotebook *)nb, a), "notebook reorderable");
+    CHECK(gtk_notebook_reorder_child((GtkNotebook *)nb, c, 0) && gtk_notebook_get_nth_page((GtkNotebook *)nb, 0) == c, "notebook reorder child");
+    gtk_notebook_set_show_tabs((GtkNotebook *)nb, FALSE); gtk_notebook_set_show_border((GtkNotebook *)nb, FALSE);
+    gtk_notebook_set_scrollable((GtkNotebook *)nb, TRUE); gtk_notebook_set_tab_pos((GtkNotebook *)nb, GTK_POS_LEFT);
+    CHECK(!gtk_notebook_get_show_tabs((GtkNotebook *)nb) && !gtk_notebook_get_show_border((GtkNotebook *)nb) && gtk_notebook_get_scrollable((GtkNotebook *)nb) && gtk_notebook_get_tab_pos((GtkNotebook *)nb) == GTK_POS_LEFT, "notebook tab properties");
+    gtk_notebook_set_group_name((GtkNotebook *)nb, "grp");
+    CHECK(g_strcmp0(gtk_notebook_get_group_name((GtkNotebook *)nb), "grp") == 0, "notebook group name");
+    GtkWidget *act = gtk_button_new_with_label("+");
+    gtk_notebook_set_action_widget((GtkNotebook *)nb, act, GTK_PACK_END);
+    CHECK(gtk_notebook_get_action_widget((GtkNotebook *)nb, GTK_PACK_END) == act, "notebook action widget");
+    gtk_notebook_popup_enable((GtkNotebook *)nb); gtk_notebook_popup_disable((GtkNotebook *)nb);
+    CHECK(gtk_notebook_get_tab_hborder((GtkNotebook *)nb) == 0 && gtk_notebook_get_tab_vborder((GtkNotebook *)nb) == 0, "notebook tab borders");
+    gint n = gtk_notebook_get_n_pages((GtkNotebook *)nb);
+    gtk_notebook_detach_tab((GtkNotebook *)nb, b);
+    CHECK(gtk_notebook_get_n_pages((GtkNotebook *)nb) == n - 1 && gtk_notebook_page_num((GtkNotebook *)nb, b) == -1, "notebook detach tab");
+    gtk_notebook_append_page_menu((GtkNotebook *)nb, b, NULL, gtk_label_new("M"));
+    CHECK(gtk_notebook_get_menu_label((GtkNotebook *)nb, b) != NULL, "notebook append page menu");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4164,6 +4202,7 @@ int main(void) {
     test_round25_headless();
     test_round26_headless();
     test_round27_headless();
+    test_round28_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
