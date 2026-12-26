@@ -107,6 +107,8 @@ void g_object_set_data_full(GObject *object, const gchar *key, gpointer data, GD
 void g_object_weak_ref(GObject *object, void (*notify)(gpointer, GObject *), gpointer data);
 void g_object_notify(GObject *object, const gchar *property_name);
 gpointer g_object_get_qdata(GObject *object, GQuark quark);
+void g_object_set_qdata(GObject *object, GQuark quark, gpointer data);
+void g_object_set_qdata_full(GObject *object, GQuark quark, gpointer data, GDestroyNotify destroy);
 
 gulong g_signal_connect(gpointer instance, const gchar *detailed_signal, GCallback c_handler, gpointer data);
 gulong g_signal_connect_swapped(gpointer instance, const gchar *detailed_signal, GCallback c_handler, gpointer data);

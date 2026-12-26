@@ -247,6 +247,14 @@ gpointer g_object_get_qdata(GObject *object, GQuark quark) {
     const gchar *key = g_quark_to_string(quark);
     return key ? g_object_get_data(object, key) : NULL;
 }
+void g_object_set_qdata(GObject *object, GQuark quark, gpointer data) {
+    const gchar *key = g_quark_to_string(quark);
+    if (key) g_object_set_data(object, key, data);
+}
+void g_object_set_qdata_full(GObject *object, GQuark quark, gpointer data, GDestroyNotify destroy) {
+    const gchar *key = g_quark_to_string(quark);
+    if (key) g_object_set_data_full(object, key, data, destroy);
+}
 
 /* signals */
 gulong g_signal_connect_data(gpointer instance, const gchar *detailed_signal, GCallback c_handler,

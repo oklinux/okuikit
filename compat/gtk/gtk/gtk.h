@@ -2696,11 +2696,6 @@ gboolean gtk_text_view_im_context_filter_keypress(GtkTextView *text_view, gpoint
 void gtk_text_view_reset_im_context(GtkTextView *text_view);
 gpointer gtk_text_view_get_default_attributes(GtkTextView *text_view);
 
-#ifdef __cplusplus
-}
-#endif
-#endif
-
 /* Round 14: icon theme API */
 GType gtk_icon_source_get_type(void);
 GtkIconSource *gtk_icon_source_new(void);
@@ -5095,3 +5090,8 @@ void gtk_window_group_remove_window (GtkWindowGroup *window_group, GtkWindow *wi
 guint gtk_get_debug_flags(void);
 void gtk_module_init(gint *argc, gchar ***argv);
 void gtk_module_display_init(gpointer display);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
