@@ -60,6 +60,7 @@ compat/gtk_misc_extra.c Round 42 扩展：页面设置纸张与边距、位置�
 compat/gtk_autostubs.c Round 43 补齐：剩余公开 GTK3 API 名称的声明与轻量占位实现（GL/事件控制器/渲染/测试辅助/CSS/构建器/Native 等）
 compat/gtk_event_extra.c Round 44 替换占位：事件控制器（键盘/指针/滚动）持有的 widget、传播阶段、IM 上下文与滚动标志
 compat/gtk_gltest_extra.c Round 45 替换占位：GtkGLArea 属性状态、gtk_test 窗口/查找/文本/滑块/点击辅助
+compat/gtk_listflow_extra.c Round 46 替换占位：ListBox/FlowBox 选择与回调绑定、ListStore 批量/插入/移动/重排/交换
 compat/gtk_fontpaper_extra.c Round 31 扩展：字体选择器字体/字号/语言/预览/级别与 GtkPaperSize 尺寸/单位/边距/复制比较
 compat/gtk_internal.h  兼容层内部结构体与原型
 compat/examples/gtk_settings.c  标准 GTK3 API 设置中心示例

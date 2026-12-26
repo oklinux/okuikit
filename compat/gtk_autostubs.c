@@ -93,22 +93,6 @@ GType gtk_event_box_get_type (void) { return 0; }
 GType gtk_event_controller_key_get_type (void) { return 0; }
 gboolean gtk_false (void) { return 0; }
 GType gtk_fixed_get_type (void) { return 0; }
-void gtk_flow_box_bind_model (GtkFlowBox *box, GListModel *model, GtkFlowBoxCreateWidgetFunc create_widget_func, gpointer user_data, GDestroyNotify user_data_free_func) { }
-void gtk_flow_box_child_changed (GtkFlowBoxChild *child) { }
-GType gtk_flow_box_child_get_type (void) { return 0; }
-gboolean gtk_flow_box_child_is_selected (GtkFlowBoxChild *child) { return 0; }
-gboolean gtk_flow_box_get_activate_on_single_click (GtkFlowBox *box) { return 0; }
-guint gtk_flow_box_get_column_spacing (GtkFlowBox *box) { return 0; }
-guint gtk_flow_box_get_max_children_per_line (GtkFlowBox *box) { return 0; }
-guint gtk_flow_box_get_min_children_per_line (GtkFlowBox *box) { return 0; }
-guint gtk_flow_box_get_row_spacing (GtkFlowBox *box) { return 0; }
-GType gtk_flow_box_get_type (void) { return 0; }
-void gtk_flow_box_selected_foreach (GtkFlowBox *box, GtkFlowBoxForeachFunc func, gpointer data) { }
-void gtk_flow_box_set_activate_on_single_click (GtkFlowBox *box, gboolean single) { }
-void gtk_flow_box_set_filter_func (GtkFlowBox *box, GtkFlowBoxFilterFunc filter_func, gpointer user_data, GDestroyNotify destroy) { }
-void gtk_flow_box_set_hadjustment (GtkFlowBox *box, GtkAdjustment *adjustment) { }
-void gtk_flow_box_set_sort_func (GtkFlowBox *box, GtkFlowBoxSortFunc sort_func, gpointer user_data, GDestroyNotify destroy) { }
-void gtk_flow_box_set_vadjustment (GtkFlowBox *box, GtkAdjustment *adjustment) { }
 void gtk_frame_get_label_align (GtkFrame *frame, gfloat *xalign, gfloat *yalign) { }
 GtkWidget *gtk_frame_get_label_widget (GtkFrame *frame) { return NULL; }
 GtkShadowType gtk_frame_get_shadow_type (GtkFrame *frame) { return 0; }
@@ -164,30 +148,7 @@ gboolean gtk_level_bar_get_inverted (GtkLevelBar *self) { return 0; }
 GType gtk_level_bar_get_type (void) { return 0; }
 void gtk_level_bar_set_inverted (GtkLevelBar *self, gboolean inverted) { }
 GType gtk_link_button_get_type (void) { return 0; }
-void gtk_list_box_bind_model (GtkListBox *box, GListModel *model, GtkListBoxCreateWidgetFunc create_widget_func, gpointer user_data, GDestroyNotify user_data_free_func) { }
-void gtk_list_box_drag_highlight_row (GtkListBox *box, GtkListBoxRow *row) { }
-void gtk_list_box_drag_unhighlight_row (GtkListBox *box) { }
-GtkAdjustment *gtk_list_box_get_adjustment (GtkListBox *box) { return NULL; }
-GType gtk_list_box_get_type (void) { return 0; }
 void gtk_list_box_invalidate_headers (GtkListBox *box) { }
-GType gtk_list_box_row_get_type (void) { return 0; }
-gboolean gtk_list_box_row_is_selected (GtkListBoxRow *row) { return 0; }
-void gtk_list_box_selected_foreach (GtkListBox *box, GtkListBoxForeachFunc func, gpointer data) { }
-void gtk_list_box_set_adjustment (GtkListBox *box, GtkAdjustment *adjustment) { }
-void gtk_list_box_set_filter_func (GtkListBox *box, GtkListBoxFilterFunc filter_func, gpointer user_data, GDestroyNotify destroy) { }
-void gtk_list_box_set_header_func (GtkListBox *box, GtkListBoxUpdateHeaderFunc update_header, gpointer user_data, GDestroyNotify destroy) { }
-void gtk_list_box_set_sort_func (GtkListBox *box, GtkListBoxSortFunc sort_func, gpointer user_data, GDestroyNotify destroy) { }
-GType gtk_list_store_get_type (void) { return 0; }
-void gtk_list_store_insert_after (GtkListStore *list_store, GtkTreeIter *iter, GtkTreeIter *sibling) { }
-void gtk_list_store_insert_before (GtkListStore *list_store, GtkTreeIter *iter, GtkTreeIter *sibling) { }
-void gtk_list_store_insert_with_valuesv (GtkListStore *list_store, GtkTreeIter *iter, gint position, gint *columns, GValue *values, gint n_values) { }
-void gtk_list_store_move_after (GtkListStore *store, GtkTreeIter *iter, GtkTreeIter *position) { }
-void gtk_list_store_move_before (GtkListStore *store, GtkTreeIter *iter, GtkTreeIter *position) { }
-void gtk_list_store_reorder (GtkListStore *store, gint *new_order) { }
-void gtk_list_store_set_column_types (GtkListStore *list_store, gint n_columns, GType *types) { }
-void gtk_list_store_set_valist (GtkListStore *list_store, GtkTreeIter *iter, va_list var_args) { }
-void gtk_list_store_set_valuesv (GtkListStore *list_store, GtkTreeIter *iter, gint *columns, GValue *values, gint n_values) { }
-void gtk_list_store_swap (GtkListStore *store, GtkTreeIter *a, GtkTreeIter *b) { }
 GPermission *gtk_lock_button_get_permission (GtkLockButton *button) { return NULL; }
 GType gtk_lock_button_get_type (void) { return 0; }
 GtkWidget *gtk_lock_button_new (GPermission *permission) { return NULL; }

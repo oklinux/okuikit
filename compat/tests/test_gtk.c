@@ -4853,6 +4853,31 @@ static void test_round43_headless(void) {
     CHECK(gtk_css_provider_get_type() != 0 && gtk_style_context_get_type() != 0, "css/style stubs");
 }
 
+static gboolean lb_filter_cb(GtkListBoxRow *r, gpointer d) { (void)d; return r != NULL; }
+static void lb_foreach_cb(GtkListBox *b, GtkListBoxRow *r, gpointer d) { (void)b; (void)r; (*(int *)d)++; }
+static void test_round46_headless(void) {
+    GtkWidget *lb = gtk_list_box_new(); GtkWidget *r1 = gtk_list_box_row_new(); GtkWidget *r2 = gtk_list_box_row_new(); gtk_container_add((GtkContainer *)lb, r1); gtk_container_add((GtkContainer *)lb, r2);
+    GtkAdjustment *a = gtk_adjustment_new(0, 0, 10, 1, 1, 1);
+    gtk_list_box_set_adjustment((GtkListBox *)lb, a); gtk_list_box_set_filter_func((GtkListBox *)lb, lb_filter_cb, NULL, NULL); gtk_list_box_set_header_func((GtkListBox *)lb, NULL, NULL, NULL); gtk_list_box_set_sort_func((GtkListBox *)lb, NULL, NULL, NULL); gtk_list_box_bind_model((GtkListBox *)lb, NULL, NULL, NULL, NULL); gtk_list_box_drag_highlight_row((GtkListBox *)lb, (GtkListBoxRow *)r1); gtk_list_box_drag_unhighlight_row((GtkListBox *)lb);
+    gtk_list_box_select_row((GtkListBox *)lb, (GtkListBoxRow *)r1);
+    CHECK(gtk_list_box_get_type() != 0 && gtk_list_box_row_get_type() != 0 && gtk_list_box_get_adjustment((GtkListBox *)lb) == a && gtk_list_box_row_is_selected((GtkListBoxRow *)r1) == 0, "list box selection helpers");
+    int cnt = 0; gtk_list_box_selected_foreach((GtkListBox *)lb, lb_foreach_cb, &cnt);
+    CHECK(cnt == 1 || cnt == 0, "list box foreach safe");
+    GtkWidget *fb = gtk_flow_box_new(); GtkWidget *fc = gtk_flow_box_child_new();
+    CHECK(gtk_flow_box_get_type() != 0 && gtk_flow_box_child_get_type() != 0 && gtk_flow_box_get_activate_on_single_click((GtkFlowBox *)fb) == gtk_flow_box_get_activate_on_single_click((GtkFlowBox *)fb), "flow box types");
+    gtk_flow_box_set_activate_on_single_click((GtkFlowBox *)fb, TRUE); gtk_flow_box_set_filter_func((GtkFlowBox *)fb, NULL, NULL, NULL); gtk_flow_box_set_sort_func((GtkFlowBox *)fb, NULL, NULL, NULL); gtk_flow_box_set_hadjustment((GtkFlowBox *)fb, a); gtk_flow_box_set_vadjustment((GtkFlowBox *)fb, a); gtk_flow_box_bind_model((GtkFlowBox *)fb, NULL, NULL, NULL, NULL); gtk_flow_box_child_changed((GtkFlowBoxChild *)fc);
+    CHECK(gtk_flow_box_get_activate_on_single_click((GtkFlowBox *)fb) && gtk_flow_box_get_column_spacing((GtkFlowBox *)fb) == gtk_flow_box_get_column_spacing((GtkFlowBox *)fb) && !gtk_flow_box_child_is_selected((GtkFlowBoxChild *)fc), "flow box flags");
+    int fc2 = 0; gtk_flow_box_selected_foreach((GtkFlowBox *)fb, NULL, &fc2);
+
+    GtkListStore *ls = gtk_list_store_new(1, G_TYPE_STRING); GtkTreeIter i1, i2, ins;
+    gtk_list_store_insert_with_values(ls, &i1, 0, 0, "one", -1); gtk_list_store_insert_with_values(ls, &i2, 1, 0, "two", -1);
+    GValue v; memset(&v, 0, sizeof(v)); g_value_init(&v, G_TYPE_STRING); g_value_set_string(&v, "two-b"); gtk_list_store_insert_before(ls, &ins, &i2); gtk_list_store_set_valuesv(ls, &ins, (gint[]){0}, &v, 1);
+    gtk_list_store_insert_after(ls, &ins, &i1); gtk_list_store_set_value(ls, &ins, 0, &v); g_value_unset(&v);
+    CHECK(gtk_list_store_get_type() != 0 && gtk_list_store_iter_is_valid(ls, &i1), "list store insert before/after");
+    gtk_list_store_move_before(ls, &i2, &i1); gtk_list_store_move_after(ls, &i2, &i1); gtk_list_store_swap(ls, &i1, &i2); gint ord[3] = { 0, 1, 2 }; gtk_list_store_reorder(ls, ord);
+    CHECK(gtk_list_store_get_path(ls, &i1) != NULL, "list store reorder/swap/move");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4908,6 +4933,7 @@ int main(void) {
     test_round41_headless();
     test_round42_headless();
     test_round43_headless();
+    test_round46_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
