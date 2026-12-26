@@ -3472,3 +3472,91 @@ void gtk_tree_view_column_cell_set_cell_data(GtkTreeViewColumn *tree_column, Gtk
 gboolean gtk_tree_view_column_cell_is_visible(GtkTreeViewColumn *column);
 void gtk_tree_view_column_cell_get_size(GtkTreeViewColumn *column, const GdkRectangle *cell_area, gint *x_offset, gint *y_offset, gint *width, gint *height);
 gboolean gtk_tree_view_column_cell_get_position(GtkTreeViewColumn *column, GtkCellRenderer *cell_renderer, gint *x_offset, gint *width);
+
+/* Round 23: file chooser / file filter extras */
+typedef struct _GtkFileChooserNative GtkFileChooserNative;
+typedef guint GtkFileFilterFlags;
+#define GTK_FILE_FILTER_FILENAME (1 << 0)
+#define GTK_FILE_FILTER_URI (1 << 1)
+#define GTK_FILE_FILTER_DISPLAY_NAME (1 << 2)
+#define GTK_FILE_FILTER_MIME_TYPE (1 << 3)
+#define GTK_FILE_FILTER_CONTENTS (1 << 4)
+typedef struct _GtkFileFilterInfo {
+    GtkFileFilterFlags contains;
+    const gchar *filename;
+    const gchar *uri;
+    const gchar *display_name;
+    const gchar *mime_type;
+    gpointer contents;
+} GtkFileFilterInfo;
+GType gtk_file_chooser_get_type(void);
+GType gtk_file_chooser_dialog_get_type(void);
+GType gtk_file_chooser_button_get_type(void);
+GType gtk_file_chooser_widget_get_type(void);
+GType gtk_file_chooser_native_get_type(void);
+GType gtk_file_filter_get_type(void);
+guint gtk_file_chooser_error_quark(void);
+void gtk_file_chooser_add_choice(GtkFileChooser *chooser, const gchar *id, const gchar *label, const gchar **options, const gchar **option_labels);
+void gtk_file_chooser_remove_choice(GtkFileChooser *chooser, const gchar *id);
+gchar *gtk_file_chooser_get_choice(GtkFileChooser *chooser, const gchar *id);
+void gtk_file_chooser_set_choice(GtkFileChooser *chooser, const gchar *id, const gchar *option);
+gboolean gtk_file_chooser_add_shortcut_folder(GtkFileChooser *chooser, const gchar *folder, GError **error);
+gboolean gtk_file_chooser_add_shortcut_folder_uri(GtkFileChooser *chooser, const gchar *uri, GError **error);
+GSList *gtk_file_chooser_list_shortcut_folders(GtkFileChooser *chooser);
+GSList *gtk_file_chooser_list_shortcut_folder_uris(GtkFileChooser *chooser);
+gboolean gtk_file_chooser_remove_shortcut_folder(GtkFileChooser *chooser, const gchar *folder, GError **error);
+gboolean gtk_file_chooser_remove_shortcut_folder_uri(GtkFileChooser *chooser, const gchar *uri, GError **error);
+gboolean gtk_file_chooser_button_get_focus_on_click(GtkFileChooserButton *button);
+void gtk_file_chooser_button_set_focus_on_click(GtkFileChooserButton *button, gboolean focus_on_click);
+GtkFileChooserAction gtk_file_chooser_get_action(GtkFileChooser *chooser);
+void gtk_file_chooser_set_action(GtkFileChooser *chooser, GtkFileChooserAction action);
+gboolean gtk_file_chooser_get_create_folders(GtkFileChooser *chooser);
+void gtk_file_chooser_set_create_folders(GtkFileChooser *chooser, gboolean create_folders);
+gpointer gtk_file_chooser_get_current_folder_file(GtkFileChooser *chooser);
+gboolean gtk_file_chooser_set_current_folder_file(GtkFileChooser *chooser, gpointer file, GError **error);
+gchar *gtk_file_chooser_get_current_folder_uri(GtkFileChooser *chooser);
+gboolean gtk_file_chooser_set_current_folder_uri(GtkFileChooser *chooser, const gchar *uri);
+gboolean gtk_file_chooser_get_do_overwrite_confirmation(GtkFileChooser *chooser);
+void gtk_file_chooser_set_do_overwrite_confirmation(GtkFileChooser *chooser, gboolean do_overwrite_confirmation);
+GtkWidget *gtk_file_chooser_get_extra_widget(GtkFileChooser *chooser);
+void gtk_file_chooser_set_extra_widget(GtkFileChooser *chooser, GtkWidget *extra_widget);
+gpointer gtk_file_chooser_get_file(GtkFileChooser *chooser);
+gboolean gtk_file_chooser_set_file(GtkFileChooser *chooser, gpointer file, GError **error);
+GSList *gtk_file_chooser_get_files(GtkFileChooser *chooser);
+gpointer gtk_file_chooser_get_preview_file(GtkFileChooser *chooser);
+gchar *gtk_file_chooser_get_preview_filename(GtkFileChooser *chooser);
+gchar *gtk_file_chooser_get_preview_uri(GtkFileChooser *chooser);
+GtkWidget *gtk_file_chooser_get_preview_widget(GtkFileChooser *chooser);
+void gtk_file_chooser_set_preview_widget(GtkFileChooser *chooser, GtkWidget *preview_widget);
+gboolean gtk_file_chooser_get_preview_widget_active(GtkFileChooser *chooser);
+void gtk_file_chooser_set_preview_widget_active(GtkFileChooser *chooser, gboolean active);
+gboolean gtk_file_chooser_get_show_hidden(GtkFileChooser *chooser);
+void gtk_file_chooser_set_show_hidden(GtkFileChooser *chooser, gboolean show_hidden);
+gboolean gtk_file_chooser_get_use_preview_label(GtkFileChooser *chooser);
+void gtk_file_chooser_set_use_preview_label(GtkFileChooser *chooser, gboolean use_label);
+gchar *gtk_file_chooser_get_uri(GtkFileChooser *chooser);
+GSList *gtk_file_chooser_get_uris(GtkFileChooser *chooser);
+void gtk_file_chooser_set_uri(GtkFileChooser *chooser, const gchar *uri);
+void gtk_file_chooser_select_all(GtkFileChooser *chooser);
+void gtk_file_chooser_unselect_all(GtkFileChooser *chooser);
+gboolean gtk_file_chooser_select_file(GtkFileChooser *chooser, gpointer file, GError **error);
+void gtk_file_chooser_select_filename(GtkFileChooser *chooser, const gchar *filename);
+void gtk_file_chooser_select_uri(GtkFileChooser *chooser, const gchar *uri);
+void gtk_file_chooser_unselect_file(GtkFileChooser *chooser, gpointer file);
+void gtk_file_chooser_unselect_filename(GtkFileChooser *chooser, const gchar *filename);
+void gtk_file_chooser_unselect_uri(GtkFileChooser *chooser, const gchar *uri);
+GSList *gtk_file_chooser_list_filters(GtkFileChooser *chooser);
+void gtk_file_chooser_remove_filter(GtkFileChooser *chooser, GtkFileFilter *filter);
+GtkWidget *gtk_file_chooser_widget_new(GtkFileChooserAction action);
+GtkFileChooserNative *gtk_file_chooser_native_new(const gchar *title, GtkWindow *parent, GtkFileChooserAction action, const gchar *accept_label, const gchar *cancel_label);
+const gchar *gtk_file_chooser_native_get_accept_label(GtkFileChooserNative *native);
+void gtk_file_chooser_native_set_accept_label(GtkFileChooserNative *native, const gchar *accept_label);
+const gchar *gtk_file_chooser_native_get_cancel_label(GtkFileChooserNative *native);
+void gtk_file_chooser_native_set_cancel_label(GtkFileChooserNative *native, const gchar *cancel_label);
+gboolean gtk_file_filter_filter(GtkFileFilter *filter, const GtkFileFilterInfo *filter_info);
+GtkFileFilterFlags gtk_file_filter_get_needed(GtkFileFilter *filter);
+void gtk_file_filter_add_custom(GtkFileFilter *filter, GtkFileFilterFlags needed, gpointer func, gpointer data, gpointer notify);
+void gtk_file_filter_add_mime_type(GtkFileFilter *filter, const gchar *mime_type);
+void gtk_file_filter_add_pixbuf_formats(GtkFileFilter *filter);
+GtkFileFilter *gtk_file_filter_new_from_gvariant(gpointer variant);
+gpointer gtk_file_filter_to_gvariant(GtkFileFilter *filter);

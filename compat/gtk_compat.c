@@ -10265,14 +10265,13 @@ gboolean gtk_file_chooser_get_local_only(GtkFileChooser *chooser) {
     return w ? (w->chooser_local_only ? TRUE : FALSE) : FALSE;
 }
 void gtk_file_chooser_add_filter(GtkFileChooser *chooser, GtkFileFilter *filter) {
-    (void)chooser; (void)filter;
+    GtkWidget *w = (GtkWidget *)chooser; if (w && filter) w->chooser_filters = g_list_append(w->chooser_filters, filter);
 }
 void gtk_file_chooser_set_filter(GtkFileChooser *chooser, GtkFileFilter *filter) {
-    (void)chooser; (void)filter;
+    GtkWidget *w = (GtkWidget *)chooser; if (w) w->chooser_filter = filter;
 }
 GtkFileFilter *gtk_file_chooser_get_filter(GtkFileChooser *chooser) {
-    (void)chooser;
-    return NULL;
+    GtkWidget *w = (GtkWidget *)chooser; return w ? w->chooser_filter : NULL;
 }
 GtkFileFilter *gtk_file_filter_new(void) { return g_malloc0(sizeof(GtkFileFilter)); }
 void gtk_file_filter_set_name(GtkFileFilter *filter, const gchar *name) {

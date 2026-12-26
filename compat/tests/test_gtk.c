@@ -1911,7 +1911,7 @@ static void test_round6_headless(void) {
     g_slist_free_full(fns, g_free);
     gtk_file_chooser_add_filter((GtkFileChooser *)fcd, ff);
     gtk_file_chooser_set_filter((GtkFileChooser *)fcd, ff);
-    CHECK(gtk_file_chooser_get_filter((GtkFileChooser *)fcd) == NULL, "file chooser filter getter");
+    CHECK(gtk_file_chooser_get_filter((GtkFileChooser *)fcd) == ff, "file chooser filter getter");
     g_free(ff->name);
     g_list_free_full(ff->patterns, g_free);
     g_free(ff);
@@ -3874,6 +3874,72 @@ static void test_round22_headless(void) {
     gtk_tree_path_free(sp);
 }
 
+static void test_round23_headless(void) {
+    GtkWidget *fc = gtk_file_chooser_button_new("Pick", GTK_FILE_CHOOSER_ACTION_SAVE);
+    CHECK(fc && gtk_file_chooser_get_type() != 0 && gtk_file_chooser_button_get_type() != 0 && gtk_file_chooser_dialog_get_type() != 0, "file chooser types");
+    CHECK(gtk_file_chooser_get_action((GtkFileChooser *)fc) == GTK_FILE_CHOOSER_ACTION_SAVE, "file chooser get action");
+    gtk_file_chooser_set_action((GtkFileChooser *)fc, GTK_FILE_CHOOSER_ACTION_OPEN);
+    CHECK(gtk_file_chooser_get_action((GtkFileChooser *)fc) == GTK_FILE_CHOOSER_ACTION_OPEN, "file chooser set action");
+    gtk_file_chooser_set_current_folder_uri((GtkFileChooser *)fc, "file:///tmp");
+    gchar *cur_uri = gtk_file_chooser_get_current_folder_uri((GtkFileChooser *)fc);
+    CHECK(g_strcmp0(cur_uri, "file:///tmp") == 0, "file chooser folder uri");
+    g_free(cur_uri);
+    gchar *cur = gtk_file_chooser_get_current_folder((GtkFileChooser *)fc);
+    CHECK(g_strcmp0(cur, "/tmp") == 0, "file chooser current folder");
+    g_free(cur);
+    gtk_file_chooser_set_uri((GtkFileChooser *)fc, "file:///tmp/a.txt");
+    gchar *u = gtk_file_chooser_get_uri((GtkFileChooser *)fc);
+    CHECK(g_strcmp0(u, "file:///tmp/a.txt") == 0, "file chooser set/get uri");
+    g_free(u);
+    GSList *uris = gtk_file_chooser_get_uris((GtkFileChooser *)fc);
+    CHECK(uris != NULL && g_strcmp0(uris->data, "file:///tmp/a.txt") == 0, "file chooser get uris");
+    if (uris) { g_free(uris->data); g_slist_free(uris); }
+    gtk_file_chooser_select_uri((GtkFileChooser *)fc, "file:///tmp/b.txt");
+    gtk_file_chooser_unselect_uri((GtkFileChooser *)fc, "file:///tmp/b.txt");
+    gchar *fn = gtk_file_chooser_get_filename((GtkFileChooser *)fc);
+    CHECK(fn && fn[0] == '\0' || fn == NULL, "file chooser unselect uri");
+    g_free(fn);
+    gtk_file_chooser_set_show_hidden((GtkFileChooser *)fc, TRUE);
+    gtk_file_chooser_set_do_overwrite_confirmation((GtkFileChooser *)fc, TRUE);
+    gtk_file_chooser_set_create_folders((GtkFileChooser *)fc, TRUE);
+    CHECK(gtk_file_chooser_get_show_hidden((GtkFileChooser *)fc) && gtk_file_chooser_get_do_overwrite_confirmation((GtkFileChooser *)fc) && gtk_file_chooser_get_create_folders((GtkFileChooser *)fc), "file chooser boolean options");
+    GtkWidget *prev = gtk_label_new("preview"), *extra = gtk_label_new("extra");
+    gtk_file_chooser_set_preview_widget((GtkFileChooser *)fc, prev);
+    gtk_file_chooser_set_preview_widget_active((GtkFileChooser *)fc, TRUE);
+    gtk_file_chooser_set_extra_widget((GtkFileChooser *)fc, extra);
+    CHECK(gtk_file_chooser_get_preview_widget((GtkFileChooser *)fc) == prev && gtk_file_chooser_get_preview_widget_active((GtkFileChooser *)fc), "file chooser preview widget");
+    CHECK(gtk_file_chooser_get_extra_widget((GtkFileChooser *)fc) == extra, "file chooser extra widget");
+    gtk_file_chooser_set_use_preview_label((GtkFileChooser *)fc, TRUE);
+    CHECK(gtk_file_chooser_get_use_preview_label((GtkFileChooser *)fc), "file chooser use preview label");
+    CHECK(gtk_file_chooser_get_current_folder_file((GtkFileChooser *)fc) == NULL && gtk_file_chooser_get_preview_filename((GtkFileChooser *)fc) == NULL, "file chooser file getters null");
+    GtkFileFilter *flt = gtk_file_filter_new();
+    gtk_file_filter_set_name(flt, "Text");
+    gtk_file_filter_add_pattern(flt, "*.txt");
+    gtk_file_filter_add_mime_type(flt, "text/plain");
+    gtk_file_filter_add_pixbuf_formats(flt);
+    gtk_file_filter_add_custom(flt, GTK_FILE_FILTER_FILENAME, NULL, NULL, NULL);
+    CHECK(gtk_file_filter_get_type() != 0 && g_strcmp0(gtk_file_filter_get_name(flt), "Text") == 0, "file filter name/type");
+    CHECK(gtk_file_filter_get_needed(flt) != 0, "file filter needed");
+    GtkFileFilterInfo fi = { GTK_FILE_FILTER_FILENAME | GTK_FILE_FILTER_MIME_TYPE, "/tmp/a.txt", NULL, NULL, "text/plain", NULL };
+    CHECK(gtk_file_filter_filter(flt, &fi), "file filter filter match");
+    GtkFileFilterInfo fi2 = { GTK_FILE_FILTER_FILENAME, "/tmp/a.bin", NULL, NULL, NULL, NULL };
+    CHECK(!gtk_file_filter_filter(flt, &fi2), "file filter filter reject");
+    gtk_file_chooser_add_filter((GtkFileChooser *)fc, flt);
+    gtk_file_chooser_set_filter((GtkFileChooser *)fc, flt);
+    GSList *filters = gtk_file_chooser_list_filters((GtkFileChooser *)fc);
+    CHECK(filters && filters->data == flt && gtk_file_chooser_get_filter((GtkFileChooser *)fc) == flt, "file chooser add/list/set/get filter");
+    if (filters) g_slist_free(filters);
+    gtk_file_chooser_remove_filter((GtkFileChooser *)fc, flt);
+    filters = gtk_file_chooser_list_filters((GtkFileChooser *)fc);
+    CHECK(filters == NULL && gtk_file_chooser_get_filter((GtkFileChooser *)fc) == NULL, "file chooser remove filter");
+    GtkFileChooserNative *nat = gtk_file_chooser_native_new("Open", NULL, GTK_FILE_CHOOSER_ACTION_OPEN, "Open", "Cancel");
+    CHECK(nat && gtk_file_chooser_native_get_type() != 0 && g_strcmp0(gtk_file_chooser_native_get_accept_label(nat), "Open") == 0, "file chooser native new/label");
+    gtk_file_chooser_native_set_accept_label(nat, "选择");
+    gtk_file_chooser_native_set_cancel_label(nat, "取消");
+    CHECK(g_strcmp0(gtk_file_chooser_native_get_accept_label(nat), "选择") == 0 && g_strcmp0(gtk_file_chooser_native_get_cancel_label(nat), "取消") == 0, "file chooser native labels");
+    CHECK(gtk_file_chooser_error_quark() != 0 && gtk_file_chooser_widget_get_type() != 0, "file chooser quark/widget type");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3908,6 +3974,7 @@ int main(void) {
     test_round20_headless();
     test_round21_headless();
     test_round22_headless();
+    test_round23_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

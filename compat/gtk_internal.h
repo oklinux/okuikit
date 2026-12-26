@@ -123,6 +123,9 @@ struct _GtkSizeGroup {
 struct _GtkFileFilter {
     char *name;
     GList *patterns;
+    GList *mime_types;
+    guint needed;
+    gpointer custom_func, custom_data, custom_destroy;
 };
 struct _GtkEntryCompletion {
     GtkTreeModel *model;
@@ -457,8 +460,11 @@ struct _GtkWidget {
 
     /* Round-6: file chooser, layout, entry completion/icons */
     int chooser_action, chooser_select_multiple, chooser_local_only;
-    char *chooser_folder, *chooser_name;
-    GtkWidget *chooser_entry, *chooser_list, *chooser_fb_label;
+    int chooser_show_hidden, chooser_do_overwrite, chooser_create_folders, chooser_preview_active, chooser_use_preview_label;
+    char *chooser_folder, *chooser_name, *chooser_uri;
+    GtkWidget *chooser_entry, *chooser_list, *chooser_fb_label, *chooser_preview, *chooser_extra;
+    GList *chooser_filters;
+    GtkFileFilter *chooser_filter;
     int layout_width, layout_height;
     GtkEntryCompletion *entry_completion;
     char *entry_icon_primary, *entry_icon_secondary;
