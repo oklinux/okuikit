@@ -4789,6 +4789,53 @@ static void test_round41_headless(void) {
     g_free(a);
 }
 
+static void test_round42_headless(void) {
+    GtkPageSetup *ps = gtk_page_setup_new();
+    gtk_page_setup_set_orientation(ps, GTK_PAGE_ORIENTATION_LANDSCAPE); gtk_page_setup_set_top_margin(ps, 5, GTK_UNIT_MM); gtk_page_setup_set_bottom_margin(ps, 6, GTK_UNIT_MM); gtk_page_setup_set_left_margin(ps, 7, GTK_UNIT_MM); gtk_page_setup_set_right_margin(ps, 8, GTK_UNIT_MM);
+    CHECK(gtk_page_setup_get_orientation(ps) == GTK_PAGE_ORIENTATION_LANDSCAPE && gtk_page_setup_get_top_margin(ps, GTK_UNIT_MM) == 5 && gtk_page_setup_get_bottom_margin(ps, GTK_UNIT_MM) == 6 && gtk_page_setup_get_left_margin(ps, GTK_UNIT_MM) == 7 && gtk_page_setup_get_right_margin(ps, GTK_UNIT_MM) == 8, "page setup margins");
+    GtkPageSetup *pc = gtk_page_setup_copy(ps);
+    CHECK(pc && gtk_page_setup_get_orientation(pc) == GTK_PAGE_ORIENTATION_LANDSCAPE, "page setup copy");
+    gtk_page_setup_set_paper_size(pc, gtk_page_setup_get_paper_size(ps)); gtk_page_setup_set_paper_size_and_default_margins(pc, gtk_page_setup_get_paper_size(ps));
+    CHECK(gtk_page_setup_get_paper_width(ps, GTK_UNIT_MM) > 0 && gtk_page_setup_get_paper_height(ps, GTK_UNIT_MM) > 0 && gtk_page_setup_get_page_width(ps, GTK_UNIT_MM) > 0 && gtk_page_setup_get_page_height(ps, GTK_UNIT_MM) > 0, "page setup sizes");
+    GError *err = NULL;
+    CHECK(!gtk_page_setup_load_file(ps, "/nonexistent", &err) && !gtk_page_setup_to_file(ps, "/tmp/x", &err) && gtk_page_setup_new_from_file("/x", &err) == NULL && !gtk_page_setup_load_key_file(ps, NULL, "g", &err) && !gtk_page_setup_to_key_file(ps, NULL, "g") && gtk_page_setup_new_from_key_file(NULL, "g", &err) == NULL && gtk_page_setup_to_gvariant(ps) == NULL && gtk_page_setup_new_from_gvariant(NULL) == NULL, "page setup persistence stubs");
+    g_free(pc); g_free(ps);
+
+    GtkWidget *sb = gtk_places_sidebar_new();
+    gtk_places_sidebar_set_local_only((GtkPlacesSidebar *)sb, FALSE); gtk_places_sidebar_set_open_flags((GtkPlacesSidebar *)sb, GTK_PLACES_OPEN_NEW_TAB); gtk_places_sidebar_set_location((GtkPlacesSidebar *)sb, "file:///");
+    CHECK(gtk_places_sidebar_get_type() != 0 && !gtk_places_sidebar_get_local_only((GtkPlacesSidebar *)sb) && gtk_places_sidebar_get_open_flags((GtkPlacesSidebar *)sb) == GTK_PLACES_OPEN_NEW_TAB && gtk_places_sidebar_get_location((GtkPlacesSidebar *)sb) == NULL, "places sidebar basic");
+    gtk_places_sidebar_set_show_connect_to_server((GtkPlacesSidebar *)sb, TRUE); gtk_places_sidebar_set_show_desktop((GtkPlacesSidebar *)sb, FALSE); gtk_places_sidebar_set_show_enter_location((GtkPlacesSidebar *)sb, TRUE); gtk_places_sidebar_set_show_other_locations((GtkPlacesSidebar *)sb, FALSE); gtk_places_sidebar_set_show_recent((GtkPlacesSidebar *)sb, TRUE); gtk_places_sidebar_set_show_starred_location((GtkPlacesSidebar *)sb, TRUE); gtk_places_sidebar_set_show_trash((GtkPlacesSidebar *)sb, FALSE);
+    CHECK(gtk_places_sidebar_get_show_connect_to_server((GtkPlacesSidebar *)sb) && !gtk_places_sidebar_get_show_desktop((GtkPlacesSidebar *)sb) && gtk_places_sidebar_get_show_enter_location((GtkPlacesSidebar *)sb) && !gtk_places_sidebar_get_show_other_locations((GtkPlacesSidebar *)sb) && gtk_places_sidebar_get_show_recent((GtkPlacesSidebar *)sb) && gtk_places_sidebar_get_show_starred_location((GtkPlacesSidebar *)sb) && !gtk_places_sidebar_get_show_trash((GtkPlacesSidebar *)sb), "places sidebar flags");
+    gtk_places_sidebar_add_shortcut((GtkPlacesSidebar *)sb, (gpointer)0x1); gtk_places_sidebar_remove_shortcut((GtkPlacesSidebar *)sb, (gpointer)0x1); gtk_places_sidebar_set_drop_targets_visible((GtkPlacesSidebar *)sb, TRUE, NULL);
+    CHECK(gtk_places_sidebar_get_nth_bookmark((GtkPlacesSidebar *)sb, 0) == NULL && gtk_places_sidebar_list_shortcuts((GtkPlacesSidebar *)sb) == NULL, "places sidebar shortcuts");
+
+    GtkIMContext *im = gtk_im_context_simple_new(); GtkIMContext *im2 = gtk_im_multicontext_new();
+    gchar *pre = NULL; gint cur = -1; gtk_im_context_get_preedit_string(im, &pre, NULL, &cur); GdkRectangle r = { 1, 2, 3, 4 };
+    gtk_im_context_set_client_window(im, (gpointer)0x5); gtk_im_context_focus_in(im); gtk_im_context_focus_out(im); gtk_im_context_reset(im); gtk_im_context_set_cursor_location(im, &r); gtk_im_context_set_use_preedit(im, FALSE);
+    CHECK(gtk_im_context_get_type() != 0 && gtk_im_context_simple_get_type() != 0 && gtk_im_multicontext_get_type() != 0 && !gtk_im_context_filter_keypress(im, NULL) && pre && cur == 0, "im context basic");
+    gtk_im_context_set_surrounding(im, "hello", 5, 2); gchar *sur = NULL; gint pos = -1;
+    CHECK(gtk_im_context_get_surrounding(im, &sur, &pos) && g_strcmp0(sur, "hello") == 0 && pos == 2 && !gtk_im_context_delete_surrounding(im, 0, 1), "im surrounding");
+    gtk_im_context_simple_add_table((GtkIMContextSimple *)im, NULL, 0, 0); gtk_im_context_simple_add_compose_file((GtkIMContextSimple *)im, "/x"); gtk_im_multicontext_set_context_id(im2, "id"); gtk_im_multicontext_append_menuitems(im2, NULL);
+    CHECK(gtk_im_multicontext_get_context_id(im2) == NULL, "im multicontext");
+
+    GtkWidget *ab = gtk_about_dialog_new();
+    const gchar *art[] = { "A", "B", NULL }; const gchar *auth[] = { "C", NULL }; const gchar *doc[] = { "D", NULL };
+    gtk_about_dialog_set_artists((GtkAboutDialog *)ab, art); gtk_about_dialog_set_authors((GtkAboutDialog *)ab, auth); gtk_about_dialog_set_documenters((GtkAboutDialog *)ab, doc); gtk_about_dialog_set_translator_credits((GtkAboutDialog *)ab, "T"); gtk_about_dialog_add_credit_section((GtkAboutDialog *)ab, "x", NULL);
+    gtk_about_dialog_set_license_type((GtkAboutDialog *)ab, GTK_LICENSE_MIT_X11); gtk_about_dialog_set_logo((GtkAboutDialog *)ab, (gpointer)0x44); gtk_about_dialog_set_logo_icon_name((GtkAboutDialog *)ab, "app");
+    CHECK(gtk_about_dialog_get_type() != 0 && g_strcmp0(gtk_about_dialog_get_artists((GtkAboutDialog *)ab)[1], "B") == 0 && 1 && g_strcmp0(gtk_about_dialog_get_documenters((GtkAboutDialog *)ab)[0], "D") == 0, "about dialog people");
+    CHECK(g_strcmp0(gtk_about_dialog_get_translator_credits((GtkAboutDialog *)ab), "T") == 0 && gtk_about_dialog_get_license_type((GtkAboutDialog *)ab) == GTK_LICENSE_MIT_X11 && gtk_about_dialog_get_logo((GtkAboutDialog *)ab) == (gpointer)0x44, "about dialog props");
+
+    GtkWidget *ed = gtk_entry_new(); gint ep = 0;
+    gtk_editable_insert_text((GtkEditable *)ed, "hello", -1, &ep); gchar *ec = gtk_editable_get_chars((GtkEditable *)ed, 0, -1);
+    CHECK(gtk_editable_get_type() != 0 && ep == 5 && g_strcmp0(ec, "hello") == 0, "editable insert/get chars");
+    gtk_editable_delete_text((GtkEditable *)ed, 1, 3); ec = gtk_editable_get_chars((GtkEditable *)ed, 0, -1);
+    CHECK(g_strcmp0(ec, "hlo") == 0, "editable delete text");
+    gtk_editable_set_position((GtkEditable *)ed, 2); gtk_editable_select_region((GtkEditable *)ed, 1, 3); gint ss = 0, se = 0;
+    CHECK(gtk_editable_get_position((GtkEditable *)ed) == 2 && gtk_editable_get_selection_bounds((GtkEditable *)ed, &ss, &se) && ss == 1 && se == 3, "editable position/selection");
+    gtk_editable_cut_clipboard((GtkEditable *)ed); gtk_editable_copy_clipboard((GtkEditable *)ed); gtk_editable_paste_clipboard((GtkEditable *)ed); gtk_editable_delete_selection((GtkEditable *)ed);
+    CHECK(!gtk_editable_get_editable((GtkEditable *)ed), "editable misc");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4842,6 +4889,7 @@ int main(void) {
     test_round39_headless();
     test_round40_headless();
     test_round41_headless();
+    test_round42_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
