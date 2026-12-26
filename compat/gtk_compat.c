@@ -5636,12 +5636,6 @@ void gtk_message_dialog_format_secondary_text(GtkMessageDialog *message_dialog, 
 /* ------------------------------------------------------------------ */
 /* Misc compatibility no-ops                                           */
 /* ------------------------------------------------------------------ */
-GtkAccelGroup *gtk_accel_group_new(void) { return g_malloc0(16); }
-void gtk_widget_add_accelerator(GtkWidget *widget, const gchar *accel_signal,
-                                GtkAccelGroup *accel_group, guint accel_key,
-                                guint accel_mods, guint accel_flags) {
-    (void)widget; (void)accel_signal; (void)accel_group; (void)accel_key; (void)accel_mods; (void)accel_flags;
-}
 
 /* ------------------------------------------------------------------ */
 /* Object properties (g_object_new/set/get)                            */

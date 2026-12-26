@@ -554,6 +554,7 @@ struct _GtkWidget {
     gpointer tv_tabs;
     GtkStyleContext style;
     int realized;
+    guint accel_label_key; GdkModifierType accel_label_mods; gpointer accel_label_widget; gpointer accel_label_closure;
 };
 
 struct _GtkApplication {

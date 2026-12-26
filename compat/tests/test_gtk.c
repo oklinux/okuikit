@@ -3995,6 +3995,57 @@ static void test_round24_headless(void) {
     CHECK(!gtk_tree_model_get_iter_first(m, &it) && gtk_tree_model_iter_n_children(m, NULL) == 0, "tree store clear");
 }
 
+static gboolean r25_find(GtkAccelKey *k, GClosure *c, gpointer d) { (void)c; return k->accel_key == (guint)(long)d; }
+static void r25_foreach(gpointer d, const gchar *path, guint key, GdkModifierType mods, gboolean changed) { (void)key; (void)mods; (void)changed; if (g_strcmp0(path, "app.quit") == 0) (*(int *)d)++; }
+static void test_round25_headless(void) {
+    GtkAccelGroup *g = gtk_accel_group_new();
+    CHECK(g && gtk_accel_group_get_type() != 0 && !gtk_accel_group_get_is_locked(g), "accel group new");
+    gtk_accel_group_lock(g); CHECK(gtk_accel_group_get_is_locked(g), "accel group lock");
+    gtk_accel_group_unlock(g); CHECK(!gtk_accel_group_get_is_locked(g), "accel group unlock");
+    GtkAccelGroup *g2 = gtk_accel_group_new();
+    gtk_accel_group_connect(g, 'q', GDK_CONTROL_MASK, 0, (GClosure *)g2);
+    guint n = 0; GtkAccelGroupEntry *qe = gtk_accel_group_query(g, 'q', GDK_CONTROL_MASK, &n);
+    CHECK(qe && n == 1 && qe->key.accel_key == 'q' && qe->key.accel_mods == GDK_CONTROL_MASK, "accel group connect/query");
+    CHECK(gtk_accel_group_query(g, 'x', 0, &n) == NULL && n == 0, "accel group query miss");
+    GtkAccelKey *fk = gtk_accel_group_find(g, r25_find, (gpointer)(long)'q');
+    CHECK(fk && fk->accel_key == 'q', "accel group find");
+    CHECK(gtk_accel_group_disconnect_key(g, 'q', GDK_CONTROL_MASK) && !gtk_accel_group_query(g, 'q', GDK_CONTROL_MASK, &n), "accel group disconnect key");
+    gtk_accel_group_connect(g, 'w', GDK_SHIFT_MASK, 0, (GClosure *)g2);
+    CHECK(gtk_accel_group_disconnect(g, (GClosure *)g2), "accel group disconnect closure");
+    CHECK(!gtk_accel_group_disconnect(g, (GClosure *)g2), "accel group disconnect missing");
+    CHECK(gtk_accel_groups_from_object(NULL) == NULL && gtk_accel_group_from_accel_closure((GClosure *)g2) == NULL, "accel group helpers");
+    CHECK(!gtk_accel_groups_activate(NULL, 'a', 0) && !gtk_accel_group_activate(g, 0, NULL, 'a', 0), "accel group activate stubs");
+    guint key = 0; GdkModifierType mods = 0;
+    gtk_accelerator_parse("<Control><Shift>s", &key, &mods);
+    CHECK(key == 's' && mods == (GDK_CONTROL_MASK | GDK_SHIFT_MASK), "accelerator parse");
+    gchar *name = gtk_accelerator_name(key, mods);
+    CHECK(g_strcmp0(name, "<Control><Shift>s") == 0, "accelerator name");
+    g_free(name);
+    gchar *label = gtk_accelerator_get_label(key, mods);
+    CHECK(label && strstr(label, "Ctrl+") == label, "accelerator label");
+    g_free(label);
+    gtk_accelerator_parse("<Alt>F4", &key, &mods);
+    CHECK(mods == GDK_MOD1_MASK && key >= 0xffbe, "accelerator parse F4");
+    CHECK(gtk_accelerator_valid('a', 0) && !gtk_accelerator_valid(0, 0), "accelerator valid");
+    gtk_accelerator_set_default_mod_mask(GDK_CONTROL_MASK | GDK_SHIFT_MASK);
+    CHECK(gtk_accelerator_get_default_mod_mask() == (GDK_CONTROL_MASK | GDK_SHIFT_MASK), "accelerator default mod mask");
+    gtk_accel_map_add_entry("app.quit", 'q', GDK_CONTROL_MASK);
+    GtkAccelKey mk; CHECK(gtk_accel_map_lookup_entry("app.quit", &mk) && mk.accel_key == 'q' && mk.accel_mods == GDK_CONTROL_MASK, "accel map add/lookup");
+    CHECK(gtk_accel_map_change_entry("app.quit", 'Q', GDK_CONTROL_MASK | GDK_SHIFT_MASK, TRUE), "accel map change");
+    int seen = 0; gtk_accel_map_foreach(&seen, r25_foreach); CHECK(seen == 1, "accel map foreach");
+    gtk_accel_map_lock_path("app.quit"); gtk_accel_map_unlock_path("app.quit");
+    gtk_accel_map_add_filter("*"); gtk_accel_map_load("/nonexistent"); gtk_accel_map_save("/dev/null");
+    CHECK(gtk_accel_map_get() == NULL && gtk_accel_map_get_type() != 0, "accel map aux");
+    GtkWidget *al = gtk_accel_label_new("Open");
+    CHECK(al && gtk_accel_label_get_type() != 0, "accel label new");
+    gtk_accel_label_set_accel((GtkAccelLabel *)al, 'o', GDK_CONTROL_MASK);
+    GdkModifierType am = 0; CHECK(gtk_accel_label_get_accel((GtkAccelLabel *)al, &am) == 'o' && am == GDK_CONTROL_MASK, "accel label set/get accel");
+    GtkWidget *lbl = gtk_label_new("x");
+    gtk_accel_label_set_accel_widget((GtkAccelLabel *)al, lbl);
+    gtk_accel_label_refetch((GtkAccelLabel *)al);
+    CHECK(gtk_accel_label_get_accel_widget((GtkAccelLabel *)al) == lbl, "accel label widget");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4031,6 +4082,7 @@ int main(void) {
     test_round22_headless();
     test_round23_headless();
     test_round24_headless();
+    test_round25_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

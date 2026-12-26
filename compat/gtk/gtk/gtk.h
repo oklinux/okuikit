@@ -3589,3 +3589,63 @@ void ok_ts_get_value(GtkTreeModel *model, GtkTreeIter *iter, gint column, GValue
 gboolean ok_ts_get_iter(GtkTreeModel *model, GtkTreeIter *iter, GtkTreePath *path);
 GtkTreePath *ok_ts_get_path(GtkTreeModel *model, GtkTreeIter *iter);
 gboolean ok_ts_iter_valid(GtkTreeModel *model, GtkTreeIter *iter);
+
+/* Round 25: accelerators */
+typedef struct _GtkAccelLabel GtkAccelLabel;
+typedef struct _GClosure GClosure;
+typedef struct _GtkAccelKey { guint accel_key; GdkModifierType accel_mods; guint accel_flags; } GtkAccelKey;
+typedef gboolean (*GtkAccelGroupActivate)(GtkAccelGroup *accel_group, GObject *acceleratable, guint keyval, GdkModifierType modifier);
+typedef gboolean (*GtkAccelGroupFindFunc)(GtkAccelKey *key, GClosure *closure, gpointer data);
+typedef struct _GtkAccelGroupEntry { GtkAccelKey key; GClosure *closure; GQuark accel_path_quark; } GtkAccelGroupEntry;
+typedef void (*GtkAccelMapForeach)(gpointer data, const gchar *accel_path, guint accel_key, GdkModifierType accel_mods, gboolean changed);
+#ifndef GDK_MOD2_MASK
+#define GDK_MOD2_MASK (1 << 4)
+#endif
+GType gtk_accel_group_get_type(void);
+GType gtk_accel_label_get_type(void);
+GType gtk_accel_map_get_type(void);
+gboolean gtk_accel_group_get_is_locked(GtkAccelGroup *accel_group);
+GdkModifierType gtk_accel_group_get_modifier_mask(GtkAccelGroup *accel_group);
+void gtk_accel_group_lock(GtkAccelGroup *accel_group);
+void gtk_accel_group_unlock(GtkAccelGroup *accel_group);
+void gtk_accel_group_connect(GtkAccelGroup *accel_group, guint accel_key, GdkModifierType accel_mods, guint accel_flags, GClosure *closure);
+void gtk_accel_group_connect_by_path(GtkAccelGroup *accel_group, const gchar *accel_path, GClosure *closure);
+gboolean gtk_accel_group_disconnect(GtkAccelGroup *accel_group, GClosure *closure);
+gboolean gtk_accel_group_disconnect_key(GtkAccelGroup *accel_group, guint accel_key, GdkModifierType accel_mods);
+GtkAccelGroup *gtk_accel_group_from_accel_closure(GClosure *closure);
+GtkAccelKey *gtk_accel_group_find(GtkAccelGroup *accel_group, GtkAccelGroupFindFunc find_func, gpointer data);
+GtkAccelGroupEntry *gtk_accel_group_query(GtkAccelGroup *accel_group, guint accel_key, GdkModifierType accel_mods, guint *n_entries);
+gboolean gtk_accel_groups_activate(GObject *object, guint accel_key, GdkModifierType accel_mods);
+GSList *gtk_accel_groups_from_object(GObject *object);
+gboolean gtk_accel_group_activate(GtkAccelGroup *accel_group, GQuark quark, GObject *acceleratable, guint keyval, GdkModifierType modifier);
+void gtk_accelerator_parse(const gchar *accelerator, guint *accelerator_key, GdkModifierType *accelerator_mods);
+void gtk_accelerator_parse_with_keycode(const gchar *accelerator, GdkDisplay *display, guint *accelerator_key, guint **accelerator_codes, GdkModifierType *accelerator_mods);
+gchar *gtk_accelerator_name(guint accelerator_key, GdkModifierType accelerator_mods);
+gchar *gtk_accelerator_name_with_keycode(GdkDisplay *display, guint accelerator_key, guint keycode, GdkModifierType accelerator_mods);
+gchar *gtk_accelerator_get_label(guint accelerator_key, GdkModifierType accelerator_mods);
+gchar *gtk_accelerator_get_label_with_keycode(GdkDisplay *display, guint accelerator_key, guint keycode, GdkModifierType accelerator_mods);
+gboolean gtk_accelerator_valid(guint keyval, GdkModifierType modifiers);
+void gtk_accelerator_set_default_mod_mask(GdkModifierType default_mod_mask);
+GdkModifierType gtk_accelerator_get_default_mod_mask(void);
+void gtk_accel_map_add_entry(const gchar *accel_path, guint accel_key, GdkModifierType accel_mods);
+gboolean gtk_accel_map_change_entry(const gchar *accel_path, guint accel_key, GdkModifierType accel_mods, gboolean replace);
+gboolean gtk_accel_map_lookup_entry(const gchar *accel_path, GtkAccelKey *key);
+void gtk_accel_map_lock_path(const gchar *accel_path);
+void gtk_accel_map_unlock_path(const gchar *accel_path);
+void gtk_accel_map_load(const gchar *file_name);
+void gtk_accel_map_load_fd(gint fd);
+void gtk_accel_map_load_scanner(gpointer scanner);
+void gtk_accel_map_save(const gchar *file_name);
+void gtk_accel_map_save_fd(gint fd);
+void gtk_accel_map_add_filter(const gchar *filter_pattern);
+void gtk_accel_map_foreach(gpointer data, GtkAccelMapForeach foreach_func);
+void gtk_accel_map_foreach_unfiltered(gpointer data, GtkAccelMapForeach foreach_func);
+gpointer gtk_accel_map_get(void);
+GtkWidget *gtk_accel_label_new(const gchar *string);
+gboolean gtk_accel_label_get_accel_width(GtkAccelLabel *accel_label);
+void gtk_accel_label_set_accel(GtkAccelLabel *accel_label, guint accelerator_key, GdkModifierType accelerator_mods);
+GtkWidget *gtk_accel_label_get_accel_widget(GtkAccelLabel *accel_label);
+void gtk_accel_label_set_accel_widget(GtkAccelLabel *accel_label, GtkWidget *accel_widget);
+void gtk_accel_label_set_accel_closure(GtkAccelLabel *accel_label, GClosure *accel_closure);
+guint gtk_accel_label_get_accel(GtkAccelLabel *accel_label, GdkModifierType *accelerator_mods);
+void gtk_accel_label_refetch(GtkAccelLabel *accel_label);
