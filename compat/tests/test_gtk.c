@@ -4373,6 +4373,55 @@ static void test_round33_headless(void) {
     CHECK(cv2 && g_strcmp0(cv2->subtitle, "<b>x</b>") == 0, "cell view new markup");
 }
 
+static void test_round34_headless(void) {
+    GtkWidget *rc = gtk_recent_chooser_widget_new();
+    CHECK(rc && gtk_recent_chooser_get_type() != 0 && gtk_recent_chooser_widget_get_type() != 0 && gtk_recent_chooser_menu_get_type() != 0 && gtk_recent_chooser_dialog_get_type() != 0, "recent chooser types");
+    CHECK(gtk_recent_chooser_get_manager((GtkRecentChooser *)rc) != NULL && gtk_recent_chooser_get_limit((GtkRecentChooser *)rc) == 50, "recent chooser defaults");
+    gtk_recent_chooser_set_limit((GtkRecentChooser *)rc, 10);
+    gtk_recent_chooser_set_local_only((GtkRecentChooser *)rc, FALSE);
+    CHECK(gtk_recent_chooser_get_limit((GtkRecentChooser *)rc) == 10 && !gtk_recent_chooser_get_local_only((GtkRecentChooser *)rc), "recent chooser limit/local only");
+    gtk_recent_chooser_set_select_multiple((GtkRecentChooser *)rc, TRUE);
+    CHECK(gtk_recent_chooser_get_select_multiple((GtkRecentChooser *)rc), "recent chooser select multiple");
+    gtk_recent_chooser_set_show_icons((GtkRecentChooser *)rc, FALSE);
+    CHECK(!gtk_recent_chooser_get_show_icons((GtkRecentChooser *)rc), "recent chooser show icons");
+    gtk_recent_chooser_set_show_not_found((GtkRecentChooser *)rc, FALSE);
+    gtk_recent_chooser_set_show_private((GtkRecentChooser *)rc, TRUE);
+    gtk_recent_chooser_set_show_tips((GtkRecentChooser *)rc, TRUE);
+    CHECK(!gtk_recent_chooser_get_show_not_found((GtkRecentChooser *)rc) && gtk_recent_chooser_get_show_private((GtkRecentChooser *)rc) && gtk_recent_chooser_get_show_tips((GtkRecentChooser *)rc), "recent chooser booleans");
+    gtk_recent_chooser_set_sort_type((GtkRecentChooser *)rc, GTK_RECENT_SORT_LRU);
+    CHECK(gtk_recent_chooser_get_sort_type((GtkRecentChooser *)rc) == GTK_RECENT_SORT_LRU, "recent chooser sort type");
+    gtk_recent_chooser_set_sort_func((GtkRecentChooser *)rc, (gpointer)1, NULL, NULL);
+    gtk_recent_chooser_set_current_uri((GtkRecentChooser *)rc, "file:///tmp/a");
+    gchar *cur = gtk_recent_chooser_get_current_uri((GtkRecentChooser *)rc);
+    CHECK(g_strcmp0(cur, "file:///tmp/a") == 0, "recent chooser current uri");
+    g_free(cur);
+    CHECK(gtk_recent_chooser_select_uri((GtkRecentChooser *)rc, "file:///tmp/b"), "recent chooser select uri");
+    GList *uris = gtk_recent_chooser_get_uris((GtkRecentChooser *)rc);
+    CHECK(uris && g_list_length(uris) == 2, "recent chooser get uris");
+    if (uris) g_list_free_full(uris, g_free);
+    gtk_recent_chooser_unselect_uri((GtkRecentChooser *)rc, "file:///tmp/a");
+    uris = gtk_recent_chooser_get_uris((GtkRecentChooser *)rc);
+    CHECK(uris && g_list_length(uris) == 1, "recent chooser unselect uri");
+    if (uris) g_list_free_full(uris, g_free);
+    gtk_recent_chooser_unselect_all((GtkRecentChooser *)rc);
+    CHECK(gtk_recent_chooser_get_uris((GtkRecentChooser *)rc) == NULL, "recent chooser unselect all");
+    CHECK(gtk_recent_chooser_get_current_item((GtkRecentChooser *)rc) == NULL && gtk_recent_chooser_get_items((GtkRecentChooser *)rc) == NULL, "recent chooser null item lists");
+    GtkRecentFilter *f = gtk_recent_filter_new();
+    gtk_recent_chooser_add_filter((GtkRecentChooser *)rc, f);
+    gtk_recent_chooser_set_filter((GtkRecentChooser *)rc, f);
+    GList *fs = gtk_recent_chooser_list_filters((GtkRecentChooser *)rc);
+    CHECK(fs && fs->data == f && gtk_recent_chooser_get_filter((GtkRecentChooser *)rc) == f, "recent chooser filter add/set/list/get");
+    if (fs) g_list_free(fs);
+    gtk_recent_chooser_remove_filter((GtkRecentChooser *)rc, f);
+    CHECK(gtk_recent_chooser_list_filters((GtkRecentChooser *)rc) == NULL, "recent chooser filter remove");
+    gtk_recent_chooser_select_all((GtkRecentChooser *)rc);
+    GtkWidget *rm = gtk_recent_chooser_menu_new();
+    gtk_recent_chooser_menu_set_show_numbers((GtkRecentChooserMenu *)rm, TRUE);
+    CHECK(gtk_recent_chooser_menu_get_show_numbers((GtkRecentChooserMenu *)rm), "recent chooser menu numbers");
+    GtkWidget *rd = gtk_recent_chooser_dialog_new("Recent", NULL, "_Close", GTK_RESPONSE_CLOSE, NULL);
+    CHECK(rd && g_strcmp0(rd->text, "Recent") == 0, "recent chooser dialog new");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4418,6 +4467,7 @@ int main(void) {
     test_round31_headless();
     test_round32_headless();
     test_round33_headless();
+    test_round34_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

@@ -569,6 +569,7 @@ struct _GtkWidget {
     int realized;
     guint accel_label_key; GdkModifierType accel_label_mods; gpointer accel_label_widget; gpointer accel_label_closure;
     GtkWidget *focus_child; GList *focus_chain; GtkAdjustment *focus_hadj, *focus_vadj; int resize_mode;
+    gpointer rc_manager; GList *rc_filters, *rc_uris; gpointer rc_filter, rc_sort_func, rc_sort_data; char *rc_current_uri; int rc_limit, rc_local_only, rc_select_multiple, rc_show_icons, rc_show_not_found, rc_show_private, rc_show_tips, rc_sort_type, rc_show_numbers, rc_is_menu;
     gpointer cellview_model; gpointer cellview_row; GdkPixbuf *cellview_pixbuf; GdkRGBA cellview_bg; int cellview_fit, cellview_draw_sensitive; gpointer cell_layout_area; GList *cell_layout_cells;
     gpointer drag_src_targets, drag_dest_targets; guint drag_src_actions, drag_dest_actions, drag_src_mask; int drag_dest_flags, drag_dest_track, drag_dest_proxy;
     char *fc_preview_text, *fc_language; int fc_level, fc_show_preview; gpointer fc_filter_func, fc_filter_data;
