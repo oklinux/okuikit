@@ -1308,6 +1308,164 @@ static void test_round2_headless(void) {
     g_free(ctx);
 }
 
+
+static int r3_draw, r3_configure, r3_press, r3_release, r3_motion, r3_scroll, r3_key, r3_extents_ok;
+static double r3_press_x, r3_press_y, r3_motion_x, r3_motion_y;
+static guint r3_press_button, r3_motion_state, r3_keyval;
+static int r3_scroll_dir;
+static int r3_configure_w, r3_configure_h;
+
+static gboolean r3_on_configure(GtkWidget *w, GdkEvent *ev, gpointer data) {
+    (void)w; (void)data;
+    r3_configure++;
+    r3_configure_w = ev->configure.width;
+    r3_configure_h = ev->configure.height;
+    return FALSE;
+}
+static gboolean r3_on_press(GtkWidget *w, GdkEvent *ev, gpointer data) {
+    (void)w; (void)data;
+    r3_press++;
+    r3_press_x = ev->button.x; r3_press_y = ev->button.y;
+    r3_press_button = ev->button.button;
+    return FALSE;
+}
+static gboolean r3_on_release(GtkWidget *w, GdkEvent *ev, gpointer data) {
+    (void)w; (void)ev; (void)data;
+    r3_release++;
+    return FALSE;
+}
+static gboolean r3_on_motion(GtkWidget *w, GdkEvent *ev, gpointer data) {
+    (void)w; (void)data;
+    r3_motion++;
+    r3_motion_x = ev->motion.x; r3_motion_y = ev->motion.y;
+    r3_motion_state = ev->motion.state;
+    return FALSE;
+}
+static gboolean r3_on_scroll(GtkWidget *w, GdkEvent *ev, gpointer data) {
+    (void)w; (void)data;
+    r3_scroll++;
+    r3_scroll_dir = (int)ev->scroll.direction;
+    return TRUE;
+}
+static gboolean r3_on_key(GtkWidget *w, GdkEvent *ev, gpointer data) {
+    (void)w; (void)data;
+    r3_key++;
+    r3_keyval = ev->key.keyval;
+    return FALSE;
+}
+static void r3_on_draw(GtkWidget *w, cairo_t *cr, gpointer data) {
+    (void)w; (void)data;
+    r3_draw++;
+    cairo_text_extents_t te;
+    cairo_text_extents(cr, "abc", &te);
+    r3_extents_ok = (te.width > 0 && te.height > 0);
+    cairo_set_source_rgb(cr, 0.8, 0.0, 0.0);
+    cairo_rectangle(cr, 10, 10, 100, 50);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0.0, 0.0, 1.0);
+    cairo_set_line_width(cr, 4);
+    cairo_rectangle(cr, 120, 10, 60, 40);
+    cairo_stroke(cr);
+    cairo_set_source_rgba(cr, 0.0, 0.6, 0.0, 1.0);
+    cairo_arc(cr, 250, 100, 20, 0, 6.2831853);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 1.0, 1.0, 0.0);
+    cairo_set_line_width(cr, 3);
+    cairo_move_to(cr, 20, 180);
+    cairo_line_to(cr, 300, 180);
+    cairo_stroke(cr);
+    cairo_save(cr);
+    cairo_translate(cr, 0, 200);
+    cairo_set_source_rgb(cr, 0.0, 0.0, 0.5);
+    cairo_rectangle(cr, 10, 10, 40, 20);
+    cairo_fill(cr);
+    cairo_restore(cr);
+    cairo_set_source_rgb(cr, 0.1, 0.1, 0.1);
+    cairo_move_to(cr, 30, 280);
+    cairo_show_text(cr, "draw");
+}
+
+static void test_round3_headless(void) {
+    r3_draw = r3_configure = r3_press = r3_release = r3_motion = r3_scroll = r3_key = 0;
+    r3_extents_ok = 0; r3_scroll_dir = -1; r3_motion_state = 0;
+    GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 400, 300);
+    GtkWidget *da = gtk_drawing_area_new();
+    gtk_widget_set_size_request(da, 300, 200);
+    g_signal_connect(da, "draw", G_CALLBACK(r3_on_draw), NULL);
+    g_signal_connect(da, "configure-event", G_CALLBACK(r3_on_configure), NULL);
+    g_signal_connect(da, "button-press-event", G_CALLBACK(r3_on_press), NULL);
+    g_signal_connect(da, "button-release-event", G_CALLBACK(r3_on_release), NULL);
+    g_signal_connect(da, "motion-notify-event", G_CALLBACK(r3_on_motion), NULL);
+    g_signal_connect(da, "scroll-event", G_CALLBACK(r3_on_scroll), NULL);
+    g_signal_connect(da, "key-press-event", G_CALLBACK(r3_on_key), NULL);
+    gtk_container_add(GTK_CONTAINER(win), da);
+    OkUiContext *ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 400; ctx->height = 300;
+    OkPixel *pixels = g_malloc0(400 * 300 * sizeof(OkPixel));
+    ok_surface_init(&ctx->surface, 400, 300, pixels);
+    win->uictx = ctx;
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    CHECK(da->alloc_w == 400 && da->alloc_h == 300, "drawing area fills window");
+    CHECK(da->natural_w == 300 && da->natural_h == 200, "drawing area respects size request");
+    ok_ui_render(ctx);
+    CHECK(r3_draw == 1, "draw signal fired");
+    CHECK(r3_configure == 1 && r3_configure_w == 400 && r3_configure_h == 300, "configure-event fired with allocation size");
+    CHECK(r3_extents_ok, "cairo text extents non-zero");
+    OkPixel red = ctx->surface.px[30 * 400 + 30];
+    CHECK(red == 0xCC0000u, "cairo filled rectangle pixel is red");
+    OkPixel blue_edge = ctx->surface.px[10 * 400 + 150];
+    CHECK(blue_edge == 0x0000FFu, "cairo stroked rectangle edge is blue");
+    OkPixel green = ctx->surface.px[100 * 400 + 250];
+    CHECK(((green >> 8) & 0xFF) > 120 && (green & 0xFF) < 40, "cairo filled circle is green");
+    OkPixel yellow = ctx->surface.px[180 * 400 + 150];
+    CHECK(yellow == 0xFFFF00u, "cairo stroked line is yellow");
+    OkPixel navy = ctx->surface.px[220 * 400 + 25];
+    CHECK(navy == 0x000080u, "cairo translate transform applied");
+    /* pointer press, drag motion, release */
+    int ox = da->alloc_x, oy = da->alloc_y;
+    ok_ui_pointer_down(ctx, ox + 30, oy + 40);
+    CHECK(r3_press == 1 && (int)r3_press_x == 30 && (int)r3_press_y == 40 && r3_press_button == 1,
+          "button-press-event coordinates and button");
+    CHECK(ctx->capture == da->okw, "drawing area captures pointer on press");
+    ok_ui_pointer_motion(ctx, ox + 35, oy + 45);
+    CHECK(r3_motion == 1 && (int)r3_motion_x == 35 && (int)r3_motion_y == 45, "drag motion event");
+    CHECK((r3_motion_state & GDK_BUTTON1_MASK) != 0, "drag motion state has button1 mask");
+    ok_ui_pointer_up(ctx, ox + 36, oy + 46);
+    CHECK(r3_release == 1 && ctx->capture == NULL, "button-release-event clears capture");
+    /* hover motion without press */
+    ok_ui_pointer_motion(ctx, ox + 50, oy + 60);
+    CHECK(r3_motion == 2 && (int)r3_motion_x == 50 && (int)r3_motion_y == 60, "hover motion event");
+    CHECK(r3_motion_state == 0, "hover motion state has no button mask");
+    /* wheel */
+    ok_ui_wheel(ctx, ox + 80, oy + 90, -1);
+    CHECK(r3_scroll == 1 && r3_scroll_dir == GDK_SCROLL_UP, "scroll-event direction up");
+    ok_ui_wheel(ctx, ox + 80, oy + 90, 1);
+    CHECK(r3_scroll == 2 && r3_scroll_dir == GDK_SCROLL_DOWN, "scroll-event direction down");
+    /* keyboard focus */
+    ok_ui_pointer_down(ctx, ox + 10, oy + 10);
+    ok_ui_pointer_up(ctx, ox + 10, oy + 10);
+    CHECK(ctx->focused == da->okw, "drawing area receives focus on click");
+    int before_key = r3_key;
+    if (da->okw->on_key) da->okw->on_key(da->okw, OK_KEY_CHAR, 'a');
+    CHECK(r3_key == before_key + 1 && r3_keyval == 'a', "key-press-event for character key");
+    before_key = r3_key;
+    r3_keyval = 0;
+    if (da->okw->on_key) da->okw->on_key(da->okw, OK_KEY_RETURN, 0);
+    CHECK(r3_key == before_key + 1 && r3_keyval == GDK_KEY_Return, "key-press-event return keysym");
+    /* second render only fires draw, not configure again */
+    ok_ui_render(ctx);
+    CHECK(r3_draw == 2 && r3_configure == 1, "second render fires draw only");
+    gtk_window_move(GTK_WINDOW(win), 10, 20);
+    CHECK(gtk_widget_get_allocated_width(da) == 400 && gtk_widget_get_allocated_height(da) == 300,
+          "allocated width/height getters");
+    g_object_unref(win);
+    g_free(pixels);
+    g_free(ctx);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -1322,6 +1480,7 @@ int main(void) {
     test_tree_text_headless();
     test_round1_headless();
     test_round2_headless();
+    test_round3_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

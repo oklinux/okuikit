@@ -192,6 +192,7 @@ struct OkWidget {
     void (*on_mouse_down)(OkWidget *w, int x, int y);
     void (*on_mouse_move)(OkWidget *w, int x, int y);
     void (*on_mouse_up)(OkWidget *w, int x, int y);
+    void (*on_mouse_hover)(OkWidget *w, int x, int y);
     int (*on_wheel)(OkWidget *w, int x, int y, int delta);
     void (*draw)(OkWidget *w, OkUiContext *ctx, OkSurface *s);
     void *user_data;

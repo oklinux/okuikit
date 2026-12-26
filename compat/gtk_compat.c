@@ -975,6 +975,159 @@ static void draw_statusbar_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) 
 }
 
 
+
+/* ------------------------------------------------------------------ */
+/* Round-3 widgets: GtkDrawingArea, cairo draw signal, Gdk events      */
+/* ------------------------------------------------------------------ */
+static void emit_signal_draw(GtkWidget *w, cairo_t *cr) {
+    if (!w || !cr) return;
+    int n = 0;
+    OkGtkHandler *hs = okgo_handlers_begin((GObject *)w, &n);
+    for (int i = 0; i < n; i++) {
+        OkGtkHandler *h = &hs[i];
+        if (strcmp(h->name, "draw") != 0 || !h->cb) continue;
+        if (h->swapped)
+            ((void (*)(gpointer, GtkWidget *, cairo_t *))h->cb)(h->data, w, cr);
+        else
+            ((void (*)(GtkWidget *, cairo_t *, gpointer))h->cb)(w, cr, h->data);
+    }
+}
+
+static gboolean emit_signal_event(GtkWidget *w, const char *name, GdkEvent *ev) {
+    gboolean ret = FALSE;
+    if (!w || !name || !ev) return FALSE;
+    int n = 0;
+    OkGtkHandler *hs = okgo_handlers_begin((GObject *)w, &n);
+    for (int i = 0; i < n; i++) {
+        OkGtkHandler *h = &hs[i];
+        if (strcmp(h->name, name) != 0 || !h->cb) continue;
+        gboolean r;
+        if (h->swapped)
+            r = ((gboolean (*)(gpointer, GtkWidget *, GdkEvent *))h->cb)(h->data, w, ev);
+        else
+            r = ((gboolean (*)(GtkWidget *, GdkEvent *, gpointer))h->cb)(w, ev, h->data);
+        if (r) ret = TRUE;
+    }
+    return ret;
+}
+
+static unsigned int da_key_to_keysym(int key, uint32_t cp) {
+    if (cp > 0) return (unsigned int)cp;
+    switch (key) {
+        case OK_KEY_BACKSPACE: return GDK_KEY_BackSpace;
+        case OK_KEY_DELETE: return GDK_KEY_Delete;
+        case OK_KEY_RETURN: return GDK_KEY_Return;
+        case OK_KEY_LEFT: return GDK_KEY_Left;
+        case OK_KEY_RIGHT: return GDK_KEY_Right;
+        case OK_KEY_UP: return GDK_KEY_Up;
+        case OK_KEY_DOWN: return GDK_KEY_Down;
+        case OK_KEY_HOME: return GDK_KEY_Home;
+        case OK_KEY_END: return GDK_KEY_End;
+        default: return 0;
+    }
+}
+
+static void draw_drawing_area_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    (void)ctx;
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw || !ow) return;
+    OkRect r = ow->rect;
+    if (!gw->da_configured || gw->da_last_w != r.w || gw->da_last_h != r.h) {
+        gw->da_configured = 1;
+        gw->da_last_w = r.w;
+        gw->da_last_h = r.h;
+        GdkEvent ev;
+        memset(&ev, 0, sizeof(ev));
+        ev.type = GDK_CONFIGURE;
+        ev.configure.type = GDK_CONFIGURE;
+        ev.configure.x = r.x; ev.configure.y = r.y;
+        ev.configure.width = r.w; ev.configure.height = r.h;
+        emit_signal_event(gw, "configure-event", &ev);
+    }
+    cairo_t *cr = okcairo_create_for_surface(s, r.x, r.y);
+    if (!cr) return;
+    emit_signal_draw(gw, cr);
+    cairo_destroy(cr);
+}
+
+static void on_da_down_cb(OkWidget *ow, int x, int y) {
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw) return;
+    GdkEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = GDK_BUTTON_PRESS;
+    ev.button.type = GDK_BUTTON_PRESS;
+    ev.button.x = x - ow->rect.x; ev.button.y = y - ow->rect.y;
+    ev.button.button = 1; ev.button.state = 0; ev.button.time = 0; ev.button.send_event = 1;
+    emit_signal_event(gw, "button-press-event", &ev);
+    if (ow->ctx) ow->ctx->capture = ow;
+}
+
+static void on_da_move_cb(OkWidget *ow, int x, int y) {
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw) return;
+    GdkEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = GDK_MOTION_NOTIFY;
+    ev.motion.type = GDK_MOTION_NOTIFY;
+    ev.motion.x = x - ow->rect.x; ev.motion.y = y - ow->rect.y;
+    ev.motion.state = GDK_BUTTON1_MASK; ev.motion.send_event = 1;
+    emit_signal_event(gw, "motion-notify-event", &ev);
+}
+
+static void on_da_hover_cb(OkWidget *ow, int x, int y) {
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw) return;
+    GdkEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = GDK_MOTION_NOTIFY;
+    ev.motion.type = GDK_MOTION_NOTIFY;
+    ev.motion.x = x - ow->rect.x; ev.motion.y = y - ow->rect.y;
+    ev.motion.state = 0; ev.motion.send_event = 1;
+    emit_signal_event(gw, "motion-notify-event", &ev);
+}
+
+static void on_da_up_cb(OkWidget *ow, int x, int y) {
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw) return;
+    GdkEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = GDK_BUTTON_RELEASE;
+    ev.button.type = GDK_BUTTON_RELEASE;
+    ev.button.x = x - ow->rect.x; ev.button.y = y - ow->rect.y;
+    ev.button.button = 1; ev.button.state = 0; ev.button.send_event = 1;
+    emit_signal_event(gw, "button-release-event", &ev);
+}
+
+static void on_da_key_cb(OkWidget *ow, int key, uint32_t cp) {
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw) return;
+    GdkEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = GDK_KEY_PRESS;
+    ev.key.type = GDK_KEY_PRESS;
+    ev.key.keyval = da_key_to_keysym(key, cp);
+    ev.key.state = 0;
+    ev.key.length = 1;
+    char buf[8] = {0};
+    if (cp > 0 && cp < 128) { buf[0] = (char)cp; ev.key.string = buf; }
+    emit_signal_event(gw, "key-press-event", &ev);
+}
+
+static int on_da_wheel_cb(OkWidget *ow, int x, int y, int delta) {
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw) return 0;
+    GdkEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = GDK_SCROLL;
+    ev.scroll.type = GDK_SCROLL;
+    ev.scroll.x = x - ow->rect.x; ev.scroll.y = y - ow->rect.y;
+    ev.scroll.direction = delta < 0 ? GDK_SCROLL_UP : GDK_SCROLL_DOWN;
+    ev.scroll.send_event = 1;
+    emit_signal_event(gw, "scroll-event", &ev);
+    return 1;
+}
+
 /* ------------------------------------------------------------------ */
 /* Round-2 widgets: menus, menu bar, menu button, toolbar              */
 /* ------------------------------------------------------------------ */
@@ -1728,6 +1881,17 @@ static void realize_widget_self(GtkWidget *w, OkUiContext *ctx) {
             case OKGTK_KIND_SEPARATOR_TOOL_ITEM:
                 ow->draw = draw_tool_button_custom;
                 break;
+            case OKGTK_KIND_DRAWING_AREA:
+                ow->interactive = 1;
+                ow->focusable = 1;
+                ow->draw = draw_drawing_area_custom;
+                ow->on_mouse_down = on_da_down_cb;
+                ow->on_mouse_move = on_da_move_cb;
+                ow->on_mouse_hover = on_da_hover_cb;
+                ow->on_mouse_up = on_da_up_cb;
+                ow->on_key = on_da_key_cb;
+                ow->on_wheel = on_da_wheel_cb;
+                break;
             default:
                 break;
         }
@@ -2310,6 +2474,10 @@ void okgtk_measure(GtkWidget *w) {
         }
         case OKGTK_KIND_SEPARATOR_TOOL_ITEM:
             nw = 10; nh = 24;
+            break;
+        case OKGTK_KIND_DRAWING_AREA:
+            nw = w->width_req > 0 ? w->width_req : 200;
+            nh = w->height_req > 0 ? w->height_req : 150;
             break;
         case OKGTK_KIND_TREE_VIEW:
             nw = treeview_natural_width(w);
@@ -3431,7 +3599,10 @@ void gtk_window_close(GtkWindow *window) {
     if (dispatch_delete_event(w)) return;
     close_window_now(w);
 }
-void gtk_window_move(GtkWindow *window, gint x, gint y) { (void)window; (void)x; (void)y; }
+void gtk_window_move(GtkWindow *window, gint x, gint y) {
+    GtkWidget *w = (GtkWidget *)window;
+    if (w && w->okwin) ok_window_move(w->okwin, x, y);
+}
 void gtk_window_resize(GtkWindow *window, gint width, gint height) {
     gtk_window_set_default_size(window, width, height);
 }
@@ -4741,6 +4912,7 @@ static GtkWidget *new_by_type(GType t) {
         case GTK_TYPE_TOGGLE_TOOL_BUTTON: return gtk_toggle_tool_button_new();
         case GTK_TYPE_MENU_TOOL_BUTTON: return gtk_menu_tool_button_new(NULL, NULL);
         case GTK_TYPE_SEPARATOR_TOOL_ITEM: return gtk_separator_tool_item_new();
+        case GTK_TYPE_DRAWING_AREA: return gtk_drawing_area_new();
         default: return NULL;
     }
 }
@@ -8310,3 +8482,8 @@ gboolean gtk_separator_tool_item_get_draw(GtkSeparatorToolItem *item) {
     GtkWidget *w = (GtkWidget *)item;
     return w && w->separator_draw ? TRUE : FALSE;
 }
+
+
+/* Round-3 widgets API: GtkDrawingArea and allocation helpers */
+GtkWidget *gtk_drawing_area_new(void) { return gw_alloc(OKGTK_KIND_DRAWING_AREA); }
+GdkWindow *gtk_widget_get_window(GtkWidget *widget) { (void)widget; return NULL; }

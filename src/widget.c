@@ -293,6 +293,7 @@ void ok_ui_pointer_motion(OkUiContext *ctx, int x, int y) {
     if (ctx->hover && ctx->hover->type == OK_WIDGET_LIST) ctx->hover->hover_index = -1;
     set_hover(ctx, hit);
     if (hit && hit->type == OK_WIDGET_LIST) hit->hover_index = list_row_at(hit, x, y);
+    if (hit && hit->on_mouse_hover) hit->on_mouse_hover(hit, x, y);
 }
 
 void ok_ui_pointer_down(OkUiContext *ctx, int x, int y) {

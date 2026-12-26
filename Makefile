@@ -12,7 +12,7 @@ LIB_OBJ := $(LIB_SRC:src/%.c=build/obj/%.o)
 LIB := build/libokuikit.a
 
 # ------------------------------------------------- GTK3 compat layer
-COMPAT_SRC := compat/glib/glib_compat.c compat/gobject/gobject_compat.c compat/gtk_compat.c
+COMPAT_SRC := compat/glib/glib_compat.c compat/gobject/gobject_compat.c compat/gtk_compat.c compat/cairo_compat.c
 COMPAT_OBJ := $(COMPAT_SRC:compat/%.c=build/compat_obj/%.o)
 COMPAT_CFLAGS := -Icompat/gtk -Icompat/glib -Icompat/gobject -Icompat -Iinclude $(PKG_CFLAGS) \
                  -Wno-cast-function-type
@@ -21,7 +21,7 @@ GTK_PC := build/pkgconfig/gtk+-3.0.pc
 OKGTK_PC := build/pkgconfig/okuikit-gtk.pc
 
 all: $(LIB) $(GTK_LIB) $(GTK_PC) $(OKGTK_PC) \
-     build/okuikit-demo build/okde-demo build/formal-demo build/gtk-settings build/gtk-gallery build/gtk-editor build/gtk-containers build/gtk-menus
+     build/okuikit-demo build/okde-demo build/formal-demo build/gtk-settings build/gtk-gallery build/gtk-editor build/gtk-containers build/gtk-menus build/gtk-drawing
 
 build/obj:
 	@mkdir -p build/obj
@@ -77,6 +77,10 @@ build/gtk-containers: compat/examples/gtk_containers.c $(GTK_LIB)
 build/gtk-menus: compat/examples/gtk_menus.c $(GTK_LIB)
 	$(CC) $(CFLAGS) -Icompat/gtk -Icompat/glib -Icompat/gobject \
 		compat/examples/gtk_menus.c $(GTK_LIB) -o $@ $(LDLIBS)
+
+build/gtk-drawing: compat/examples/gtk_drawing.c $(GTK_LIB)
+	$(CC) $(CFLAGS) -Icompat/gtk -Icompat/glib -Icompat/gobject \
+		compat/examples/gtk_drawing.c $(GTK_LIB) -o $@ $(LDLIBS)
 
 build/test_core: tests/test_core.c $(LIB)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDLIBS)

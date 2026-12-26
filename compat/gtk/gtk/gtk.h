@@ -3,6 +3,7 @@
 
 #include <glib.h>
 #include <glib-object.h>
+#include <cairo.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -81,6 +82,7 @@ typedef GtkWidget GtkToolButton;
 typedef GtkWidget GtkToggleToolButton;
 typedef GtkWidget GtkMenuToolButton;
 typedef GtkWidget GtkSeparatorToolItem;
+typedef GtkWidget GtkDrawingArea;
 
 typedef struct _GtkAdjustment GtkAdjustment;
 typedef struct _GtkListStore GtkListStore;
@@ -119,10 +121,112 @@ typedef struct _GtkStyleContext GtkStyleContext;
 typedef struct _GtkApplication GtkApplication;
 typedef GtkApplication GApplication;
 
-typedef struct _GdkEvent GdkEvent;
+typedef struct _GdkWindow GdkWindow;
+typedef struct _GdkDevice GdkDevice;
+typedef struct _GdkDisplay GdkDisplay;
+typedef struct _GdkScreen GdkScreen;
+typedef union _GdkEvent GdkEvent;
 typedef struct _GdkEventAny GdkEventAny;
 typedef struct _GdkEventButton GdkEventButton;
+typedef struct _GdkEventMotion GdkEventMotion;
 typedef struct _GdkEventKey GdkEventKey;
+typedef struct _GdkEventScroll GdkEventScroll;
+typedef struct _GdkEventConfigure GdkEventConfigure;
+
+typedef enum {
+    GDK_NOTHING = -1,
+    GDK_DELETE = 0,
+    GDK_DESTROY = 1,
+    GDK_EXPOSE = 2,
+    GDK_MOTION_NOTIFY = 3,
+    GDK_BUTTON_PRESS = 4,
+    GDK_2BUTTON_PRESS = 5,
+    GDK_3BUTTON_PRESS = 6,
+    GDK_BUTTON_RELEASE = 7,
+    GDK_KEY_PRESS = 8,
+    GDK_KEY_RELEASE = 9,
+    GDK_ENTER_NOTIFY = 10,
+    GDK_LEAVE_NOTIFY = 11,
+    GDK_FOCUS_CHANGE = 12,
+    GDK_CONFIGURE = 13,
+    GDK_MAP = 14,
+    GDK_UNMAP = 15,
+    GDK_SCROLL = 31,
+    GDK_WINDOW_STATE = 32
+} GdkEventType;
+
+typedef enum {
+    GDK_SCROLL_UP,
+    GDK_SCROLL_DOWN,
+    GDK_SCROLL_LEFT,
+    GDK_SCROLL_RIGHT,
+    GDK_SCROLL_SMOOTH
+} GdkScrollDirection;
+
+struct _GdkEventAny { GdkEventType type; GdkWindow *window; gint8 send_event; };
+struct _GdkEventButton {
+    GdkEventType type;
+    GdkWindow *window;
+    gint8 send_event;
+    guint32 time;
+    gdouble x, y;
+    gdouble *axes;
+    guint state;
+    guint button;
+    GdkDevice *device;
+    gdouble x_root, y_root;
+};
+struct _GdkEventMotion {
+    GdkEventType type;
+    GdkWindow *window;
+    gint8 send_event;
+    guint32 time;
+    gdouble x, y;
+    gdouble *axes;
+    guint state;
+    gint16 is_hint;
+    GdkDevice *device;
+    gdouble x_root, y_root;
+};
+struct _GdkEventKey {
+    GdkEventType type;
+    GdkWindow *window;
+    gint8 send_event;
+    guint32 time;
+    guint state;
+    guint keyval;
+    gint length;
+    gchar *string;
+    guint16 hardware_keycode;
+    guint8 group;
+};
+struct _GdkEventScroll {
+    GdkEventType type;
+    GdkWindow *window;
+    gint8 send_event;
+    guint32 time;
+    gdouble x, y;
+    guint state;
+    GdkScrollDirection direction;
+    GdkDevice *device;
+    gdouble x_root, y_root;
+};
+struct _GdkEventConfigure {
+    GdkEventType type;
+    GdkWindow *window;
+    gint8 send_event;
+    gint x, y, width, height;
+};
+union _GdkEvent {
+    GdkEventType type;
+    GdkEventAny any;
+    GdkEventButton button;
+    GdkEventMotion motion;
+    GdkEventKey key;
+    GdkEventScroll scroll;
+    GdkEventConfigure configure;
+};
+typedef GdkRectangle GtkAllocation;
 typedef struct _GdkCursor GdkCursor;
 typedef struct _GdkPixbuf GdkPixbuf;
 typedef GdkPixbuf GdkPixbufAnimation;
@@ -301,6 +405,27 @@ typedef enum {
 #define GDK_KEY_PRESS_MASK (1 << 0)
 #define GDK_KEY_RELEASE_MASK (1 << 1)
 #define GDK_STRUCTURE_MASK (1 << 5)
+#define GDK_SHIFT_MASK (1 << 0)
+#define GDK_LOCK_MASK (1 << 1)
+#define GDK_CONTROL_MASK (1 << 2)
+#define GDK_MOD1_MASK (1 << 3)
+#define GDK_BUTTON1_MASK (1 << 8)
+#define GDK_BUTTON2_MASK (1 << 9)
+#define GDK_BUTTON3_MASK (1 << 10)
+#define GDK_KEY_Escape 0xff1b
+#define GDK_KEY_Tab 0xff09
+#define GDK_KEY_Return 0xff0d
+#define GDK_KEY_BackSpace 0xff08
+#define GDK_KEY_Delete 0xffff
+#define GDK_KEY_Left 0xff51
+#define GDK_KEY_Up 0xff52
+#define GDK_KEY_Right 0xff53
+#define GDK_KEY_Down 0xff54
+#define GDK_KEY_Home 0xff50
+#define GDK_KEY_End 0xff57
+#define GDK_KEY_Page_Up 0xff55
+#define GDK_KEY_Page_Down 0xff56
+#define GDK_KEY_space 0x20
 
 /* cast macros (all widget subtypes are simulated by the same structure) */
 #define GTK_WIDGET(obj) ((GtkWidget *)(obj))
@@ -364,6 +489,7 @@ typedef enum {
 #define GTK_TOGGLE_TOOL_BUTTON(obj) ((GtkToggleToolButton *)(obj))
 #define GTK_MENU_TOOL_BUTTON(obj) ((GtkMenuToolButton *)(obj))
 #define GTK_SEPARATOR_TOOL_ITEM(obj) ((GtkSeparatorToolItem *)(obj))
+#define GTK_DRAWING_AREA(obj) ((GtkDrawingArea *)(obj))
 #define GTK_TREE_MODEL(obj) ((GtkTreeModel *)(obj))
 #define GTK_LIST_STORE(obj) ((GtkListStore *)(obj))
 #define GTK_TREE_STORE(obj) ((GtkTreeStore *)(obj))
@@ -419,7 +545,8 @@ enum {
     GTK_TYPE_TOOL_BUTTON,
     GTK_TYPE_TOGGLE_TOOL_BUTTON,
     GTK_TYPE_MENU_TOOL_BUTTON,
-    GTK_TYPE_SEPARATOR_TOOL_ITEM
+    GTK_TYPE_SEPARATOR_TOOL_ITEM,
+    GTK_TYPE_DRAWING_AREA
 };
 
 /* main loop and init */
@@ -1128,6 +1255,12 @@ void gtk_statusbar_pop(GtkStatusbar *statusbar, guint context_id);
 void gtk_statusbar_remove(GtkStatusbar *statusbar, guint context_id, guint message_id);
 void gtk_statusbar_remove_all(GtkStatusbar *statusbar, guint context_id);
 GtkWidget *gtk_statusbar_get_message_area(GtkStatusbar *statusbar);
+
+/* drawing area and widget allocation helpers */
+GtkWidget *gtk_drawing_area_new(void);
+int gtk_widget_get_allocated_width(GtkWidget *widget);
+int gtk_widget_get_allocated_height(GtkWidget *widget);
+GdkWindow *gtk_widget_get_window(GtkWidget *widget);
 
 /* menus, menu bar, menu items */
 typedef enum {

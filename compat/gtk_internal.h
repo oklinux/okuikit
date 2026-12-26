@@ -89,7 +89,8 @@ typedef enum OkGtkKind {
     OKGTK_KIND_TOOL_BUTTON,
     OKGTK_KIND_TOGGLE_TOOL_BUTTON,
     OKGTK_KIND_MENU_TOOL_BUTTON,
-    OKGTK_KIND_SEPARATOR_TOOL_ITEM
+    OKGTK_KIND_SEPARATOR_TOOL_ITEM,
+    OKGTK_KIND_DRAWING_AREA
 } OkGtkKind;
 
 typedef struct OkGtkGridChild {
@@ -330,6 +331,11 @@ struct _GtkWidget {
     int tool_is_important;
     int tool_use_underline;
     char *stock_id;
+
+    /* GtkDrawingArea */
+    int da_last_w, da_last_h;
+    int da_configured;
+    int da_events;
 
     GtkStyleContext style;
     int realized;
