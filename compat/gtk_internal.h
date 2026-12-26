@@ -169,7 +169,10 @@ struct _GtkListStore {
 
 struct _GtkCellRenderer {
     GObject parent_instance;
-    int visible;
+    int visible, sensitive, subtype, active, radio, toggle_activatable, mode;
+    float xalign, yalign;
+    int xpad, ypad, fixed_w, fixed_h, width, height;
+    float align_x, align_y;
 };
 
 struct _GtkTreeViewColumn {

@@ -6666,13 +6666,15 @@ GtkCellRenderer *gtk_cell_renderer_text_new(void) {
     GtkCellRenderer *cell = g_malloc0(sizeof(GtkCellRenderer));
     okgo_object_init(&cell->parent_instance, 0, NULL);
     cell->visible = 1;
+    cell->sensitive = 1;
+    cell->toggle_activatable = 1;
     return cell;
 }
 void gtk_cell_renderer_set_alignment(GtkCellRenderer *cell, gfloat xalign, gfloat yalign) {
-    (void)cell; (void)xalign; (void)yalign;
+    if (cell) { cell->xalign = xalign; cell->yalign = yalign; }
 }
 void gtk_cell_renderer_set_padding(GtkCellRenderer *cell, gint xpad, gint ypad) {
-    (void)cell; (void)xpad; (void)ypad;
+    if (cell) { cell->xpad = xpad; cell->ypad = ypad; }
 }
 void gtk_cell_renderer_set_visible(GtkCellRenderer *cell, gboolean visible) {
     if (cell) cell->visible = visible ? 1 : 0;

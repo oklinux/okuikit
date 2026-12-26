@@ -3590,6 +3590,74 @@ static void test_round17_headless(void) {
     CHECK(gtk_gesture_single_get_type() != gtk_gesture_drag_get_type() && gtk_gesture_zoom_get_type() != 0, "gesture subtype get_type");
 }
 
+static void test_round18_headless(void) {
+    GtkCellRenderer *tx = gtk_cell_renderer_text_new();
+    GtkCellRenderer *tg = gtk_cell_renderer_toggle_new();
+    CHECK(tx && tg && gtk_cell_renderer_get_type() != 0 && gtk_cell_renderer_toggle_get_type() != 0, "cell renderer types");
+    gtk_cell_renderer_set_alignment(tx, 0.25f, 0.75f);
+    gfloat ax = 0, ay = 0; gtk_cell_renderer_get_alignment(tx, &ax, &ay);
+    CHECK(ax > 0.24f && ax < 0.26f && ay > 0.74f, "cell renderer alignment");
+    gtk_cell_renderer_set_padding(tx, 3, 5);
+    gint px = 0, py = 0; gtk_cell_renderer_get_padding(tx, &px, &py);
+    CHECK(px == 3 && py == 5, "cell renderer padding");
+    gtk_cell_renderer_set_visible(tx, FALSE);
+    CHECK(!gtk_cell_renderer_get_visible(tx), "cell renderer visible");
+    gtk_cell_renderer_set_fixed_size(tx, 40, 22);
+    gint fw = 0, fh = 0; gtk_cell_renderer_get_fixed_size(tx, &fw, &fh);
+    CHECK(fw == 40 && fh == 22, "cell renderer fixed size");
+    gint minw = 0, natw = 0, minh = 0, nath = 0;
+    gtk_cell_renderer_get_preferred_width(tx, NULL, &minw, &natw);
+    gtk_cell_renderer_get_preferred_height(tx, NULL, &minh, &nath);
+    CHECK(minw == 40 && natw == 40 && minh == 22 && nath == 22, "cell renderer preferred width/height");
+    GtkRequisition rmin, rnat;
+    gtk_cell_renderer_get_preferred_size(tx, NULL, &rmin, &rnat);
+    CHECK(rmin.width == 40 && rnat.height == 22, "cell renderer preferred size");
+    gint xo = 9, yo = 9, sw = 0, sh = 0;
+    gtk_cell_renderer_get_size(tx, NULL, NULL, &xo, &yo, &sw, &sh);
+    CHECK(xo == 0 && yo == 0 && sw == 40 && sh == 22, "cell renderer get_size");
+    CHECK(gtk_cell_renderer_get_request_mode(tx) == GTK_SIZE_REQUEST_CONSTANT_SIZE, "cell renderer request mode");
+    gtk_cell_renderer_set_sensitive(tx, FALSE);
+    CHECK(!gtk_cell_renderer_get_sensitive(tx), "cell renderer sensitive");
+    gtk_cell_renderer_toggle_set_active(tg, TRUE);
+    gtk_cell_renderer_toggle_set_radio(tg, TRUE);
+    gtk_cell_renderer_toggle_set_activatable(tg, FALSE);
+    CHECK(gtk_cell_renderer_toggle_get_active(tg) && gtk_cell_renderer_toggle_get_radio(tg) && !gtk_cell_renderer_toggle_get_activatable(tg), "cell renderer toggle flags");
+    CHECK(gtk_cell_renderer_toggle_get_activatable(gtk_cell_renderer_text_new()), "cell renderer toggle default activatable");
+    GtkCellRenderer *pb = gtk_cell_renderer_pixbuf_new(), *pr = gtk_cell_renderer_progress_new(), *cm = gtk_cell_renderer_combo_new();
+    GtkCellRenderer *ac = gtk_cell_renderer_accel_new(), *sp = gtk_cell_renderer_spin_new(), *sn = gtk_cell_renderer_spinner_new();
+    CHECK(pb && pr && cm && ac && sp && sn, "cell renderer subtype constructors");
+    GtkCellArea *box = gtk_cell_area_box_new();
+    CHECK(box != NULL && gtk_cell_area_box_get_type() != 0, "cell area box new");
+    gtk_cell_area_box_set_spacing(box, 8);
+    CHECK(gtk_cell_area_box_get_spacing(box) == 8, "cell area box spacing");
+    gtk_cell_area_box_pack_start(box, tx, TRUE, TRUE, TRUE);
+    gtk_cell_area_box_pack_end(box, tg, FALSE, TRUE, FALSE);
+    CHECK(gtk_cell_area_has_renderer(box, tx) && gtk_cell_area_has_renderer(box, tg), "cell area pack/add");
+    gtk_cell_area_set_focus_cell(box, tx);
+    CHECK(gtk_cell_area_get_focus_cell(box) == tx, "cell area focus cell");
+    GList *sibs = gtk_cell_area_get_focus_siblings(box, tx);
+    CHECK(sibs != NULL && sibs->data == tx, "cell area focus siblings");
+    if (sibs) g_list_free(sibs);
+    CHECK(!gtk_cell_renderer_is_activatable(tx) && !gtk_cell_area_is_activatable(box), "cell activatable defaults");
+    GtkCellAreaContext *ctx = gtk_cell_area_create_context(box);
+    CHECK(ctx && gtk_cell_area_context_get_area(ctx) == box, "cell area context area");
+    gtk_cell_area_context_allocate(ctx, 200, 30);
+    gint cw = 0, ch = 0; gtk_cell_area_context_get_allocation(ctx, &cw, &ch);
+    CHECK(cw == 200 && ch == 30, "cell area context allocation");
+    gtk_cell_area_context_push_preferred_width(ctx, 50, 80);
+    gtk_cell_area_context_get_preferred_width(ctx, &minw, &natw);
+    CHECK(minw == 40 && natw == 40, "cell area context preferred width");
+    gtk_cell_area_context_reset(ctx);
+    memset(&(GdkRectangle){0}, 0, sizeof(GdkRectangle));
+    GdkRectangle inner; gtk_cell_area_inner_cell_area(box, NULL, &(GdkRectangle){0, 0, 100, 40}, &inner);
+    CHECK(inner.width == 100 && inner.height == 40, "cell area inner cell");
+    CHECK(gtk_cell_area_get_cell_at_position(box, NULL, &(GdkRectangle){0,0,100,40}, 1, 1, &inner) == tx, "cell area cell at position");
+    gtk_cell_area_remove(box, tg);
+    CHECK(!gtk_cell_area_has_renderer(box, tg) && gtk_cell_area_box_get_spacing(box) == 8, "cell area remove");
+    gtk_cell_area_remove(box, tx);
+    gtk_cell_area_context_reset(ctx);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3619,6 +3687,7 @@ int main(void) {
     test_round15_headless();
     test_round16_headless();
     test_round17_headless();
+    test_round18_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
