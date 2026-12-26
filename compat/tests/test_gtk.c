@@ -4290,6 +4290,44 @@ static void test_round31_headless(void) {
     gtk_paper_size_free(cp); gtk_paper_size_free(c); gtk_paper_size_free(p); gtk_paper_size_free(ipp);
 }
 
+static void test_round32_headless(void) {
+    GtkWidget *src = gtk_label_new("src"), *dst = gtk_label_new("dst");
+    GtkTargetEntry te = { (gchar *)"text/plain", 0, 0 };
+    gtk_drag_source_set(src, GDK_BUTTON1_MASK, &te, 1, GDK_ACTION_COPY | GDK_ACTION_MOVE);
+    GtkTargetList *st = gtk_drag_source_get_target_list(src);
+    CHECK(st != NULL && src->drag_src_actions == (GDK_ACTION_COPY | GDK_ACTION_MOVE), "drag source set/targets/actions");
+    gtk_drag_source_add_text_targets(src);
+    CHECK(gtk_drag_source_get_target_list(src) != NULL, "drag source add text targets");
+    gtk_drag_source_add_image_targets(src); gtk_drag_source_add_uri_targets(src);
+    GdkDragContext *ctx = gtk_drag_begin_with_coordinates(src, st, GDK_ACTION_COPY, 1, NULL, 10, 20);
+    CHECK(ctx != NULL && gtk_drag_get_source_widget(ctx) == src, "drag begin source widget");
+    CHECK(gtk_drag_check_threshold(src, 0, 0, 20, 0) && !gtk_drag_check_threshold(src, 0, 0, 3, 4), "drag check threshold");
+    gtk_drag_set_icon_default(ctx); gtk_drag_set_icon_name(ctx, "text-x-generic", 1, 1);
+    gtk_drag_set_icon_stock(ctx, "gtk-copy", 0, 0); gtk_drag_set_icon_pixbuf(ctx, NULL, 0, 0);
+    gtk_drag_set_icon_gicon(ctx, NULL, 0, 0); gtk_drag_set_icon_surface(ctx, NULL);
+    GtkWidget *iw = gtk_label_new("icon"); gtk_drag_set_icon_widget(ctx, iw, 0, 0);
+    gtk_drag_get_data(src, ctx, gdk_atom_intern_static_string("text/plain"), 0);
+    gtk_drag_highlight(src); gtk_drag_unhighlight(src);
+    gtk_drag_finish(ctx, TRUE, FALSE, 0);
+    CHECK(gtk_drag_cancel(ctx), "drag cancel");
+    gtk_drag_source_set_icon_pixbuf(src, NULL); gtk_drag_source_set_icon_stock(src, "gtk-copy");
+    gtk_drag_source_set_icon_name(src, "icon"); gtk_drag_source_set_icon_gicon(src, NULL);
+    gtk_drag_dest_set(dst, GTK_DEST_DEFAULT_MOTION | GTK_DEST_DEFAULT_DROP, &te, 1, GDK_ACTION_COPY);
+    CHECK(gtk_drag_dest_get_target_list(dst) != NULL, "drag dest set targets");
+    GdkAtom atom = gtk_drag_dest_find_target(dst, ctx, NULL);
+    CHECK(atom != 0 && gdk_atom_name(atom) != NULL, "drag dest find target");
+    gtk_drag_dest_set_target_list(dst, gtk_target_list_new(&te, 1));
+    CHECK(gtk_drag_dest_get_target_list(dst) != NULL, "drag dest set target list");
+    gtk_drag_dest_add_text_targets(dst); gtk_drag_dest_add_image_targets(dst); gtk_drag_dest_add_uri_targets(dst);
+    gtk_drag_dest_set_track_motion(dst, TRUE);
+    CHECK(gtk_drag_dest_get_track_motion(dst), "drag dest track motion");
+    gtk_drag_dest_set_proxy(dst, NULL, NULL, TRUE);
+    gtk_drag_dest_unset(dst);
+    CHECK(gtk_drag_dest_get_target_list(dst) == NULL && !gtk_drag_dest_get_track_motion(dst), "drag dest unset");
+    gtk_drag_source_unset(src);
+    CHECK(gtk_drag_source_get_target_list(src) == NULL && src->drag_src_actions == 0, "drag source unset");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4333,6 +4371,7 @@ int main(void) {
     test_round29_headless();
     test_round30_headless();
     test_round31_headless();
+    test_round32_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

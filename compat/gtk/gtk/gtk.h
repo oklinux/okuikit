@@ -3871,3 +3871,55 @@ gboolean gtk_paper_size_is_equal(GtkPaperSize *size1, GtkPaperSize *size2);
 GList *gtk_paper_size_get_paper_sizes(gboolean include_custom);
 gboolean gtk_paper_size_to_key_file(GtkPaperSize *size, gpointer file, const gchar *group_name);
 gpointer gtk_paper_size_to_gvariant(GtkPaperSize *size);
+
+/* Round 32: drag and drop */
+typedef struct _GdkDragContext GdkDragContext;
+typedef guint GdkDragAction;
+typedef enum { GTK_DEST_DEFAULT_MOTION = 1 << 0, GTK_DEST_DEFAULT_HIGHLIGHT = 1 << 1, GTK_DEST_DEFAULT_DROP = 1 << 2, GTK_DEST_DEFAULT_ALL = 0x07 } GtkDestDefaults;
+typedef enum { GTK_DRAG_RESULT_SUCCESS, GTK_DRAG_RESULT_NO_TARGET, GTK_DRAG_RESULT_USER_CANCELLED, GTK_DRAG_RESULT_TIMEOUT_EXPIRED, GTK_DRAG_RESULT_GRAB_BROKEN, GTK_DRAG_RESULT_ERROR } GtkDragResult;
+#ifndef GDK_ACTION_DEFAULT
+#define GDK_ACTION_DEFAULT (1 << 0)
+#define GDK_ACTION_COPY (1 << 1)
+#define GDK_ACTION_MOVE (1 << 2)
+#define GDK_ACTION_LINK (1 << 3)
+#define GDK_ACTION_PRIVATE (1 << 4)
+#define GDK_ACTION_ASK (1 << 5)
+#endif
+void gtk_drag_source_set(GtkWidget *widget, GdkModifierType start_button_mask, const GtkTargetEntry *targets, gint n_targets, GdkDragAction actions);
+void gtk_drag_source_set_target_list(GtkWidget *widget, GtkTargetList *target_list);
+GtkTargetList *gtk_drag_source_get_target_list(GtkWidget *widget);
+void gtk_drag_source_add_text_targets(GtkWidget *widget);
+void gtk_drag_source_add_image_targets(GtkWidget *widget);
+void gtk_drag_source_add_uri_targets(GtkWidget *widget);
+void gtk_drag_source_unset(GtkWidget *widget);
+void gtk_drag_source_set_icon_pixbuf(GtkWidget *widget, GdkPixbuf *pixbuf);
+void gtk_drag_source_set_icon_stock(GtkWidget *widget, const gchar *stock_id);
+void gtk_drag_source_set_icon_name(GtkWidget *widget, const gchar *icon_name);
+void gtk_drag_source_set_icon_gicon(GtkWidget *widget, gpointer icon);
+void gtk_drag_dest_set(GtkWidget *widget, GtkDestDefaults flags, const GtkTargetEntry *targets, gint n_targets, GdkDragAction actions);
+void gtk_drag_dest_set_target_list(GtkWidget *widget, GtkTargetList *target_list);
+GtkTargetList *gtk_drag_dest_get_target_list(GtkWidget *widget);
+void gtk_drag_dest_add_text_targets(GtkWidget *widget);
+void gtk_drag_dest_add_image_targets(GtkWidget *widget);
+void gtk_drag_dest_add_uri_targets(GtkWidget *widget);
+void gtk_drag_dest_unset(GtkWidget *widget);
+void gtk_drag_dest_set_proxy(GtkWidget *widget, gpointer proxy_window, gpointer protocol, gboolean use_coordinates);
+void gtk_drag_dest_set_track_motion(GtkWidget *widget, gboolean track_motion);
+gboolean gtk_drag_dest_get_track_motion(GtkWidget *widget);
+GdkAtom gtk_drag_dest_find_target(GtkWidget *widget, GdkDragContext *context, GtkTargetList *target_list);
+GdkDragContext *gtk_drag_begin(GtkWidget *widget, GtkTargetList *targets, GdkDragAction actions, gint button, GdkEvent *event);
+GdkDragContext *gtk_drag_begin_with_coordinates(GtkWidget *widget, GtkTargetList *targets, GdkDragAction actions, gint button, GdkEvent *event, gint x, gint y);
+GtkWidget *gtk_drag_get_source_widget(GdkDragContext *context);
+void gtk_drag_finish(GdkDragContext *context, gboolean success, gboolean del, guint time);
+gboolean gtk_drag_cancel(GdkDragContext *context);
+gboolean gtk_drag_check_threshold(GtkWidget *widget, gint start_x, gint start_y, gint current_x, gint current_y);
+void gtk_drag_get_data(GtkWidget *widget, GdkDragContext *context, GdkAtom target, guint time);
+void gtk_drag_highlight(GtkWidget *widget);
+void gtk_drag_unhighlight(GtkWidget *widget);
+void gtk_drag_set_icon_default(GdkDragContext *context);
+void gtk_drag_set_icon_widget(GdkDragContext *context, GtkWidget *widget, gint hot_x, gint hot_y);
+void gtk_drag_set_icon_pixbuf(GdkDragContext *context, GdkPixbuf *pixbuf, gint hot_x, gint hot_y);
+void gtk_drag_set_icon_stock(GdkDragContext *context, const gchar *stock_id, gint hot_x, gint hot_y);
+void gtk_drag_set_icon_name(GdkDragContext *context, const gchar *icon_name, gint hot_x, gint hot_y);
+void gtk_drag_set_icon_gicon(GdkDragContext *context, gpointer icon, gint hot_x, gint hot_y);
+void gtk_drag_set_icon_surface(GdkDragContext *context, gpointer surface);
