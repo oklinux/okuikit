@@ -3805,6 +3805,75 @@ static void test_round21_headless(void) {
     CHECK(gtk_widget_class_find_style_property(NULL, 0, "x") == NULL && !gtk_widget_device_is_shadowed(w, NULL), "widget class find/device shadowed");
 }
 
+static gboolean r22_foreach_cb(GtkTreeModel *m, GtkTreePath *p, GtkTreeIter *it, gpointer d) { (void)m; (void)p; (void)it; (*(int *)d)++; return FALSE; }
+static void test_round22_headless(void) {
+    GtkTreePath *p = gtk_tree_path_new_from_string("1:2:3");
+    CHECK(gtk_tree_path_get_depth(p) == 3 && gtk_tree_path_get_indices(p)[0] == 1 && gtk_tree_path_get_indices(p)[2] == 3, "tree path multi indices");
+    gchar *ps = gtk_tree_path_to_string(p);
+    CHECK(g_strcmp0(ps, "1:2:3") == 0, "tree path multi to_string");
+    g_free(ps);
+    GtkTreePath *cp = gtk_tree_path_copy(p);
+    CHECK(gtk_tree_path_compare(p, cp) == 0, "tree path copy/compare");
+    gtk_tree_path_append_index(cp, 4);
+    CHECK(gtk_tree_path_get_depth(cp) == 4 && gtk_tree_path_is_descendant(cp, p) && gtk_tree_path_is_ancestor(p, cp), "tree path append/ancestor");
+    gtk_tree_path_up(cp);
+    CHECK(gtk_tree_path_get_depth(cp) == 3 && gtk_tree_path_get_indices(cp)[2] == 3, "tree path up");
+    gtk_tree_path_down(cp);
+    CHECK(gtk_tree_path_get_depth(cp) == 4, "tree path down");
+    gtk_tree_path_prepend_index(cp, 9);
+    CHECK(gtk_tree_path_get_indices(cp)[0] == 9 && gtk_tree_path_get_depth(cp) == 5, "tree path prepend");
+    gint idxs[2] = {4, 5};
+    GtkTreePath *pv = gtk_tree_path_new_from_indicesv(idxs, 2);
+    CHECK(gtk_tree_path_get_depth(pv) == 2 && gtk_tree_path_get_indices(pv)[1] == 5, "tree path from indicesv");
+    GtkTreePath *pf = gtk_tree_path_new_first();
+    CHECK(gtk_tree_path_get_depth(pf) == 1 && gtk_tree_path_get_indices(pf)[0] == 0, "tree path first");
+    gtk_tree_path_next(pf); CHECK(gtk_tree_path_get_indices(pf)[0] == 1, "tree path next multi");
+    CHECK(gtk_tree_path_prev(pf) && gtk_tree_path_get_indices(pf)[0] == 0, "tree path prev multi");
+    gtk_tree_path_free(p); gtk_tree_path_free(cp); gtk_tree_path_free(pv); gtk_tree_path_free(pf);
+    CHECK(gtk_tree_model_get_type() != 0 && gtk_tree_path_get_type() != 0 && gtk_tree_row_reference_get_type() != 0, "tree extra types");
+    GType types[1] = { G_TYPE_STRING };
+    GtkListStore *st = gtk_list_store_newv(1, types); GtkTreeIter it;
+    int cols = gtk_tree_model_get_n_columns((GtkTreeModel *)st);
+    CHECK(cols == 1 && gtk_tree_model_get_flags((GtkTreeModel *)st) == 0, "tree model cols/flags");
+    gtk_list_store_append(st, &it); gtk_list_store_set(st, &it, 0, "one", -1);
+    gtk_list_store_append(st, &it); gtk_list_store_set(st, &it, 0, "two", -1);
+    GtkTreeIter it2;
+    CHECK(gtk_tree_model_get_iter_from_string((GtkTreeModel *)st, &it2, "1") && it2.row == 1, "tree model iter from string");
+    CHECK(gtk_tree_model_iter_parent((GtkTreeModel *)st, &it2, &it) == FALSE, "tree model iter parent false");
+    gtk_tree_model_ref_node((GtkTreeModel *)st, &it); gtk_tree_model_unref_node((GtkTreeModel *)st, &it);
+    gtk_tree_model_row_changed((GtkTreeModel *)st, NULL, &it); gtk_tree_model_row_inserted((GtkTreeModel *)st, NULL, &it);
+    gtk_tree_model_row_deleted((GtkTreeModel *)st, NULL);
+    int cnt = 0; gtk_tree_model_foreach((GtkTreeModel *)st, r22_foreach_cb, &cnt);
+    CHECK(cnt == 2, "tree model foreach");
+    GtkTreePath *sp = gtk_tree_path_new_from_string("1");
+    GtkTreeRowReference *rr = gtk_tree_row_reference_new((GtkTreeModel *)st, sp);
+    CHECK(gtk_tree_row_reference_valid(rr) && gtk_tree_row_reference_get_model(rr) == (GtkTreeModel *)st, "row reference valid/model");
+    GtkTreePath *rp = gtk_tree_row_reference_get_path(rr);
+    CHECK(rp && gtk_tree_path_get_indices(rp)[0] == 1, "row reference path");
+    GtkTreeRowReference *rr2 = gtk_tree_row_reference_copy(rr);
+    CHECK(gtk_tree_row_reference_valid(rr2), "row reference copy");
+    gtk_tree_row_reference_free(rr); gtk_tree_row_reference_free(rr2); gtk_tree_path_free(rp);
+    GtkWidget *tv = gtk_tree_view_new_with_model((GtkTreeModel *)st);
+    GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(tv));
+    CHECK(sel && gtk_tree_selection_get_tree_view(sel) == (GtkTreeView *)tv && gtk_tree_selection_get_type() != 0, "tree selection get tree view");
+    gtk_tree_selection_select_range(sel, sp, sp);
+    CHECK(gtk_tree_selection_iter_is_selected(sel, &it), "tree selection select_range/iter selected");
+    gtk_tree_selection_set_select_function(sel, NULL, NULL, NULL);
+    CHECK(gtk_tree_selection_get_select_function(sel) == NULL && gtk_tree_selection_get_user_data(sel) == NULL, "tree selection select function/user data");
+    gtk_tree_selection_unselect_range(sel, sp, sp);
+    CHECK(!gtk_tree_selection_iter_is_selected(sel, &it), "tree selection unselect_range");
+    gtk_tree_selection_selected_foreach(sel, NULL, NULL);
+    GtkTreeViewColumn *col = gtk_tree_view_column_new();
+    gtk_tree_view_column_set_reorderable(col, TRUE); gtk_tree_view_column_set_sort_indicator(col, TRUE); gtk_tree_view_column_set_sort_order(col, 1);
+    gtk_tree_view_column_set_widget(col, tv);
+    CHECK(gtk_tree_view_column_get_reorderable(col) && gtk_tree_view_column_get_sort_indicator(col) && gtk_tree_view_column_get_sort_order(col) == 1, "tree column flags");
+    CHECK(gtk_tree_view_column_get_widget(col) == tv && gtk_tree_view_column_get_button(col) == tv && gtk_tree_view_column_get_type() != 0, "tree column widget/button");
+    CHECK(gtk_tree_view_column_get_visible(col) && gtk_tree_view_column_get_width(col) == 80 && gtk_tree_view_column_get_x_offset(col) == 0, "tree column visible/width/offset");
+    gtk_tree_view_column_cell_get_size(col, NULL, NULL, NULL, NULL, NULL);
+    CHECK(gtk_tree_view_column_cell_is_visible(col) && gtk_tree_view_column_cell_get_position(col, NULL, NULL, NULL), "tree column cell info");
+    gtk_tree_path_free(sp);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3838,6 +3907,7 @@ int main(void) {
     test_round19_headless();
     test_round20_headless();
     test_round21_headless();
+    test_round22_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

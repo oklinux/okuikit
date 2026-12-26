@@ -6597,7 +6597,7 @@ GtkTreePath *gtk_tree_model_get_path(GtkTreeModel *tree_model, GtkTreeIter *iter
     GtkListStore *store = tree_model_store(tree_model);
     if (!list_store_valid_iter(store, iter)) return NULL;
     GtkTreePath *path = g_malloc0(sizeof(GtkTreePath));
-    path->row = iter->row;
+    path->row = iter->row; path->depth = 1; path->indices[0] = iter->row;
     return path;
 }
 GtkTreePath *gtk_list_store_get_path(GtkListStore *list_store, GtkTreeIter *iter) {
@@ -6614,42 +6614,63 @@ gchar *gtk_tree_model_get_string_from_iter(GtkTreeModel *tree_model, GtkTreeIter
 /* ------------------------------------------------------------------ */
 GtkTreePath *gtk_tree_path_new(void) {
     GtkTreePath *path = g_malloc0(sizeof(GtkTreePath));
-    path->row = -1;
+    path->row = -1; path->depth = 0;
     return path;
 }
+static void tree_path_sync(GtkTreePath *p) { if (!p) return; if (p->depth <= 0) { p->row = -1; p->indices[0] = -1; } else { if (p->depth == 1 && p->row >= 0) p->indices[0] = p->row; else p->row = p->indices[0]; } }
 GtkTreePath *gtk_tree_path_new_from_string(const gchar *path) {
     GtkTreePath *p = gtk_tree_path_new();
-    if (path) p->row = atoi(path);
+    if (!path || !*path) return p;
+    const char *q = path; p->depth = 0;
+    while (*q && p->depth < 32) { p->indices[p->depth++] = atoi(q); q = strchr(q, ':'); if (!q) break; q++; }
+    p->row = p->depth ? p->indices[0] : -1;
     return p;
 }
 GtkTreePath *gtk_tree_path_new_from_indices(gint first, ...) {
-    GtkTreePath *p = gtk_tree_path_new();
-    p->row = first;
-    return p;
+    GtkTreePath *p = gtk_tree_path_new(); if (first < 0) return p;
+    va_list ap; va_start(ap, first); p->indices[p->depth++] = first; gint v;
+    while (p->depth < 32 && (v = va_arg(ap, gint)) >= 0) p->indices[p->depth++] = v; va_end(ap);
+    p->row = p->indices[0]; return p;
 }
+GtkTreePath *gtk_tree_path_new_from_indicesv(gint *indices, gsize length) {
+    GtkTreePath *p = gtk_tree_path_new(); if (!indices) return p;
+    if (length > 32) length = 32; for (gsize i = 0; i < length; i++) p->indices[i] = indices[i]; p->depth = (int)length; p->row = length ? p->indices[0] : -1; return p;
+}
+GtkTreePath *gtk_tree_path_new_first(void) { return gtk_tree_path_new_from_indices(0, -1); }
 GtkTreePath *gtk_tree_path_copy(const GtkTreePath *path) {
-    GtkTreePath *p = gtk_tree_path_new();
-    if (path) p->row = path->row;
-    return p;
+    GtkTreePath *p = gtk_tree_path_new(); if (!path) return p;
+    p->row = path->row; p->depth = path->depth; memcpy(p->indices, path->indices, sizeof p->indices); return p;
 }
 void gtk_tree_path_free(GtkTreePath *path) { g_free(path); }
-gint gtk_tree_path_get_depth(GtkTreePath *path) { return path ? 1 : 0; }
-gint *gtk_tree_path_get_indices(GtkTreePath *path) { return path ? &path->row : NULL; }
+gint gtk_tree_path_get_depth(GtkTreePath *path) { return path ? path->depth : 0; }
+gint *gtk_tree_path_get_indices(GtkTreePath *path) { if (!path) return NULL; tree_path_sync(path); return path->depth ? path->indices : NULL; }
 gint *gtk_tree_path_get_indices_with_depth(GtkTreePath *path, gint *depth) {
-    if (depth) *depth = path ? 1 : 0;
-    return path ? &path->row : NULL;
+    if (depth) *depth = path ? path->depth : 0; if (!path) return NULL; tree_path_sync(path); return path->depth ? path->indices : NULL;
 }
-gchar *gtk_tree_path_to_string(GtkTreePath *path) { return g_strdup_printf("%d", path ? path->row : 0); }
+gchar *gtk_tree_path_to_string(GtkTreePath *path) {
+    if (!path || !path->depth) return g_strdup(""); tree_path_sync(path);
+    char buf[256]; size_t off = 0;
+    for (int i = 0; i < path->depth && off < sizeof buf - 12; i++) off += (size_t)snprintf(buf + off, sizeof buf - off, "%s%d", i ? ":" : "", path->indices[i]);
+    return g_strdup(buf);
+}
 gboolean gtk_tree_path_compare(const GtkTreePath *a, const GtkTreePath *b) {
-    int ra = a ? a->row : -1, rb = b ? b->row : -1;
-    return ra == rb ? 0 : (ra < rb ? -1 : 1);
+    GtkTreePath *pa = (GtkTreePath *)a, *pb = (GtkTreePath *)b; if (pa) tree_path_sync(pa); if (pb) tree_path_sync(pb);
+    int da = pa ? pa->depth : 0, db = pb ? pb->depth : 0, n = da < db ? da : db;
+    for (int i = 0; i < n; i++) { int x = pa->indices[i], y = pb->indices[i]; if (x != y) return x < y ? -1 : 1; }
+    return da == db ? 0 : (da < db ? -1 : 1);
 }
-void gtk_tree_path_next(GtkTreePath *path) { if (path) path->row++; }
-gboolean gtk_tree_path_prev(GtkTreePath *path) {
-    if (!path || path->row <= 0) return FALSE;
-    path->row--;
-    return TRUE;
+void gtk_tree_path_next(GtkTreePath *path) { if (!path) return; tree_path_sync(path); if (!path->depth) { path->indices[0] = 0; path->depth = 1; } else path->indices[path->depth - 1]++; path->row = path->indices[0]; }
+gboolean gtk_tree_path_prev(GtkTreePath *path) { if (!path) return FALSE; tree_path_sync(path); if (!path->depth || path->indices[path->depth - 1] <= 0) return FALSE; path->indices[path->depth - 1]--; path->row = path->indices[0]; return TRUE; }
+gboolean gtk_tree_path_up(GtkTreePath *path) { if (!path) return FALSE; if (path->depth <= 0) return FALSE; path->depth--; tree_path_sync(path); return TRUE; }
+void gtk_tree_path_down(GtkTreePath *path) { if (!path) return; tree_path_sync(path); if (path->depth < 32) { path->indices[path->depth++] = 0; path->row = path->indices[0]; } }
+void gtk_tree_path_append_index(GtkTreePath *path, gint index) { if (!path) return; tree_path_sync(path); if (path->depth < 32) { path->indices[path->depth++] = index; if (path->depth == 1) path->row = index; } }
+void gtk_tree_path_prepend_index(GtkTreePath *path, gint index) { if (!path) return; if (path->depth >= 32) return; tree_path_sync(path); memmove(&path->indices[1], &path->indices[0], sizeof(int) * (size_t)(path->depth ? path->depth : 1)); path->indices[0] = index; if (path->depth < 32) path->depth++; path->row = index; }
+gboolean gtk_tree_path_is_ancestor(GtkTreePath *a, GtkTreePath *b) {
+    if (!a || !b) return FALSE; tree_path_sync(a); tree_path_sync(b); if (a->depth == 0 || a->depth >= b->depth) return FALSE;
+    for (int i = 0; i < a->depth; i++) if (a->indices[i] != b->indices[i]) return FALSE; return TRUE;
 }
+gboolean gtk_tree_path_is_descendant(GtkTreePath *a, GtkTreePath *b) { return gtk_tree_path_is_ancestor(b, a); }
+GType gtk_tree_path_get_type(void) { return 0x2201; }
 
 /* ------------------------------------------------------------------ */
 /* GtkCellRenderer / GtkTreeViewColumn                                 */
@@ -7158,7 +7179,7 @@ void gtk_tree_view_columns_autosize(GtkTreeView *tree_view) { okgtk_request_redr
 static void treeview_emit_row_activated(GtkWidget *view) {
     if (!view || view->sel_row < 0) return;
     GtkTreePath *path = gtk_tree_path_new();
-    path->row = view->sel_row;
+    path->row = view->sel_row; path->depth = 1; path->indices[0] = view->sel_row;
     GtkTreeViewColumn *column = view->n_tree_columns > 0 ? view->tree_columns[0] : NULL;
     int n = 0;
     OkGtkHandler *hs = okgo_handlers_begin((GObject *)view, &n);

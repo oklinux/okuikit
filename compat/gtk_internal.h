@@ -187,16 +187,23 @@ struct _GtkTreeViewColumn {
     int visible;
     int min_width, max_width, fixed_width, spacing;
     int sort_column_id;
+    int reorderable, sort_indicator, sort_order, sizing, width, x_offset;
+    float alignment;
+    GtkWidget *widget;
+    gpointer cell_data_func, cell_data_destroy, cell_data_user_data;
 };
 
 struct _GtkTreeSelection {
     GObject parent_instance;
     GtkWidget *view;
     GtkSelectionMode mode;
+    gpointer select_func, user_data;
 };
 
 struct _GtkTreePath {
     int row;
+    int depth;
+    int indices[32];
 };
 
 struct _GtkTextMark {
