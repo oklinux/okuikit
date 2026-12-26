@@ -2543,7 +2543,7 @@ gboolean gtk_text_iter_forward_visible_lines(GtkTextIter *iter, gint count);
 gboolean gtk_text_iter_backward_visible_lines(GtkTextIter *iter, gint count);
 gboolean gtk_text_iter_forward_visible_line(GtkTextIter *iter);
 gboolean gtk_text_iter_backward_visible_line(GtkTextIter *iter);
-gboolean gtk_text_iter_forward_line_end(GtkTextIter *iter);
+gboolean gtk_text_iter_forward_to_line_end(GtkTextIter *iter);
 gboolean gtk_text_iter_starts_line(const GtkTextIter *iter);
 gboolean gtk_text_iter_ends_line(const GtkTextIter *iter);
 void gtk_text_iter_set_line_index(GtkTextIter *iter, gint byte_on_line);
@@ -2641,6 +2641,55 @@ void gtk_text_buffer_remove_tag(GtkTextBuffer *buffer, gpointer tag, const GtkTe
 void gtk_text_buffer_apply_tag_by_name(GtkTextBuffer *buffer, const gchar *name, const GtkTextIter *start, const GtkTextIter *end);
 void gtk_text_buffer_remove_tag_by_name(GtkTextBuffer *buffer, const gchar *name, const GtkTextIter *start, const GtkTextIter *end);
 void gtk_text_buffer_remove_all_tags(GtkTextBuffer *buffer, const GtkTextIter *start, const GtkTextIter *end);
+
+
+/* ---- Round 13: GtkTextView extras ---- */
+typedef enum {
+    GTK_TEXT_WINDOW_WIDGET, GTK_TEXT_WINDOW_TEXT, GTK_TEXT_WINDOW_LEFT,
+    GTK_TEXT_WINDOW_RIGHT, GTK_TEXT_WINDOW_TOP, GTK_TEXT_WINDOW_BOTTOM
+} GtkTextWindowType;
+GType gtk_text_view_get_type(void);
+gpointer gtk_text_view_get_hadjustment(GtkTextView *text_view);
+gpointer gtk_text_view_get_vadjustment(GtkTextView *text_view);
+void gtk_text_view_set_border_window_size(GtkTextView *text_view, GtkTextWindowType type, gint size);
+gint gtk_text_view_get_border_window_size(GtkTextView *text_view, GtkTextWindowType type);
+void gtk_text_view_set_justification(GtkTextView *text_view, GtkJustification justification);
+GtkJustification gtk_text_view_get_justification(GtkTextView *text_view);
+void gtk_text_view_set_overwrite(GtkTextView *text_view, gboolean overwrite);
+gboolean gtk_text_view_get_overwrite(GtkTextView *text_view);
+gint gtk_text_view_get_pixels_above_lines(GtkTextView *text_view);
+gint gtk_text_view_get_pixels_below_lines(GtkTextView *text_view);
+gint gtk_text_view_get_pixels_inside_wrap(GtkTextView *text_view);
+void gtk_text_view_set_pixels_inside_wrap(GtkTextView *text_view, gint pixels_inside_wrap);
+gpointer gtk_text_view_get_tabs(GtkTextView *text_view);
+void gtk_text_view_set_tabs(GtkTextView *text_view, gpointer tabs);
+void gtk_text_view_set_input_hints(GtkTextView *text_view, gint hints);
+gint gtk_text_view_get_input_hints(GtkTextView *text_view);
+void gtk_text_view_set_input_purpose(GtkTextView *text_view, gint purpose);
+gint gtk_text_view_get_input_purpose(GtkTextView *text_view);
+void gtk_text_view_get_cursor_locations(GtkTextView *text_view, const GtkTextIter *iter, GdkRectangle *strong, GdkRectangle *weak);
+void gtk_text_view_get_visible_rect(GtkTextView *text_view, GdkRectangle *visible_rect);
+void gtk_text_view_get_iter_at_location(GtkTextView *text_view, GtkTextIter *iter, gint x, gint y);
+void gtk_text_view_get_iter_at_position(GtkTextView *text_view, GtkTextIter *iter, gint *trailing, gint x, gint y);
+void gtk_text_view_buffer_to_window_coords(GtkTextView *text_view, GtkTextWindowType win, gint buffer_x, gint buffer_y, gint *window_x, gint *window_y);
+void gtk_text_view_window_to_buffer_coords(GtkTextView *text_view, GtkTextWindowType win, gint window_x, gint window_y, gint *buffer_x, gint *buffer_y);
+gpointer gtk_text_view_get_window(GtkTextView *text_view, GtkTextWindowType win);
+GtkTextWindowType gtk_text_view_get_window_type(GtkTextView *text_view, gpointer window);
+void gtk_text_view_add_child_at_anchor(GtkTextView *text_view, GtkWidget *child, GtkTextChildAnchor *anchor);
+void gtk_text_view_add_child_in_window(GtkTextView *text_view, GtkWidget *child, GtkTextWindowType which_window, gint xpos, gint ypos);
+void gtk_text_view_move_child(GtkTextView *text_view, GtkWidget *child, gint xpos, gint ypos);
+gboolean gtk_text_view_forward_display_line(GtkTextView *text_view, GtkTextIter *iter);
+gboolean gtk_text_view_backward_display_line(GtkTextView *text_view, GtkTextIter *iter);
+gboolean gtk_text_view_forward_display_line_end(GtkTextView *text_view, GtkTextIter *iter);
+gboolean gtk_text_view_backward_display_line_start(GtkTextView *text_view, GtkTextIter *iter);
+gboolean gtk_text_view_starts_display_line(GtkTextView *text_view, const GtkTextIter *iter);
+gboolean gtk_text_view_move_visually(GtkTextView *text_view, GtkTextIter *iter, gint count);
+gboolean gtk_text_view_move_mark_onscreen(GtkTextView *text_view, GtkTextMark *mark);
+gboolean gtk_text_view_place_cursor_onscreen(GtkTextView *text_view);
+void gtk_text_view_reset_cursor_blink(GtkTextView *text_view);
+gboolean gtk_text_view_im_context_filter_keypress(GtkTextView *text_view, gpointer event);
+void gtk_text_view_reset_im_context(GtkTextView *text_view);
+gpointer gtk_text_view_get_default_attributes(GtkTextView *text_view);
 
 #ifdef __cplusplus
 }

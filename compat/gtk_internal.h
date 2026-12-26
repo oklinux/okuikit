@@ -520,6 +520,13 @@ struct _GtkWidget {
     char *win_icon_name_cached;
     gpointer win_group;
 
+    /* Round 13: GtkTextView extra properties */
+    int tv_border_left, tv_border_right, tv_border_top, tv_border_bottom;
+    int tv_pixels_inside_wrap;
+    int tv_input_hints, tv_input_purpose;
+    int tv_justification;
+    int tv_overwrite;
+    gpointer tv_tabs;
     GtkStyleContext style;
     int realized;
 };

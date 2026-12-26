@@ -3294,6 +3294,78 @@ static void test_round12_headless(void) {
     CHECK(TRUE, "buffer tag/action/clipboard helpers no crash");
 }
 
+static void test_round13_headless(void) {
+    GtkWidget *tv = gtk_text_view_new();
+    GtkTextBuffer *b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv));
+    gtk_text_buffer_set_text(b, "abc\ndefgh\nxy", -1);
+    CHECK(gtk_text_view_get_type() == GTK_TYPE_TEXT_VIEW, "textview GType");
+    gtk_text_view_set_border_window_size(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_LEFT, 10);
+    gtk_text_view_set_border_window_size(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_RIGHT, 20);
+    gtk_text_view_set_border_window_size(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_TOP, 30);
+    CHECK(gtk_text_view_get_border_window_size(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_LEFT) == 10, "textview border left");
+    CHECK(gtk_text_view_get_border_window_size(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_RIGHT) == 20, "textview border right");
+    CHECK(gtk_text_view_get_border_window_size(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_TOP) == 30, "textview border top");
+    CHECK(gtk_text_view_get_border_window_size(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_BOTTOM) == 0, "textview border bottom default");
+    CHECK(gtk_text_view_get_border_window_size(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_WIDGET) == 0, "textview border widget zero");
+    gtk_text_view_set_justification(GTK_TEXT_VIEW(tv), GTK_JUSTIFY_CENTER);
+    CHECK(gtk_text_view_get_justification(GTK_TEXT_VIEW(tv)) == GTK_JUSTIFY_CENTER, "textview justification");
+    gtk_text_view_set_overwrite(GTK_TEXT_VIEW(tv), TRUE);
+    CHECK(gtk_text_view_get_overwrite(GTK_TEXT_VIEW(tv)), "textview overwrite");
+    gtk_text_view_set_pixels_inside_wrap(GTK_TEXT_VIEW(tv), 7);
+    CHECK(gtk_text_view_get_pixels_inside_wrap(GTK_TEXT_VIEW(tv)) == 7, "textview pixels_inside_wrap");
+    CHECK(gtk_text_view_get_pixels_above_lines(GTK_TEXT_VIEW(tv)) == 0 && gtk_text_view_get_pixels_below_lines(GTK_TEXT_VIEW(tv)) == 0, "textview default pixels above/below");
+    int tabs = 42;
+    gtk_text_view_set_tabs(GTK_TEXT_VIEW(tv), &tabs);
+    CHECK(gtk_text_view_get_tabs(GTK_TEXT_VIEW(tv)) == &tabs, "textview tabs get/set");
+    gtk_text_view_set_input_hints(GTK_TEXT_VIEW(tv), 2);
+    gtk_text_view_set_input_purpose(GTK_TEXT_VIEW(tv), 3);
+    CHECK(gtk_text_view_get_input_hints(GTK_TEXT_VIEW(tv)) == 2 && gtk_text_view_get_input_purpose(GTK_TEXT_VIEW(tv)) == 3, "textview input hints/purpose");
+    CHECK(gtk_text_view_get_hadjustment(GTK_TEXT_VIEW(tv)) == NULL && gtk_text_view_get_vadjustment(GTK_TEXT_VIEW(tv)) == NULL, "textview adjustments null");
+    CHECK(gtk_text_view_get_default_attributes(GTK_TEXT_VIEW(tv)) == NULL, "textview default attributes null");
+    CHECK(gtk_text_view_get_window(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_TEXT) == NULL, "textview get_window null");
+    CHECK(gtk_text_view_get_window_type(GTK_TEXT_VIEW(tv), NULL) == GTK_TEXT_WINDOW_TEXT, "textview get_window_type null->text");
+    GdkRectangle vis;
+    gtk_text_view_get_visible_rect(GTK_TEXT_VIEW(tv), &vis);
+    CHECK(vis.width >= 0 && vis.height >= 0, "textview visible rect non-negative");
+    int wx = -1, wy = -1, bx = -1, by = -1;
+    gtk_text_view_buffer_to_window_coords(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_TEXT, 10, 20, &wx, &wy);
+    gtk_text_view_window_to_buffer_coords(GTK_TEXT_VIEW(tv), GTK_TEXT_WINDOW_TEXT, wx, wy, &bx, &by);
+    CHECK(bx == 10 && by == 20, "textview buffer/window coord round-trip");
+    GtkTextIter it, it2;
+    gtk_text_buffer_get_iter_at_offset(b, &it, 0);
+    gtk_text_view_get_cursor_locations(GTK_TEXT_VIEW(tv), &it, &vis, NULL);
+    CHECK(vis.width == 1 && vis.height > 0, "textview cursor locations");
+    gtk_text_buffer_get_start_iter(b, &it);
+    CHECK(gtk_text_view_forward_display_line(GTK_TEXT_VIEW(tv), &it) && gtk_text_iter_get_line(&it) == 1, "textview forward_display_line");
+    CHECK(gtk_text_view_backward_display_line(GTK_TEXT_VIEW(tv), &it) && gtk_text_iter_get_line(&it) == 0, "textview backward_display_line");
+    gtk_text_buffer_get_start_iter(b, &it);
+    CHECK(gtk_text_view_forward_display_line_end(GTK_TEXT_VIEW(tv), &it) && gtk_text_iter_get_offset(&it) == 3, "textview forward_display_line_end");
+    CHECK(!gtk_text_view_forward_display_line_end(GTK_TEXT_VIEW(tv), &it), "textview forward_display_line_end false at line end");
+    CHECK(gtk_text_view_backward_display_line_start(GTK_TEXT_VIEW(tv), &it) && gtk_text_iter_get_offset(&it) == 0, "textview backward_display_line_start");
+    CHECK(!gtk_text_view_backward_display_line_start(GTK_TEXT_VIEW(tv), &it), "textview backward_display_line_start false at start");
+    gtk_text_buffer_get_start_iter(b, &it);
+    CHECK(gtk_text_view_starts_display_line(GTK_TEXT_VIEW(tv), &it), "textview starts_display_line");
+    gtk_text_buffer_get_iter_at_offset(b, &it, 4 + 3);
+    CHECK(gtk_text_view_move_visually(GTK_TEXT_VIEW(tv), &it, 1) && gtk_text_iter_get_offset(&it) == 8, "textview move_visually forward");
+    CHECK(gtk_text_view_move_visually(GTK_TEXT_VIEW(tv), &it, -2) && gtk_text_iter_get_offset(&it) == 6, "textview move_visually backward");
+    GtkTextMark *mk = gtk_text_buffer_create_mark(b, "tvmark", &it, FALSE);
+    CHECK(gtk_text_view_move_mark_onscreen(GTK_TEXT_VIEW(tv), mk), "textview move_mark_onscreen");
+    CHECK(gtk_text_view_place_cursor_onscreen(GTK_TEXT_VIEW(tv)), "textview place_cursor_onscreen");
+    gtk_text_view_get_iter_at_location(GTK_TEXT_VIEW(tv), &it2, 0, 0);
+    CHECK(gtk_text_iter_get_buffer(&it2) == b, "textview iter_at_location has buffer");
+    int trailing = -1;
+    gtk_text_view_get_iter_at_position(GTK_TEXT_VIEW(tv), &it2, &trailing, 100, 0);
+    CHECK(trailing == 0 && gtk_text_iter_get_buffer(&it2) == b, "textview iter_at_position trailing");
+    GtkWidget *child = gtk_label_new("child");
+    gtk_text_view_add_child_in_window(GTK_TEXT_VIEW(tv), child, GTK_TEXT_WINDOW_TEXT, 1, 2);
+    gtk_text_view_add_child_at_anchor(GTK_TEXT_VIEW(tv), child, NULL);
+    gtk_text_view_move_child(GTK_TEXT_VIEW(tv), child, 3, 4);
+    CHECK(child->parent == tv, "textview add/move child parent");
+    gtk_text_view_reset_cursor_blink(GTK_TEXT_VIEW(tv));
+    CHECK(!gtk_text_view_im_context_filter_keypress(GTK_TEXT_VIEW(tv), NULL), "textview im filter false");
+    gtk_text_view_reset_im_context(GTK_TEXT_VIEW(tv));
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3318,6 +3390,7 @@ int main(void) {
     test_round10_headless();
     test_round11_headless();
     test_round12_headless();
+    test_round13_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
