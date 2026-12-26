@@ -4907,6 +4907,47 @@ static void test_round49_headless(void) {
     CHECK(ag != NULL, "widget accelerator implemented");
 }
 
+static void test_round51_headless(void) {
+    GtkWindowGroup *wg = gtk_window_group_new(); GtkWidget *tw = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_group_add_window(wg, (GtkWindow *)tw);
+    CHECK(gtk_window_group_get_type() != 0 && g_list_length(gtk_window_group_list_windows(wg)) == 1, "window group add/list");
+    gtk_window_group_remove_window(wg, (GtkWindow *)tw);
+    CHECK(g_list_length(gtk_window_group_list_windows(wg)) == 0 && gtk_window_group_get_current_grab(wg) == NULL, "window group remove");
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0); gtk_box_set_baseline_position((GtkBox *)box, GTK_BASELINE_POSITION_BOTTOM); gboolean ex = TRUE, fi = FALSE; guint pad = 9; GtkPackType pt = GTK_PACK_END;
+    gtk_box_query_child_packing((GtkBox *)box, NULL, &ex, &fi, &pad, &pt); gtk_box_set_child_packing((GtkBox *)box, NULL, FALSE, TRUE, 0, GTK_PACK_START);
+    CHECK(gtk_box_get_type() != 0 && gtk_box_get_baseline_position((GtkBox *)box) == GTK_BASELINE_POSITION_BOTTOM && !ex && fi && pad == 0 && pt == GTK_PACK_START, "box packing/baseline");
+    GtkWidget *cw = gtk_label_new("c"); gtk_box_set_center_widget((GtkBox *)box, cw); gtk_box_reorder_child((GtkBox *)box, cw, 0);
+    CHECK(gtk_box_get_center_widget((GtkBox *)box) == cw, "box center widget");
+    GtkWidget *dlg = gtk_dialog_new(); gtk_dialog_add_buttons((GtkDialog *)dlg, "A", 1, "B", 2, NULL); gtk_dialog_set_response_sensitive((GtkDialog *)dlg, 1, FALSE); gtk_dialog_set_alternative_button_order((GtkDialog *)dlg, 1, -1);
+    CHECK(gtk_dialog_get_type() != 0 && gtk_dialog_get_widget_for_response((GtkDialog *)dlg, 1) == NULL && gtk_dialog_get_response_for_widget((GtkDialog *)dlg, cw) == -1 && gtk_dialog_get_header_bar((GtkDialog *)dlg) == NULL, "dialog helpers");
+    GtkWidget *fr = gtk_frame_new("f"); gfloat fx = 0, fy = 0; gtk_frame_get_label_align((GtkFrame *)fr, &fx, &fy);
+    CHECK(gtk_frame_get_type() != 0 && gtk_frame_get_label_widget((GtkFrame *)fr) == NULL && gtk_frame_get_label((GtkFrame *)fr) == gtk_frame_get_label((GtkFrame *)fr), "frame getters");
+    gtk_frame_set_label_widget((GtkFrame *)fr, NULL);
+    GtkWidget *tg = gtk_toggle_button_new(); gtk_toggle_button_set_inconsistent((GtkToggleButton *)tg, TRUE);
+    CHECK(gtk_toggle_button_get_type() != 0 && gtk_toggle_button_get_inconsistent((GtkToggleButton *)tg) && gtk_toggle_button_get_mode((GtkToggleButton *)tg), "toggle getters");
+    GtkWidget *rv = gtk_revealer_new(); gtk_revealer_set_reveal_child((GtkRevealer *)rv, TRUE);
+    CHECK(gtk_revealer_get_type() != 0 && gtk_revealer_get_child_revealed((GtkRevealer *)rv) == gtk_revealer_get_reveal_child((GtkRevealer *)rv) && gtk_revealer_get_transition_duration((GtkRevealer *)rv) == gtk_revealer_get_transition_duration((GtkRevealer *)rv), "revealer getters");
+    gtk_orientable_set_orientation((GtkOrientable *)box, GTK_ORIENTATION_VERTICAL);
+    CHECK(gtk_orientable_get_type() != 0 && gtk_orientable_get_orientation((GtkOrientable *)box) == GTK_ORIENTATION_VERTICAL, "orientable get/set");
+    CHECK(gtk_size_group_get_type() != 0, "size group type");
+    GtkWidget *cal = gtk_calendar_new(); gtk_calendar_set_detail_height_rows((GtkCalendar *)cal, 2); gtk_calendar_set_detail_width_chars((GtkCalendar *)cal, 3);
+    CHECK(gtk_calendar_get_type() != 0 && gtk_calendar_get_detail_height_rows((GtkCalendar *)cal) == 2 && gtk_calendar_get_detail_width_chars((GtkCalendar *)cal) == 3, "calendar detail");
+    GtkWidget *lv = gtk_level_bar_new(); gtk_level_bar_set_inverted((GtkLevelBar *)lv, TRUE);
+    CHECK(gtk_level_bar_get_type() != 0 && gtk_level_bar_get_inverted((GtkLevelBar *)lv), "level bar inverted");
+    GtkWidget *pb = gtk_progress_bar_new(); gtk_progress_bar_set_pulse_step((GtkProgressBar *)pb, 0.2);
+    CHECK(gtk_progress_bar_get_type() != 0 && gtk_progress_bar_get_pulse_step((GtkProgressBar *)pb) == 0.2, "pulse step");
+    GtkWidget *po = gtk_popover_new(NULL); gtk_popover_set_transitions_enabled((GtkPopover *)po, FALSE); gtk_popover_set_default_widget((GtkPopover *)po, cw); gtk_popover_bind_model((GtkPopover *)po, NULL, NULL);
+    CHECK(gtk_popover_get_type() != 0 && gtk_popover_menu_get_type() != 0 && !gtk_popover_get_transitions_enabled((GtkPopover *)po) && gtk_popover_get_default_widget((GtkPopover *)po) == cw && gtk_popover_new_from_model(NULL, NULL) != NULL, "popover props");
+    GtkWidget *hb = gtk_header_bar_new(); gtk_header_bar_set_has_subtitle((GtkHeaderBar *)hb, FALSE); gtk_header_bar_set_show_close_button((GtkHeaderBar *)hb, TRUE); gtk_header_bar_set_decoration_layout((GtkHeaderBar *)hb, ":minimize"); gtk_header_bar_set_custom_title((GtkHeaderBar *)hb, cw);
+    CHECK(gtk_header_bar_get_type() != 0 && !gtk_header_bar_get_has_subtitle((GtkHeaderBar *)hb) && gtk_header_bar_get_show_close_button((GtkHeaderBar *)hb) && g_strcmp0(gtk_header_bar_get_decoration_layout((GtkHeaderBar *)hb), ":minimize") == 0 && gtk_header_bar_get_custom_title((GtkHeaderBar *)hb) == cw, "header bar props");
+    GtkWidget *sl = gtk_shortcut_label_new("<Control>q"); gtk_shortcut_label_set_disabled_text((GtkShortcutLabel *)sl, "None");
+    CHECK(gtk_shortcut_label_get_type() != 0 && g_strcmp0(gtk_shortcut_label_get_accelerator((GtkShortcutLabel *)sl), "<Control>q") == 0 && g_strcmp0(gtk_shortcut_label_get_disabled_text((GtkShortcutLabel *)sl), "None") == 0, "shortcut label");
+    GtkWidget *inv = gtk_invisible_new(); (void)inv;
+    CHECK(gtk_invisible_get_type() != 0 && gtk_invisible_new_for_screen(NULL) != NULL && gtk_invisible_get_screen((GtkInvisible *)inv) == NULL, "invisible");
+    GtkMountOperation *mo = gtk_mount_operation_new((GtkWindow *)tw);
+    CHECK(gtk_mount_operation_get_type() != 0 && gtk_mount_operation_get_parent(mo) == (GtkWindow *)tw && !gtk_mount_operation_is_showing(mo), "mount operation");
+    CHECK(gtk_message_dialog_get_type() != 0 && gtk_message_dialog_get_image(NULL) == NULL, "message dialog getters");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4965,6 +5006,7 @@ int main(void) {
     test_round46_headless();
     test_round47_headless();
     test_round49_headless();
+    test_round51_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

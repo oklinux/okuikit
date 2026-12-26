@@ -6079,7 +6079,7 @@ const gchar *gtk_header_bar_get_subtitle(GtkHeaderBar *bar) {
     return w && w->subtitle ? w->subtitle : NULL;
 }
 void gtk_header_bar_set_show_close_button(GtkHeaderBar *bar, gboolean setting) {
-    (void)bar; (void)setting;
+    GtkWidget *w = (GtkWidget *)bar; if (w) w->r51_hdr_show_close = setting ? 1 : 0;
 }
 static void header_bar_pack(GtkWidget *w, GtkWidget *child, int at_end) {
     if (!w || !child) return;
@@ -6095,12 +6095,13 @@ void gtk_header_bar_pack_start(GtkHeaderBar *bar, GtkWidget *child) {
 void gtk_header_bar_pack_end(GtkHeaderBar *bar, GtkWidget *child) {
     header_bar_pack((GtkWidget *)bar, child, 1);
 }
-void gtk_header_bar_set_decoration_layout(GtkHeaderBar *bar, const gchar *layout) { (void)bar; (void)layout; }
+void gtk_header_bar_set_decoration_layout(GtkHeaderBar *bar, const gchar *layout) { GtkWidget *w = (GtkWidget *)bar; if (w) { g_free(w->r51_hdr_decoration); w->r51_hdr_decoration = g_strdup(layout); } }
 void gtk_header_bar_set_custom_title(GtkHeaderBar *bar, GtkWidget *title_widget) {
     GtkWidget *w = (GtkWidget *)bar;
     if (!w) return;
     if (title_widget && title_widget->kind == OKGTK_KIND_LABEL && title_widget->text)
         set_string(&w->text, title_widget->text);
+    w->r51_hdr_custom = title_widget;
     okgtk_request_redraw(w);
 }
 
@@ -9361,7 +9362,7 @@ gboolean gtk_popover_get_pointing_to(GtkPopover *popover, GdkRectangle *rect) {
 }
 void gtk_popover_set_transitions_enabled(GtkPopover *popover, gboolean transitions_enabled) {
     GtkWidget *w = (GtkWidget *)popover;
-    if (w) w->popover_transitions = transitions_enabled ? 1 : 0;
+    if (w) { w->popover_transitions = transitions_enabled ? 1 : 0; w->r51_pop_trans = transitions_enabled ? 1 : 0; }
 }
 gboolean gtk_popover_get_visible(GtkPopover *popover) {
     GtkWidget *w = (GtkWidget *)popover;
