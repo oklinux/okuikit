@@ -31,6 +31,7 @@ compat/gtk_textview_extra.c Round 13 扩展：GtkTextView 边框、对齐、输�
 compat/gtk_icon_extra.c Round 14 扩展：图标主题、图标信息、图标源、图标集与图标工厂 API
 compat/gtk_print_extra.c Round 15 扩展：GtkPrintSettings、GtkPrintOperation、打印上下文与预览 API
 compat/gtk_recent_extra.c Round 16 扩展：GtkRecentManager、GtkRecentInfo、GtkRecentFilter API
+compat/gtk_gesture_extra.c Round 17 扩展：GtkGesture 及 drag/long-press/multi-press/pan/rotate/swipe/zoom/stylus API
 compat/gtk_internal.h  兼容层内部结构体与原型
 compat/examples/gtk_settings.c  标准 GTK3 API 设置中心示例
 compat/examples/gtk_gallery.c   标准 GTK3 API 新控件示例（HeaderBar / Stack / Expander / SpinButton / Revealer）
@@ -61,7 +62,7 @@ tools/build_assets.py  PNG -> .okui 打包脚本
 
 ```sh
 make            # 编译 libokuikit.a、libokuikit-gtk.a、pkg-config 文件与全部 demo
-make test       # 运行 test_core（169 项断言）与 test_gtk（1038 项断言），不需要 DISPLAY
+make test       # 运行 test_core（169 项断言）与 test_gtk（1062 项断言），不需要 DISPLAY
 DISPLAY=:99 ./build/formal-demo
 DISPLAY=:99 ./build/gtk-settings
 DISPLAY=:99 ./build/gtk-gallery
@@ -106,7 +107,7 @@ ok_window_destroy(win);
 
 ## GTK3 模拟 API 兼容层
 
-`compat/` 实现常用 GLib / GObject / GTK3 API 子集，控件仍由 okuikit 核心与主题令牌绘制。目标是**源码级兼容**：已按 GTK3 API 编写的 C 程序可只改构建参数直接编译运行，不提供与系统 GTK3 的二进制 ABI 兼容，也不依赖系统 GTK/GLib 库。按 GTK 3.24.41 `gtk.h` 包含的 217 个公开头文件统计，当前声明 1842 / 3681 个公开 `gtk_*` 函数名（约 50.0%）；覆盖率为函数名口径，部分高级接口为轻量实现，行为细节见下方限制。
+`compat/` 实现常用 GLib / GObject / GTK3 API 子集，控件仍由 okuikit 核心与主题令牌绘制。目标是**源码级兼容**：已按 GTK3 API 编写的 C 程序可只改构建参数直接编译运行，不提供与系统 GTK3 的二进制 ABI 兼容，也不依赖系统 GTK/GLib 库。按 GTK 3.24.41 `gtk.h` 包含的 217 个公开头文件统计，当前声明 1899 / 3681 个公开 `gtk_*` 函数名（约 51.6%）；覆盖率为函数名口径，部分高级接口为轻量实现，行为细节见下方限制。
 
 ### 构建与使用
 
@@ -185,6 +186,7 @@ DISPLAY=:99 ./build/gtk-round9
 - 剪贴板为**进程内**实现，不连接 X11 CLIPBOARD/PRIMARY 选区，因此不能与其它应用互通；rich text 由 `get_func` 返回原始字节，`wait_for_rich_text` 仅透传字节与格式 atom（不解析 HTML/RTF）；`GdkPixbuf` 仅支持内存像素与复制，文件解码（PNG/JPEG/BMP）未实现，`gtk_selection_data_set_pixbuf` 保存的是内存引用而非编码后的 PNG 字节；`gtk_clipboard_request_*` 为同步即时回调，不经过主循环异步 pump；`gtk_clipboard_store` 为保存 can_store 列表的空操作。
 - `GtkBuilder` 为轻量 `.ui` 子集：不支持 GtkSizeGroup / Adjustment / GtkGrid 列行属性完整语义、菜单 `GMenuModel`、模板继承、复合控件 `<template>` 完整语义、资源内嵌打包、自定义类型注册与全部类属性；未知类或属性会静默忽略，`<property>` 仅解析纯文本值，信号处理器需通过 `gtk_builder_add_callback_symbol` 提供（`gtk_builder_connect_signals` 不按符号名自动链接可执行文件导出符号）。
 - 未实现 `GtkFileChooser` / `GtkAppChooser` / `GtkRecentChooser` 等文件与系统集成控件。
+- Round 17 的手势族只记录状态与配置，未接入事件控制器或真实手势识别（识别、活动状态不会由输入事件自动改变）。
 - Round 16 的最近文件接口为内存实现，不读写 `recently-used.xbel`；`GtkRecentInfo` 的 MIME、图标与应用信息使用默认值。
 - Round 15 的打印接口仅做内存状态与设置键值存储：`gtk_print_operation_run` 不输出真实打印或 PDF 文件，`GtkPrintContext` 的 Pango/Cairo 对象返回 NULL，纸张尺寸接口为空实现。
 - Round 13 的 `GtkTextView` 光标位置、可见矩形与行高按字符数近似估算，不进行真实 Pango 文本整形；`get_window` 返回 NULL，`get_hadjustment`/`get_vadjustment` 未接入滚动条。
@@ -249,7 +251,7 @@ DISPLAY=:99 ./build/gtk-round9
 - 按钮点击与按下/松开错位、禁用；输入框 UTF-8 输入与退格；复选框/开关/单选框互斥组；滑块捕获拖动/步进吸附/范围钳制；Tab/Shift+Tab 跳过禁用与不可见控件；键盘激活；
 - 离屏渲染主题切换、禁用样式、自定义 draw 回调优先级、旧图集路径空安全。
 
-`compat/tests/test_gtk.c` 同样不依赖 X11，覆盖 GLib 容器/字符串/定时器、GObject 信号、单选框组、输入框 click 不触发 activate 而 Enter 触发、下拉选择、开关、进度/滑块、Notebook 分页、图片、对话框信号与响应链路，以及 Box/Grid/Notebook/Dialog 的 headless 布局与边距；包括 `GtkHeaderBar` / `GtkStack` + `GtkStackSwitcher` / `GtkExpander` / `GtkRevealer` / `GtkSpinButton` 的 headless 布局、点击与信号测试，以及 `GValue`、`GtkListStore` / `GtkTreeModel` / `GtkTreePath` / `GtkTreeView`（列属性、点击选行、双击 `row-activated`、键盘导航、选择模式、表头切换）、`GtkTextBuffer` / `GtkTextIter` / `GtkTextMark` / `GtkTextView`（插入删除、游标移动、点击定位、只读、滚轮与 mark 偏移）的 headless 测试，以及 `GtkPaned` / `GtkListBox` / `GtkFlowBox` / `GtkActionBar` / `GtkInfoBar` / `GtkSearchBar` / `GtkSpinner` / `GtkLevelBar` / `GtkStatusbar` 的布局、拖动、选择、激活、响应与消息栈测试，`GtkMenuBar` / `GtkMenu` / `GtkMenuItem` / `GtkCheckMenuItem` / `GtkRadioMenuItem` / `GtkMenuButton` / `GtkToolbar` / `GtkToolButton` / `GtkToggleToolButton` / `GtkMenuToolButton` 的结构、测量布局、勾选互斥、信号与点击测试，`GtkDrawingArea` 的布局、`draw` 信号、像素级 Cairo 绘制（填充/描边/圆/变换）、configure/button/motion/scroll/key 事件与焦点测试，`GtkPopover` / `GtkCalendar`（含闰年日期钳制、标记、箭头切月与日期点击信号）/ `GtkColorButton` / `GtkFontButton` / `GtkLinkButton`（`activate-link` 处理与回退）/ `GtkButtonBox` / `GtkAspectFrame` 与旧式 box/separator 构造函数，`GtkEventBox` / `GtkViewport` / `GtkArrow` / `GtkSizeGroup`（等宽均衡）/ `GtkEntryCompletion` / `GtkScaleButton` 与 `GtkVolumeButton`（钳制、步进与点击改值）/ `GtkRadioToolButton`（互斥切换）/ `GtkPopoverMenu` 与 `GtkMenuButton` popover / `GtkAboutDialog` 的 headless 测试，以及 `GtkLayout` / `GtkFileFilter` / `GtkFileChooserDialog`（目录列表、文件夹与文件名读写、多选与本地开关）/ `GtkFileChooserButton` / `GtkEntry` completion 与图标属性 / 额外窗口辅助函数的测试，以及 `GtkBuilder` XML 解析、属性/packing/对象表/类型查询/信号回调/translation domain/expose_object 的测试，以及 GDK atom、`GtkTargetList`/`GtkTargetEntry`、`GdkPixbuf` 内存像素、剪贴板文本/图像/URI 与自定义 `get_func`/`clear_func`/owner、`GtkSelectionData`、PRIMARY 独立性与旧式 selection 辅助函数的测试，以及 `GtkRequisition`、`GtkWidget` 名称/提示/透明度/对齐/边距/扩展标志、`no_show_all`/`child_visible` 与 `show_all`、状态标志与敏感态同步、事件掩码、realize/map、首选/分配尺寸、裁剪、相交、坐标转换、祖先判断、方向、默认按钮、激活、生命周期与复合子控件辅助的测试以及 `GtkBorder`、`GtkWidgetPath` 追加/前置/兄弟/类/区域/状态/字符串、`GtkStyleContext` 类/区域/状态/缩放/方向/保存恢复/颜色/内边距/字符串/提供者记录、`GtkCssProvider` 数据与文件加载的测试以及 `GtkLabel` 54 项与 `GtkEntry`/`GtkComboBox`/`GtkWindow` 111 项 Round 11 属性与辅助 API 的测试以及 `GtkTextView` Round 13 边框/显示行/坐标转换/子控件 34 项测试，`GtkIconTheme`/`GtkIconInfo`/`GtkIconSource`/`GtkIconSet`/`GtkIconFactory` 图标主题与图标源 27 项测试、图标主题 27 项测试以及 `GtkPrintSettings`/`GtkPrintOperation` 打印设置与操作 26 项测试以及最近文件管理器/信息/过滤 20 项测试（共 1038 项断言）。
+`compat/tests/test_gtk.c` 同样不依赖 X11，覆盖 GLib 容器/字符串/定时器、GObject 信号、单选框组、输入框 click 不触发 activate 而 Enter 触发、下拉选择、开关、进度/滑块、Notebook 分页、图片、对话框信号与响应链路，以及 Box/Grid/Notebook/Dialog 的 headless 布局与边距；包括 `GtkHeaderBar` / `GtkStack` + `GtkStackSwitcher` / `GtkExpander` / `GtkRevealer` / `GtkSpinButton` 的 headless 布局、点击与信号测试，以及 `GValue`、`GtkListStore` / `GtkTreeModel` / `GtkTreePath` / `GtkTreeView`（列属性、点击选行、双击 `row-activated`、键盘导航、选择模式、表头切换）、`GtkTextBuffer` / `GtkTextIter` / `GtkTextMark` / `GtkTextView`（插入删除、游标移动、点击定位、只读、滚轮与 mark 偏移）的 headless 测试，以及 `GtkPaned` / `GtkListBox` / `GtkFlowBox` / `GtkActionBar` / `GtkInfoBar` / `GtkSearchBar` / `GtkSpinner` / `GtkLevelBar` / `GtkStatusbar` 的布局、拖动、选择、激活、响应与消息栈测试，`GtkMenuBar` / `GtkMenu` / `GtkMenuItem` / `GtkCheckMenuItem` / `GtkRadioMenuItem` / `GtkMenuButton` / `GtkToolbar` / `GtkToolButton` / `GtkToggleToolButton` / `GtkMenuToolButton` 的结构、测量布局、勾选互斥、信号与点击测试，`GtkDrawingArea` 的布局、`draw` 信号、像素级 Cairo 绘制（填充/描边/圆/变换）、configure/button/motion/scroll/key 事件与焦点测试，`GtkPopover` / `GtkCalendar`（含闰年日期钳制、标记、箭头切月与日期点击信号）/ `GtkColorButton` / `GtkFontButton` / `GtkLinkButton`（`activate-link` 处理与回退）/ `GtkButtonBox` / `GtkAspectFrame` 与旧式 box/separator 构造函数，`GtkEventBox` / `GtkViewport` / `GtkArrow` / `GtkSizeGroup`（等宽均衡）/ `GtkEntryCompletion` / `GtkScaleButton` 与 `GtkVolumeButton`（钳制、步进与点击改值）/ `GtkRadioToolButton`（互斥切换）/ `GtkPopoverMenu` 与 `GtkMenuButton` popover / `GtkAboutDialog` 的 headless 测试，以及 `GtkLayout` / `GtkFileFilter` / `GtkFileChooserDialog`（目录列表、文件夹与文件名读写、多选与本地开关）/ `GtkFileChooserButton` / `GtkEntry` completion 与图标属性 / 额外窗口辅助函数的测试，以及 `GtkBuilder` XML 解析、属性/packing/对象表/类型查询/信号回调/translation domain/expose_object 的测试，以及 GDK atom、`GtkTargetList`/`GtkTargetEntry`、`GdkPixbuf` 内存像素、剪贴板文本/图像/URI 与自定义 `get_func`/`clear_func`/owner、`GtkSelectionData`、PRIMARY 独立性与旧式 selection 辅助函数的测试，以及 `GtkRequisition`、`GtkWidget` 名称/提示/透明度/对齐/边距/扩展标志、`no_show_all`/`child_visible` 与 `show_all`、状态标志与敏感态同步、事件掩码、realize/map、首选/分配尺寸、裁剪、相交、坐标转换、祖先判断、方向、默认按钮、激活、生命周期与复合子控件辅助的测试以及 `GtkBorder`、`GtkWidgetPath` 追加/前置/兄弟/类/区域/状态/字符串、`GtkStyleContext` 类/区域/状态/缩放/方向/保存恢复/颜色/内边距/字符串/提供者记录、`GtkCssProvider` 数据与文件加载的测试以及 `GtkLabel` 54 项与 `GtkEntry`/`GtkComboBox`/`GtkWindow` 111 项 Round 11 属性与辅助 API 的测试以及 `GtkTextView` Round 13 边框/显示行/坐标转换/子控件 34 项测试，`GtkIconTheme`/`GtkIconInfo`/`GtkIconSource`/`GtkIconSet`/`GtkIconFactory` 图标主题与图标源 27 项测试、图标主题 27 项测试以及 `GtkPrintSettings`/`GtkPrintOperation` 打印设置与操作 26 项测试以及最近文件管理器/信息/过滤 20 项测试以及手势族 24 项测试（共 1062 项断言）。
 
 ## 后续
 

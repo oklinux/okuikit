@@ -3544,6 +3544,52 @@ static void test_round16_headless(void) {
     CHECK(gtk_recent_manager_error_quark() != 0 && gtk_recent_filter_get_type() != 0, "recent quarks/types");
 }
 
+static void test_round17_headless(void) {
+    GtkWidget *w = gtk_label_new("gesture");
+    GtkGesture *dr = gtk_gesture_drag_new(w);
+    GtkGesture *sg = gtk_gesture_long_press_new(w);
+    CHECK(dr != NULL && gtk_gesture_get_type() != 0, "gesture drag new");
+    CHECK(gtk_gesture_get_widget(dr) == w, "gesture widget");
+    gtk_gesture_single_set_button(dr, 2);
+    gtk_gesture_single_set_exclusive(dr, FALSE);
+    gtk_gesture_single_set_touch_only(dr, TRUE);
+    CHECK(gtk_gesture_single_get_button(dr) == 2 && gtk_gesture_single_get_current_button(dr) == 2, "gesture single button");
+    CHECK(!gtk_gesture_single_get_exclusive(dr) && gtk_gesture_single_get_touch_only(dr), "gesture single flags");
+    CHECK(!gtk_gesture_is_active(dr) && !gtk_gesture_is_recognized(dr), "gesture inactive defaults");
+    CHECK(gtk_gesture_handles_sequence(dr, NULL), "gesture handles null sequence");
+    CHECK(gtk_gesture_set_state(dr, GTK_EVENT_SEQUENCE_CLAIMED) && gtk_gesture_get_sequence_state(dr, NULL) == GTK_EVENT_SEQUENCE_CLAIMED, "gesture set/get state");
+    CHECK(gtk_gesture_set_sequence_state(dr, NULL, GTK_EVENT_SEQUENCE_DENIED), "gesture set sequence state");
+    CHECK(gtk_gesture_get_window(dr) == gtk_widget_get_window(w), "gesture window");
+    CHECK(gtk_gesture_get_device(dr) == NULL && gtk_gesture_get_last_event(dr, NULL) == NULL, "gesture device/last event null");
+    CHECK(gtk_gesture_get_sequences(dr) == NULL && gtk_gesture_get_last_updated_sequence(dr) == NULL, "gesture sequences null");
+    gdouble x = 1, y = 1;
+    CHECK(!gtk_gesture_get_point(dr, NULL, &x, &y), "gesture get point inactive");
+    CHECK(!gtk_gesture_get_bounding_box(dr, &(GdkRectangle){0}) && !gtk_gesture_get_bounding_box_center(dr, &x, &y), "gesture bounding box inactive");
+    CHECK(!gtk_gesture_drag_get_start_point(dr, &x, &y) && !gtk_gesture_drag_get_offset(dr, &x, &y), "gesture drag offset inactive");
+    gtk_gesture_group(dr, sg);
+    CHECK(gtk_gesture_is_grouped_with(dr, sg) && gtk_gesture_get_group(sg) == (GtkGestureGroup *)dr, "gesture group");
+    gtk_gesture_ungroup(sg);
+    CHECK(!gtk_gesture_is_grouped_with(dr, sg), "gesture ungroup");
+    GtkGesture *pn = gtk_gesture_pan_new(w, GDK_ORIENTATION_VERTICAL);
+    CHECK(gtk_gesture_pan_get_orientation(pn) == GDK_ORIENTATION_VERTICAL, "gesture pan orientation");
+    gtk_gesture_pan_set_orientation(pn, GDK_ORIENTATION_HORIZONTAL);
+    CHECK(gtk_gesture_pan_get_orientation(pn) == GDK_ORIENTATION_HORIZONTAL, "gesture pan set orientation");
+    GtkGesture *ro = gtk_gesture_rotate_new(w);
+    CHECK(gtk_gesture_rotate_get_angle_delta(ro) == 0.0, "gesture rotate delta");
+    GtkGesture *sw = gtk_gesture_swipe_new(w);
+    gdouble vx = 9, vy = 9;
+    CHECK(!gtk_gesture_swipe_get_velocity(sw, &vx, &vy) && vx == 0 && vy == 0, "gesture swipe velocity inactive");
+    GtkGesture *zo = gtk_gesture_zoom_new(w);
+    CHECK(gtk_gesture_zoom_get_scale_delta(zo) == 1.0, "gesture zoom scale");
+    GtkGesture *st = gtk_gesture_stylus_new(w);
+    CHECK(!gtk_gesture_stylus_get_axes(st, NULL, NULL) && !gtk_gesture_stylus_get_axis(st, NULL, 0, &x) && !gtk_gesture_stylus_get_device_tool(st, NULL), "gesture stylus stubs");
+    GtkGesture *mp = gtk_gesture_multi_press_new(w);
+    gtk_gesture_multi_press_set_area(mp, &(GdkRectangle){1, 2, 3, 4});
+    GdkRectangle gr; gtk_gesture_multi_press_get_area(mp, &gr);
+    CHECK(gr.width == 0 && gr.height == 0, "gesture multi press area stub");
+    CHECK(gtk_gesture_single_get_type() != gtk_gesture_drag_get_type() && gtk_gesture_zoom_get_type() != 0, "gesture subtype get_type");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3572,6 +3618,7 @@ int main(void) {
     test_round14_headless();
     test_round15_headless();
     test_round16_headless();
+    test_round17_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
