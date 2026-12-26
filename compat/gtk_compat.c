@@ -4791,25 +4791,25 @@ void gtk_overlay_set_overlay_pass_through(GtkOverlay *overlay, GtkWidget *widget
 /* Scrolled window / Frame                                             */
 /* ------------------------------------------------------------------ */
 GtkWidget *gtk_scrolled_window_new(GtkAdjustment *hadjustment, GtkAdjustment *vadjustment) {
-    (void)hadjustment; (void)vadjustment;
     GtkWidget *w = gw_alloc(OKGTK_KIND_SCROLLED_WINDOW);
+    if (w) { w->sw_hadj = hadjustment; w->sw_vadj = vadjustment; w->sw_hpol = GTK_POLICY_AUTOMATIC; w->sw_vpol = GTK_POLICY_AUTOMATIC; w->sw_overlay = 1; }
     w->hexpand = 1; w->vexpand = 1;
     return w;
 }
 void gtk_scrolled_window_set_policy(GtkScrolledWindow *scrolled_window,
                                     GtkPolicyType hscrollbar_policy, GtkPolicyType vscrollbar_policy) {
-    (void)scrolled_window; (void)hscrollbar_policy; (void)vscrollbar_policy;
+    GtkWidget *w = (GtkWidget *)scrolled_window; if (w) { w->sw_hpol = hscrollbar_policy; w->sw_vpol = vscrollbar_policy; }
 }
 void gtk_scrolled_window_set_shadow_type(GtkScrolledWindow *scrolled_window, GtkShadowType type) {
-    (void)scrolled_window; (void)type;
+    GtkWidget *w = (GtkWidget *)scrolled_window; if (w) w->sw_shadow = (int)type;
 }
 void gtk_scrolled_window_set_min_content_height(GtkScrolledWindow *scrolled_window, gint height) {
     GtkWidget *w = (GtkWidget *)scrolled_window;
-    if (w && height > 0) { w->height_req = height; okgtk_request_redraw(w); }
+    if (w) { w->sw_minh = height; if (height > 0) w->height_req = height; okgtk_request_redraw(w); }
 }
 void gtk_scrolled_window_set_min_content_width(GtkScrolledWindow *scrolled_window, gint width) {
     GtkWidget *w = (GtkWidget *)scrolled_window;
-    if (w && width > 0) { w->width_req = width; okgtk_request_redraw(w); }
+    if (w) { w->sw_minw = width; if (width > 0) w->width_req = width; okgtk_request_redraw(w); }
 }
 
 GtkWidget *gtk_frame_new(const gchar *label) {

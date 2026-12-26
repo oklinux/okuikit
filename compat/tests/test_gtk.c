@@ -4163,6 +4163,45 @@ static void test_round28_headless(void) {
     CHECK(gtk_notebook_get_menu_label((GtkNotebook *)nb, b) != NULL, "notebook append page menu");
 }
 
+static void test_round29_headless(void) {
+    GtkAdjustment *ha = gtk_adjustment_new(0, 0, 100, 1, 10, 0), *va = gtk_adjustment_new(0, 0, 100, 1, 10, 0);
+    GtkWidget *sw = gtk_scrolled_window_new(ha, va);
+    CHECK(sw && gtk_scrolled_window_get_type() != 0 && gtk_scrolled_window_get_hadjustment((GtkScrolledWindow *)sw) == ha && gtk_scrolled_window_get_vadjustment((GtkScrolledWindow *)sw) == va, "scrolled type/adjustments");
+    GtkAdjustment *ha2 = gtk_adjustment_new(0, 0, 50, 1, 5, 0);
+    gtk_scrolled_window_set_hadjustment((GtkScrolledWindow *)sw, ha2);
+    gtk_scrolled_window_set_vadjustment((GtkScrolledWindow *)sw, ha2);
+    CHECK(gtk_scrolled_window_get_hadjustment((GtkScrolledWindow *)sw) == ha2 && gtk_scrolled_window_get_vadjustment((GtkScrolledWindow *)sw) == ha2, "scrolled set adjustments");
+    gtk_scrolled_window_set_policy((GtkScrolledWindow *)sw, GTK_POLICY_NEVER, GTK_POLICY_ALWAYS);
+    GtkPolicyType hp = GTK_POLICY_AUTOMATIC, vp = GTK_POLICY_AUTOMATIC;
+    gtk_scrolled_window_get_policy((GtkScrolledWindow *)sw, &hp, &vp);
+    CHECK(hp == GTK_POLICY_NEVER && vp == GTK_POLICY_ALWAYS, "scrolled policy get/set");
+    gtk_scrolled_window_set_shadow_type((GtkScrolledWindow *)sw, GTK_SHADOW_IN);
+    CHECK(gtk_scrolled_window_get_shadow_type((GtkScrolledWindow *)sw) == GTK_SHADOW_IN, "scrolled shadow type");
+    gtk_scrolled_window_set_min_content_height((GtkScrolledWindow *)sw, 120);
+    gtk_scrolled_window_set_min_content_width((GtkScrolledWindow *)sw, 90);
+    CHECK(gtk_scrolled_window_get_min_content_height((GtkScrolledWindow *)sw) == 120 && gtk_scrolled_window_get_min_content_width((GtkScrolledWindow *)sw) == 90, "scrolled min content");
+    gtk_scrolled_window_set_max_content_height((GtkScrolledWindow *)sw, 300);
+    gtk_scrolled_window_set_max_content_width((GtkScrolledWindow *)sw, 400);
+    CHECK(gtk_scrolled_window_get_max_content_height((GtkScrolledWindow *)sw) == 300 && gtk_scrolled_window_get_max_content_width((GtkScrolledWindow *)sw) == 400, "scrolled max content");
+    gtk_scrolled_window_set_placement((GtkScrolledWindow *)sw, GTK_CORNER_BOTTOM_RIGHT);
+    CHECK(gtk_scrolled_window_get_placement((GtkScrolledWindow *)sw) == GTK_CORNER_BOTTOM_RIGHT, "scrolled placement");
+    gtk_scrolled_window_unset_placement((GtkScrolledWindow *)sw);
+    CHECK(gtk_scrolled_window_get_placement((GtkScrolledWindow *)sw) == GTK_CORNER_TOP_LEFT, "scrolled unset placement");
+    gtk_scrolled_window_set_kinetic_scrolling((GtkScrolledWindow *)sw, TRUE);
+    CHECK(gtk_scrolled_window_get_kinetic_scrolling((GtkScrolledWindow *)sw), "scrolled kinetic");
+    gtk_scrolled_window_set_overlay_scrolling((GtkScrolledWindow *)sw, FALSE);
+    CHECK(!gtk_scrolled_window_get_overlay_scrolling((GtkScrolledWindow *)sw), "scrolled overlay");
+    gtk_scrolled_window_set_capture_button_press((GtkScrolledWindow *)sw, TRUE);
+    CHECK(gtk_scrolled_window_get_capture_button_press((GtkScrolledWindow *)sw), "scrolled capture");
+    gtk_scrolled_window_set_propagate_natural_height((GtkScrolledWindow *)sw, TRUE);
+    gtk_scrolled_window_set_propagate_natural_width((GtkScrolledWindow *)sw, TRUE);
+    CHECK(gtk_scrolled_window_get_propagate_natural_height((GtkScrolledWindow *)sw) && gtk_scrolled_window_get_propagate_natural_width((GtkScrolledWindow *)sw), "scrolled propagate natural");
+    CHECK(gtk_scrolled_window_get_hscrollbar((GtkScrolledWindow *)sw) == NULL && gtk_scrolled_window_get_vscrollbar((GtkScrolledWindow *)sw) == NULL, "scrolled scrollbars null");
+    GtkWidget *child = gtk_label_new("content");
+    gtk_scrolled_window_add_with_viewport((GtkScrolledWindow *)sw, child);
+    CHECK(child->parent == sw, "scrolled add with viewport");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4203,6 +4242,7 @@ int main(void) {
     test_round26_headless();
     test_round27_headless();
     test_round28_headless();
+    test_round29_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
