@@ -1812,7 +1812,7 @@ static void test_round5_headless(void) {
     CHECK(gtk_size_group_get_mode(sg) == GTK_SIZE_GROUP_BOTH, "size group set mode");
     gtk_size_group_remove_widget(sg, b1);
     CHECK(g_list_find(gtk_size_group_get_widgets(sg), b1) == NULL, "size group remove widget");
-    g_free(sg);
+    g_object_unref(sg);
     ok_ui_render(ctx);
     /* click scale button right side: 50 + step 10 = 60 */
     int sx = sb->alloc_x, sy = sb->alloc_y;
@@ -3281,7 +3281,6 @@ static void test_round12_headless(void) {
     CHECK(gtk_text_buffer_get_tag_table(tb2) != NULL && gtk_text_buffer_get_copy_target_list(tb2) == NULL && gtk_text_buffer_get_paste_target_list(tb2) == NULL, "buffer tag table/target lists null");
     GtkTextTag *tag = gtk_text_buffer_create_tag(tb2, "bold", "weight", 700, NULL);
     CHECK(tag != NULL, "buffer create_tag returns non-null");
-    g_free(tag);
     gtk_text_buffer_apply_tag(tb2, NULL, &ss, &ee);
     gtk_text_buffer_remove_tag(tb2, NULL, &ss, &ee);
     gtk_text_buffer_apply_tag_by_name(tb2, "bold", &ss, &ee);
@@ -3397,7 +3396,7 @@ static void test_round14_headless(void) {
     g_free(sizes);
     GtkIconSet *set2 = gtk_icon_set_copy(set);
     CHECK(set2 != NULL && gtk_icon_set_ref(set2) == set2, "icon set copy/ref");
-    gtk_icon_set_unref(set); gtk_icon_set_unref(set2); gtk_icon_set_unref(set2);
+    gtk_icon_set_unref(set2);
     GtkIconFactory *fac = gtk_icon_factory_new();
     GtkIconSet *fs = gtk_icon_set_ref(set);
     gtk_icon_factory_add(fac, "ok-stock", fs);
@@ -4874,7 +4873,7 @@ static void test_round46_headless(void) {
     GValue v; memset(&v, 0, sizeof(v)); g_value_init(&v, G_TYPE_STRING); g_value_set_string(&v, "two-b"); gtk_list_store_insert_before(ls, &ins, &i2); gtk_list_store_set_valuesv(ls, &ins, (gint[]){0}, &v, 1);
     gtk_list_store_insert_after(ls, &ins, &i1); gtk_list_store_set_value(ls, &ins, 0, &v); g_value_unset(&v);
     CHECK(gtk_list_store_get_type() != 0 && gtk_list_store_iter_is_valid(ls, &i1), "list store insert before/after");
-    gtk_list_store_move_before(ls, &i2, &i1); gtk_list_store_move_after(ls, &i2, &i1); gtk_list_store_swap(ls, &i1, &i2); gint ord[3] = { 0, 1, 2 }; gtk_list_store_reorder(ls, ord);
+    gtk_list_store_move_before(ls, &i2, &i1); gtk_list_store_move_after(ls, &i2, &i1); gtk_list_store_swap(ls, &i1, &i2); gint ord[4] = { 0, 1, 2, 3 }; gtk_list_store_reorder(ls, ord);
     CHECK(gtk_list_store_get_path(ls, &i1) != NULL, "list store reorder/swap/move");
 }
 

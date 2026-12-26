@@ -66,7 +66,7 @@ void gtk_file_chooser_select_uri(GtkFileChooser *c, const gchar *uri) { if (c &&
 void gtk_file_chooser_unselect_file(GtkFileChooser *c, gpointer f) { (void)c; (void)f; }
 void gtk_file_chooser_unselect_filename(GtkFileChooser *c, const gchar *fn) { if (c && fn && !g_strcmp0(fw(c)->chooser_name, fn)) fstr(&fw(c)->chooser_name, ""); }
 void gtk_file_chooser_unselect_uri(GtkFileChooser *c, const gchar *uri) { if (c && uri) { GtkWidget *w = fw(c); const char *p = !strncmp(uri, "file://", 7) ? uri + 7 : uri; if (!g_strcmp0(w->chooser_name, p)) fstr(&w->chooser_name, ""); } }
-GSList *gtk_file_chooser_list_filters(GtkFileChooser *c) { return c ? g_list_copy(fw(c)->chooser_filters) : NULL; }
+GSList *gtk_file_chooser_list_filters(GtkFileChooser *c) { GSList *r = NULL; if (c) for (GList *l = fw(c)->chooser_filters; l; l = l->next) r = g_slist_append(r, l->data); return r; }
 void gtk_file_chooser_remove_filter(GtkFileChooser *c, GtkFileFilter *f) { if (c && f) { GtkWidget *w = fw(c); w->chooser_filters = g_list_remove(w->chooser_filters, f); if (w->chooser_filter == f) w->chooser_filter = NULL; } }
 GtkWidget *gtk_file_chooser_widget_new(GtkFileChooserAction a) { return gtk_file_chooser_button_new("", a); }
 GtkFileChooserNative *gtk_file_chooser_native_new(const gchar *title, GtkWindow *parent, GtkFileChooserAction action, const gchar *accept, const gchar *cancel) {

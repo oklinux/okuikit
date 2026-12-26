@@ -12,6 +12,9 @@ static char *g_rc_text;
 static GtkRcStyle g_rc_default_rc_style;
 static GdkColor g_default_color={0,0xcccc,0xcccc,0xcccc};
 extern guint gtk_rc_parse_string(const gchar *str);
+extern GtkStyle *gtk_widget_get_default_style(void);
+extern GtkStyle *gtk_widget_get_style(GtkWidget *widget);
+extern GtkStyle *ok_legacy_style_default_get(void);
 
 static void style_init_defaults(GtkStyle *s){ memset(s,0,sizeof(*s)); s->ref_count=1; s->xthickness=2; s->ythickness=2; for(int i=0;i<5;i++){ s->bg[i]=(GdkColor){0xd0d0,0xd0d0,0xd0d0,0xd0d0}; s->fg[i]=(GdkColor){0x2020,0x2020,0x2020,0x2020}; s->base[i]=(GdkColor){0xffff,0xffff,0xffff,0xffff}; s->text[i]=(GdkColor){0x1010,0x1010,0x1010,0x1010}; s->light[i]=(GdkColor){0xffff,0xffff,0xffff,0xffff}; s->dark[i]=(GdkColor){0x8080,0x8080,0x8080,0x8080}; s->mid[i]=(GdkColor){0xb0b0,0xb0b0,0xb0b0,0xb0b0}; s->text_aa[i]=(GdkColor){0x7070,0x7070,0x7070,0x7070}; } s->black=(GdkColor){0,0,0,0}; s->white=(GdkColor){0xffff,0xffff,0xffff,0xffff}; GdkFont *f=g_new0(struct OkGdkFont,1); f->name=g_strdup("Sans 10"); s->font_desc=(gpointer)f; }
 GtkType gtk_style_get_type(void){ return 0x1030; }
@@ -103,6 +106,7 @@ void gtk_widget_setv(GtkWidget *w,guint n,GtkArg *a){ (void)w;(void)n;(void)a; }
 gboolean gtk_widget_set_scroll_adjustments(GtkWidget *w,GtkAdjustment *h,GtkAdjustment *v){ (void)w;(void)h;(void)v; return FALSE; }
 void gtk_widget_set_uposition(GtkWidget *w,gint x,gint y){ if(w)g_object_set_data((GObject*)w,"__legacy_uposition",GINT_TO_POINTER((x<<16)^(y&0xffff))); }
 void gtk_widget_set_default_style(GtkStyle *s){ if(s)g_default_style=s; }
+GtkStyle *ok_legacy_style_default_get(void){ if(!g_default_style) g_default_style=gtk_style_new(); return g_default_style; }
 void gtk_widget_set_default_visual(GdkVisual *v){ (void)v; }
 GdkVisual *gtk_widget_get_default_visual_impl(void){ return NULL; }
 void gtk_widget_set_extension_events(GtkWidget *w,GdkExtensionMode m){ (void)w;(void)m; }

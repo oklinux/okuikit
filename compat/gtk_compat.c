@@ -9779,8 +9779,17 @@ void gtk_arrow_set(GtkArrow *arrow, GtkArrowType arrow_type, GtkShadowType shado
     okgtk_request_redraw(w);
 }
 
+static void okgtk_size_group_finalize(GObject *obj) {
+    GtkSizeGroup *sg = (GtkSizeGroup *)obj;
+    g_size_groups = g_list_remove(g_size_groups, sg);
+    g_list_free(sg->widgets);
+    sg->widgets = NULL;
+    g_free(sg);
+}
 GtkSizeGroup *gtk_size_group_new(GtkSizeGroupMode mode) {
     GtkSizeGroup *sg = g_malloc0(sizeof(GtkSizeGroup));
+    sg->parent_instance.ref_count = 1;
+    sg->parent_instance.finalize = okgtk_size_group_finalize;
     sg->mode = mode;
     g_size_groups = g_list_append(g_size_groups, sg);
     return sg;

@@ -171,6 +171,7 @@ GList *g_list_insert(GList *list, gpointer data, gint position);
 GList *g_list_insert_before(GList *list, GList *sibling, gpointer data);
 GList *g_list_insert_sorted(GList *list, gpointer data, GCompareFunc func);
 GList *g_list_remove(GList *list, gconstpointer data);
+GList *g_list_remove_all(GList *list, gconstpointer data);
 GList *g_list_remove_link(GList *list, GList *link);
 GList *g_list_delete_link(GList *list, GList *link);
 GList *g_list_find(GList *list, gconstpointer data);

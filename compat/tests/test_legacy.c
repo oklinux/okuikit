@@ -63,7 +63,7 @@ int main(int argc, char **argv){
     /* ItemFactory */
     GtkItemFactory *ifac=(GtkItemFactory*)gtk_item_factory_new(GTK_TYPE_MENU_BAR,"<Main>",NULL);
     CHECK(ifac!=NULL);
-    GtkItemFactoryEntry arr[2]={{(gchar*)"/File",NULL,NULL,0,(gchar*)"<Branch>",NULL},{(gchar*)"/File/Open",(gchar*)"<control>o",NULL,10,(gchar*)"<Item>",NULL}};
+    GtkItemFactoryEntry arr[2]={{(gchar*)"/File",NULL,NULL,0,(gchar*)"<Branch>"},{(gchar*)"/File/Open",(gchar*)"<control>o",NULL,10,(gchar*)"<Item>"}};
     gtk_item_factory_create_items(ifac,2,arr,NULL);
     CHECK(gtk_item_factory_get_widget(ifac,"/File/Open")!=NULL);
     CHECK(gtk_item_factory_from_widget(gtk_item_factory_get_widget(ifac,"/File/Open"))==ifac);

@@ -2,6 +2,7 @@
 #include "gtk_internal.h"
 #include "gtk/gtk_legacy_types.h"
 #include "gtk/gtk_legacy_macros.h"
+extern void gtk_signal_emit_by_name(GtkObject *object, const gchar *name, ...);
 
 typedef struct OkLListItem { GtkWidget *w; char *label; int selected; GtkWidget *list; gpointer data; GtkDestroyNotify dnotify; } OkLListItem;
 typedef struct OkLList { GtkWidget *w; GList *items; GtkSelectionMode mode; GtkWidget *focus; int add_mode; } OkLList;

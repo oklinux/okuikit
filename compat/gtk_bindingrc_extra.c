@@ -2,7 +2,7 @@
 #include "gtk_internal.h"
 #include <string.h>
 #include <stdarg.h>
-typedef struct OkBindEnt { guint key; GdkModifierType mods; char *signal; GList *args; int skip; } OkBindEnt;
+typedef struct OkBindEnt { guint key; GdkModifierType mods; char *signal; GSList *args; int skip; } OkBindEnt;
 typedef struct OkBindSet { char *name; gpointer klass; GList *entries; } OkBindSet;
 /* store list in separate linked list wrapper */
 typedef struct SetNode { OkBindSet s; struct SetNode *next; } SetNode;
@@ -10,7 +10,7 @@ static SetNode *g_set_nodes;
 GtkBindingSet *gtk_binding_set_new(const gchar *name) { SetNode *n = g_new0(SetNode, 1); n->s.name = g_strdup(name); n->next = g_set_nodes; g_set_nodes = n; return (GtkBindingSet *)&n->s; }
 GtkBindingSet *gtk_binding_set_by_class(gpointer klass) { for (SetNode *n = g_set_nodes; n; n = n->next) if (n->s.klass == klass) return (GtkBindingSet *)&n->s; SetNode *n = g_new0(SetNode, 1); n->s.klass = klass; n->next = g_set_nodes; g_set_nodes = n; return (GtkBindingSet *)&n->s; }
 GtkBindingSet *gtk_binding_set_find(const gchar *name) { if (!name) return NULL; for (SetNode *n = g_set_nodes; n; n = n->next) if (n->s.name && strcmp(n->s.name, name) == 0) return (GtkBindingSet *)&n->s; return NULL; }
-static void add_entry(GtkBindingSet *bs, guint key, GdkModifierType mods, const char *sig, GList *args, int skip) { OkBindSet *s = (OkBindSet *)bs; if (!s) return; OkBindEnt *e = g_new0(OkBindEnt, 1); e->key = key; e->mods = mods; e->signal = g_strdup(sig ? sig : ""); e->args = args; e->skip = skip; s->entries = g_list_append(s->entries, e); }
+static void add_entry(GtkBindingSet *bs, guint key, GdkModifierType mods, const char *sig, GSList *args, int skip) { OkBindSet *s = (OkBindSet *)bs; if (!s) return; OkBindEnt *e = g_new0(OkBindEnt, 1); e->key = key; e->mods = mods; e->signal = g_strdup(sig ? sig : ""); e->args = args; e->skip = skip; s->entries = g_list_append(s->entries, e); }
 static void remove_entry(GtkBindingSet *bs, guint key, GdkModifierType mods) { OkBindSet *s = (OkBindSet *)bs; if (!s) return; GList *l = s->entries; while (l) { GList *nx = l->next; OkBindEnt *e = l->data; if (e->key == key && e->mods == mods) { s->entries = g_list_remove(s->entries, e); g_free(e->signal); g_free(e); } l = nx; } }
 void gtk_binding_entry_add_signal(GtkBindingSet *bs, guint key, GdkModifierType mods, const gchar *sig, guint n_args, ...) { (void)n_args; add_entry(bs, key, mods, sig, NULL, 0); }
 void gtk_binding_entry_add_signall(GtkBindingSet *bs, guint key, GdkModifierType mods, const gchar *sig, GSList *args) { add_entry(bs, key, mods, sig, args, 0); }

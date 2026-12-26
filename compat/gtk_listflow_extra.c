@@ -55,7 +55,24 @@ void gtk_list_store_set_valist(GtkListStore *s, GtkTreeIter *it, va_list ap) {
 void gtk_list_store_insert_with_valuesv(GtkListStore *s, GtkTreeIter *it, gint pos, gint *cols, GValue *vals, gint n) { gtk_list_store_insert(s, it, pos); gtk_list_store_set_valuesv(s, it, cols, vals, n); }
 void gtk_list_store_insert_before(GtkListStore *s, GtkTreeIter *it, GtkTreeIter *sib) { gtk_list_store_insert(s, it, sib ? sib->row : -1); }
 void gtk_list_store_insert_after(GtkListStore *s, GtkTreeIter *it, GtkTreeIter *sib) { gtk_list_store_insert(s, it, sib ? sib->row + 1 : -1); }
-void gtk_list_store_move_before(GtkListStore *s, GtkTreeIter *it, GtkTreeIter *pos) { gtk_list_store_insert(s, it, pos ? pos->row : -1); }
-void gtk_list_store_move_after(GtkListStore *s, GtkTreeIter *it, GtkTreeIter *pos) { gtk_list_store_insert(s, it, pos ? pos->row + 1 : -1); }
+static void list_store_move_to(GtkListStore *s, GtkTreeIter *it, gint target) {
+    if (!s || !it || it->row < 0 || it->row >= s->n_rows) return;
+    int from = it->row;
+    if (target < 0 || target > s->n_rows) target = s->n_rows;
+    if (target > from) target--;
+    if (target < 0) target = 0;
+    if (target >= s->n_rows) target = s->n_rows - 1;
+    if (target == from) return;
+    OkTreeCell *cell = s->rows[from];
+    if (target < from)
+        memmove(&s->rows[target + 1], &s->rows[target], sizeof(OkTreeCell *) * (size_t)(from - target));
+    else
+        memmove(&s->rows[from], &s->rows[from + 1], sizeof(OkTreeCell *) * (size_t)(target - from));
+    s->rows[target] = cell;
+    it->row = target;
+    it->stamp = s->stamp;
+}
+void gtk_list_store_move_before(GtkListStore *s, GtkTreeIter *it, GtkTreeIter *pos) { if (!s || !it) return; list_store_move_to(s, it, (pos && pos->row >= 0) ? pos->row : s->n_rows); }
+void gtk_list_store_move_after(GtkListStore *s, GtkTreeIter *it, GtkTreeIter *pos) { if (!s || !it) return; list_store_move_to(s, it, (pos && pos->row >= 0) ? pos->row + 1 : s->n_rows); }
 void gtk_list_store_reorder(GtkListStore *s, gint *order) { if (!s || !order || s->n_rows <= 0) return; OkTreeCell **nr = g_new0(OkTreeCell *, (gsize)s->n_rows); for (int i = 0; i < s->n_rows; i++) { int src = order[i]; if (src < 0 || src >= s->n_rows) src = i; nr[src] = s->rows[i]; } memcpy(s->rows, nr, sizeof(OkTreeCell *) * (size_t)s->n_rows); g_free(nr); }
 void gtk_list_store_swap(GtkListStore *s, GtkTreeIter *a, GtkTreeIter *b) { if (!s || !a || !b || a->row < 0 || b->row < 0 || a->row >= s->n_rows || b->row >= s->n_rows) return; OkTreeCell *tmp = s->rows[a->row]; s->rows[a->row] = s->rows[b->row]; s->rows[b->row] = tmp; }

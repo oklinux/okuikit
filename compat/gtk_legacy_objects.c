@@ -2,6 +2,7 @@
 #include "gtk_internal.h"
 #include "gtk/gtk_legacy_types.h"
 #include "gtk/gtk_legacy_macros.h"
+#include <math.h>
 
 /* ---------------- GtkItemFactory / GtkMenuFactory ---------------- */
 struct OkGdkFont { char *name; };

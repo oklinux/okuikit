@@ -397,6 +397,15 @@ GList *g_list_remove(GList *list, gconstpointer data) {
     }
     return list;
 }
+GList *g_list_remove_all(GList *list, gconstpointer data) {
+    GList *l = list;
+    while (l) {
+        GList *next = l->next;
+        if (l->data == data) { list = g_list_remove_link(list, l); g_free(l); }
+        l = next;
+    }
+    return list;
+}
 GList *g_list_delete_link(GList *list, GList *link) {
     list = g_list_remove_link(list, link);
     g_free(link);

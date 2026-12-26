@@ -2,6 +2,7 @@
 #include "gtk_internal.h"
 #include "gtk/gtk_legacy_types.h"
 #include "gtk/gtk_legacy_macros.h"
+extern void gtk_signal_emit_by_name(GtkObject *object, const gchar *name, ...);
 
 extern GtkWidget *gtk_ctree_new_with_titles(gint columns,gint tree_column,gchar *titles[]);
 extern void gtk_ctree_node_set_row_data_full(GtkCTree *ctree,GtkCTreeNode *node,gpointer data,GtkDestroyNotify destroy);

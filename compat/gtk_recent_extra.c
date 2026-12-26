@@ -41,7 +41,8 @@ static GtkRecentInfo *ri_copy_new(GtkRecentInfo *i) {
     c->n_groups = i->n_groups; c->groups = c->n_groups ? g_new0(gchar *, c->n_groups) : NULL;
     for (gint x = 0; x < c->n_groups; x++) c->groups[x] = g_strdup(i->groups[x]); return c;
 }
-static void rm_init(GtkRecentManager *m) { if (!m->items) m->items = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)ri_free); }
+static void ri_unref(GtkRecentInfo *i) { if (!i) return; if (--i->refs <= 0) ri_free(i); }
+static void rm_init(GtkRecentManager *m) { if (!m->items) m->items = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)ri_unref); }
 guint gtk_recent_manager_error_quark(void) { return 0x4f4b52; }
 GType gtk_recent_manager_get_type(void) { return 0x1601; }
 GType gtk_recent_info_get_type(void) { return 0x1602; }
@@ -77,9 +78,9 @@ gboolean gtk_recent_manager_move_item(GtkRecentManager *m, const gchar *uri, con
 static void rm_collect_cb(gpointer k, gpointer v, gpointer d) { (void)k; GList **l = d; *l = g_list_prepend(*l, ri_copy_new(v)); }
 GList *gtk_recent_manager_get_items(GtkRecentManager *m) { if (!m) m = gtk_recent_manager_get_default(); rm_init(m); GList *l = NULL; g_hash_table_foreach(m->items, rm_collect_cb, &l); return l; }
 static void rm_count_cb(gpointer k, gpointer v, gpointer d) { (void)k; (void)v; (*(gint *)d)++; }
-gint gtk_recent_manager_purge_items(GtkRecentManager *m, GError **err) { if (err) *err = NULL; if (!m) return 0; gint n = 0; if (m->items) { g_hash_table_foreach(m->items, rm_count_cb, &n); GHashTable *old = m->items; m->items = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)ri_free); g_hash_table_destroy(old); } return n; }
+gint gtk_recent_manager_purge_items(GtkRecentManager *m, GError **err) { if (err) *err = NULL; if (!m) return 0; gint n = 0; if (m->items) { g_hash_table_foreach(m->items, rm_count_cb, &n); GHashTable *old = m->items; m->items = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)ri_unref); g_hash_table_destroy(old); } return n; }
 GtkRecentInfo *gtk_recent_info_ref(GtkRecentInfo *i) { return ri_ref(i); }
-void gtk_recent_info_unref(GtkRecentInfo *i) { if (i && --i->refs <= 0) ri_free(i); }
+void gtk_recent_info_unref(GtkRecentInfo *i) { ri_unref(i); }
 const gchar *gtk_recent_info_get_uri(GtkRecentInfo *i) { return i ? i->uri : NULL; }
 const gchar *gtk_recent_info_get_display_name(GtkRecentInfo *i) { return i ? i->display_name : NULL; }
 const gchar *gtk_recent_info_get_description(GtkRecentInfo *i) { return i ? i->description : NULL; }

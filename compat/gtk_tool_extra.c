@@ -20,8 +20,8 @@ void gtk_tool_button_set_label_widget(GtkToolButton *b, GtkWidget *w) { if (b) t
 gboolean gtk_tool_button_get_use_underline(GtkToolButton *b) { return b && tw(b)->tool_use_underline; }
 void gtk_radio_tool_button_set_arrow_tooltip_markup(GtkMenuToolButton *b, const gchar *m) { (void)b; (void)m; }
 void gtk_menu_tool_button_set_arrow_tooltip_markup(GtkMenuToolButton *b, const gchar *m) { (void)b; (void)m; }
-GtkToolItem *gtk_radio_tool_button_new_from_stock(gpointer group, const gchar *stock) { (void)group; return gtk_radio_tool_button_new_from_widget(stock); }
-GtkToolItem *gtk_radio_tool_button_new_with_stock_from_widget(gpointer group, const gchar *stock) { (void)group; return gtk_radio_tool_button_new_from_stock(NULL, stock); }
+GtkToolItem *gtk_radio_tool_button_new_from_stock(gpointer group, const gchar *stock) { GtkWidget *b = gtk_radio_tool_button_new((GSList *)group); if (b && stock) { gtk_tool_button_set_stock_id((GtkToolButton *)b, stock); gtk_tool_button_set_label((GtkToolButton *)b, stock); } return (GtkToolItem *)b; }
+GtkToolItem *gtk_radio_tool_button_new_with_stock_from_widget(gpointer group, const gchar *stock) { GtkWidget *b = gtk_radio_tool_button_new_from_widget((GtkRadioToolButton *)group); if (b && stock) { gtk_tool_button_set_stock_id((GtkToolButton *)b, stock); gtk_tool_button_set_label((GtkToolButton *)b, stock); } return (GtkToolItem *)b; }
 gint gtk_tool_item_get_ellipsize_mode(GtkToolItem *i) { return i ? (gint)tw(i)->tool_ellipsize : 0; }
 gint gtk_tool_item_get_icon_size(GtkToolItem *i) { return i ? tw(i)->tool_icon_size : 0; }
 GtkOrientation gtk_tool_item_get_orientation(GtkToolItem *i) { return i ? (GtkOrientation)tw(i)->tool_orientation : GTK_ORIENTATION_HORIZONTAL; }

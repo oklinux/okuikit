@@ -2,6 +2,7 @@
 #include "gtk_internal.h"
 #include "gtk/gtk_legacy_types.h"
 #include "gtk/gtk_legacy_macros.h"
+extern void gtk_object_destroy(GtkObject *object);
 
 static void lset_p(GtkWidget *w,const char *k,gpointer v){ if(w)g_object_set_data((GObject*)w,k,v); }
 static gpointer lget_p(GtkWidget *w,const char *k){ return w?g_object_get_data((GObject*)w,k):NULL; }

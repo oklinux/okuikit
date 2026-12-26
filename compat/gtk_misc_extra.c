@@ -97,7 +97,7 @@ const gchar *gtk_about_dialog_get_logo_icon_name(GtkAboutDialog *a) { GtkWidget 
 
 /* Editable */
 GType gtk_editable_get_type(void) { return 0x4230; }
-static GtkWidget *ED(gpointer p) { return p ? (GtkWidget *)g_type_check_instance_cast(p, 0) : NULL; }
+static GtkWidget *ED(gpointer p) { return (GtkWidget *)p; }
 static GtkWidget *edw(gpointer p) { return (GtkWidget *)p; }
 void gtk_editable_insert_text(GtkEditable *e, const gchar *text, gint len, gint *pos) { GtkWidget *w = edw(e); if (!w || !text) return; int tl = len < 0 ? (int)strlen(text) : len; const char *old = w->r42_editable_text ? w->r42_editable_text : ""; int ol = (int)strlen(old); if (!pos) return; int at = *pos < 0 ? 0 : (*pos > ol ? ol : *pos); char *nw = g_malloc((size_t)(ol + tl + 1)); memcpy(nw, old, (size_t)at); memcpy(nw + at, text, (size_t)tl); memcpy(nw + at + tl, old + at, (size_t)(ol - at + 1)); g_free(w->r42_editable_text); w->r42_editable_text = nw; *pos = at + tl; }
 void gtk_editable_delete_text(GtkEditable *e, gint start, gint end) { GtkWidget *w = edw(e); if (!w || !w->r42_editable_text) return; int l = (int)strlen(w->r42_editable_text); if (start < 0) start = 0; if (end < 0 || end > l) end = l; if (start >= end) return; memmove(w->r42_editable_text + start, w->r42_editable_text + end, (size_t)(l - end + 1)); }

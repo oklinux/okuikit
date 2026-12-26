@@ -55,7 +55,7 @@ void gtk_paint_string(){ ldraw_touch(); }
 void gtk_paint_tab(){ ldraw_touch(); }
 void gtk_paint_vline(){ ldraw_touch(); }
 void gtk_paint_spinner(){ ldraw_touch(); }
-GdkGC *gtk_gc_get(gint depth,GdkColormap *cm,GdkGCValues *values,GdkGCValuesMask mask){ (void)cm;(void)values;(void)mask; GdkGC *gc=g_new0(char,64); *(gint*)gc=depth; return gc; }
+GdkGC *gtk_gc_get(gint depth,GdkColormap *cm,GdkGCValues *values,GdkGCValuesMask mask){ (void)cm;(void)values;(void)mask; GdkGC *gc=(GdkGC *)g_malloc0(64); *(gint*)gc=depth; return gc; }
 void gtk_gc_release(GdkGC *gc){ g_free(gc); }
 
 /* ---------------- accelerators ---------------- */

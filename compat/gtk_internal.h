@@ -117,6 +117,7 @@ typedef enum OkGtkKind {
 } OkGtkKind;
 
 struct _GtkSizeGroup {
+    GObject parent_instance;
     GtkSizeGroupMode mode;
     GList *widgets;
 };

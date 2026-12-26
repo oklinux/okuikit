@@ -160,7 +160,7 @@ static void lset(OkLNode **head, gpointer w, gpointer d) { for (OkLNode *n = *he
 static void ldel(OkLNode **head, gpointer w) { OkLNode **pp = head; while (*pp) { if ((*pp)->widget == w) { OkLNode *n = *pp; *pp = n->next; g_free(n); return; } pp = &(*pp)->next; } }
 
 /* ---------------- GtkCList ---------------- */
-typedef struct LcCell { char *text; GdkPixmap *pixmap, *mask; guint8 spacing; int type; } LcCell;
+typedef struct LcCell { char *text; GdkPixmap *pixmap; GdkBitmap *mask; guint8 spacing; int type; } LcCell;
 typedef struct LcRow { LcCell *cells; gpointer data; GtkDestroyNotify destroy; int selectable, selected; } LcRow;
 typedef struct LcCol { char *title; int width, min_width, max_width, visible, auto_resize, resizable; GtkJustification just; GtkWidget *widget; } LcCol;
 typedef struct LcState { GtkWidget *w; int ncols; LcCol *cols; LcRow *rows; int nrows, cap_rows; int freeze, selection_mode, row_height, auto_sort, sort_col, sort_type; int titles_show; GtkCListCompareFunc cmp; GtkAdjustment *hadj, *vadj; int move_row, move_col; } LcState;
@@ -362,7 +362,8 @@ GdkColormap *gtk_widget_get_default_colormap(void) { return g_lcmap; }
 void gtk_widget_set_default_colormap(GdkColormap *c) { g_lcmap = c; }
 GdkColormap *gtk_widget_get_colormap(GtkWidget *w) { (void)w; return g_lcmap; }
 GdkVisual *gtk_widget_get_default_visual(void) { return g_lvisual; }
-GtkStyle *gtk_widget_get_default_style(void) { if (!g_lstyle) g_lstyle = gtk_style_new(); return g_lstyle; }
+extern GtkStyle *ok_legacy_style_default_get(void);
+GtkStyle *gtk_widget_get_default_style(void) { return ok_legacy_style_default_get(); }
 GtkStyle *gtk_widget_get_style(GtkWidget *w) { return ok_legacy_widget_style_get(w); }
 void gtk_widget_ensure_style(GtkWidget *w) { (void)w; }
 void gtk_widget_push_style(GtkStyle *s) { g_lstyle_stack = g_list_prepend(g_lstyle_stack, s); }
