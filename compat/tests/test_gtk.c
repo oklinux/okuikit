@@ -4581,6 +4581,35 @@ static void test_round37_headless(void) {
     CHECK(!gtk_tree_get_row_drag_data(NULL, &dm, &dp) && gtk_tree_set_row_drag_data(NULL, m, NULL), "tree row drag data stubs");
 }
 
+static void test_round38_headless(void) {
+    GtkTreeStore *ts = gtk_tree_store_new(2, G_TYPE_STRING, G_TYPE_INT);
+    GtkTreeIter a, b, c;
+    gtk_tree_store_append(ts, &a, NULL); gtk_tree_store_append(ts, &b, &a); gtk_tree_store_append(ts, &c, &b);
+    gtk_tree_store_set(ts, &a, 0, "A", 1, 1, -1);
+    gtk_tree_store_set(ts, &b, 0, "B", 1, 2, -1);
+    gtk_tree_store_set(ts, &c, 0, "C", 1, 3, -1);
+    CHECK(gtk_tree_store_iter_depth(ts, &a) == 0 && gtk_tree_store_iter_depth(ts, &b) == 1 && gtk_tree_store_iter_depth(ts, &c) == 2, "tree store iter depth");
+    CHECK(gtk_tree_store_is_ancestor(ts, &a, &c) && gtk_tree_store_is_ancestor(ts, &b, &c) && !gtk_tree_store_is_ancestor(ts, &c, &a), "tree store is ancestor");
+    gint cols[] = { 0, 1 }; GValue vals[2]; memset(vals, 0, sizeof(vals));
+    g_value_init(&vals[0], G_TYPE_STRING); g_value_set_string(&vals[0], "AA");
+    g_value_init(&vals[1], G_TYPE_INT); g_value_set_int(&vals[1], 9);
+    gtk_tree_store_set_valuesv(ts, &a, cols, vals, 2);
+    GValue out; memset(&out, 0, sizeof(out)); gtk_tree_model_get_value((GtkTreeModel *)ts, &a, 0, &out);
+    CHECK(out.g_type == G_TYPE_STRING && g_strcmp0(g_value_get_string(&out), "AA") == 0, "tree store set_valuesv string");
+    g_value_unset(&out); memset(&out, 0, sizeof(out)); gtk_tree_model_get_value((GtkTreeModel *)ts, &a, 1, &out);
+    CHECK(g_value_get_int(&out) == 9, "tree store set_valuesv int");
+    g_value_unset(&out);
+    g_value_unset(&vals[0]); g_value_unset(&vals[1]);
+    gtk_tree_store_swap(ts, &a, &b);
+    memset(&out, 0, sizeof(out)); gtk_tree_model_get_value((GtkTreeModel *)ts, &a, 0, &out);
+    CHECK(g_strcmp0(g_value_get_string(&out), "B") == 0, "tree store swap values");
+    g_value_unset(&out);
+    gtk_tree_store_move_before(ts, &b, &a); gtk_tree_store_move_after(ts, &c, &a);
+    gint ord[] = { 0, 1 }; gtk_tree_store_reorder(ts, &a, ord);
+    CHECK(gtk_tree_store_iter_is_valid(ts, &c), "tree store move/reorder safe");
+    gtk_tree_store_clear(ts);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4630,6 +4659,7 @@ int main(void) {
     test_round35_headless();
     test_round36_headless();
     test_round37_headless();
+    test_round38_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

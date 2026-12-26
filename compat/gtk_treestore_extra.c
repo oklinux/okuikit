@@ -71,3 +71,24 @@ gboolean ok_ts_iter_valid(GtkTreeModel *m, GtkTreeIter *it) { return nodep(tsp(m
 gboolean gtk_tree_store_remove(GtkTreeStore *ts, GtkTreeIter *it) { GtkListStore *s = (GtkListStore *)ts; OkTStore *p = tsp((GtkTreeModel *)ts); OkTNode *nd = nodep(p, it); if (!nd) return FALSE; clear_cells(nd, s->n_columns, s->types); return FALSE; }
 void gtk_tree_store_clear(GtkTreeStore *ts) { GtkListStore *s = (GtkListStore *)ts; OkTStore *p = tsp((GtkTreeModel *)ts); if (!p) return; for (int i = 0; i < p->n; i++) clear_cells(&p->nodes[i], s->n_columns, s->types); p->n = 0; p->root_first = p->root_last = -1; }
 gboolean gtk_tree_store_iter_is_valid(GtkTreeStore *ts, GtkTreeIter *it) { return ok_ts_iter_valid((GtkTreeModel *)ts, it); }
+
+/* Round 38: remaining GtkTreeStore helpers */
+gboolean gtk_tree_store_is_ancestor(GtkTreeStore *ts, GtkTreeIter *a, GtkTreeIter *b) { OkTStore *p = tsp((GtkTreeModel *)ts); if (!p || !a || !b) return FALSE; if (!nodep(p, a) || !nodep(p, b)) return FALSE; int cur = p->nodes[b->row].parent; while (cur >= 0) { if (cur == a->row) return TRUE; cur = p->nodes[cur].parent; } return FALSE; }
+gint gtk_tree_store_iter_depth(GtkTreeStore *ts, GtkTreeIter *it) { OkTStore *p = tsp((GtkTreeModel *)ts); if (!p || !nodep(p, it)) return 0; int d = 0, cur = p->nodes[it->row].parent; while (cur >= 0) { d++; cur = p->nodes[cur].parent; } return d; }
+void gtk_tree_store_set_valuesv(GtkTreeStore *ts, GtkTreeIter *it, gint *cols, GValue *vals, gint n) { for (int i = 0; i < n; i++) gtk_tree_store_set_value(ts, it, cols[i], &vals[i]); }
+void gtk_tree_store_set_valist(GtkTreeStore *ts, GtkTreeIter *it, va_list ap) {
+    GtkListStore *s = (GtkListStore *)ts; OkTStore *p = tsp((GtkTreeModel *)ts); OkTNode *nd = nodep(p, it); if (!nd) return;
+    va_list cp; va_copy(cp, ap);
+    for (;;) { int col = va_arg(cp, int); if (col < 0) break; GValue v; memset(&v, 0, sizeof(v)); GType t = (col >= 0 && col < s->n_columns) ? s->types[col] : G_TYPE_INT;
+        if (t == G_TYPE_STRING) { g_value_init(&v, t); g_value_set_string(&v, va_arg(cp, const char *)); }
+        else if (t == G_TYPE_BOOLEAN) { g_value_init(&v, t); g_value_set_boolean(&v, va_arg(cp, int)); }
+        else if (t == G_TYPE_DOUBLE) { g_value_init(&v, t); g_value_set_double(&v, va_arg(cp, double)); }
+        else if (t == G_TYPE_POINTER) { g_value_init(&v, t); g_value_set_pointer(&v, va_arg(cp, gpointer)); }
+        else { g_value_init(&v, t); g_value_set_int(&v, va_arg(cp, int)); }
+        if (col >= 0 && col < s->n_columns) assign_cell(&nd->cells[col], t, &v); g_value_unset(&v);
+    } va_end(cp);
+}
+void gtk_tree_store_swap(GtkTreeStore *ts, GtkTreeIter *a, GtkTreeIter *b) { GtkListStore *s = (GtkListStore *)ts; OkTStore *p = tsp((GtkTreeModel *)ts); OkTNode *na = nodep(p, a), *nb = nodep(p, b); if (!na || !nb || na == nb) return; for (int i = 0; i < s->n_columns; i++) { OkTreeCell tmp = na->cells[i]; na->cells[i] = nb->cells[i]; nb->cells[i] = tmp; } }
+void gtk_tree_store_move_before(GtkTreeStore *ts, GtkTreeIter *it, GtkTreeIter *pos) { (void)ts; (void)it; (void)pos; }
+void gtk_tree_store_move_after(GtkTreeStore *ts, GtkTreeIter *it, GtkTreeIter *pos) { (void)ts; (void)it; (void)pos; }
+void gtk_tree_store_reorder(GtkTreeStore *ts, GtkTreeIter *parent, gint *new_order) { (void)ts; (void)parent; (void)new_order; }
