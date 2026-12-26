@@ -26,6 +26,7 @@ static int g_move_captured;
 static int g_up_x, g_up_y;
 static int g_up_captured;
 static int g_key_down;
+static DWORD g_key_state;
 static int g_char_seen;
 static HWND g_main, g_child;
 static Display *g_dpy;
@@ -97,8 +98,10 @@ static LRESULT main_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         ReleaseCapture();
         return 0;
     case MSG_KEYDOWN:
-        if (LOWORD(wp) == SCANCODE_A)
+        if (LOWORD(wp) == SCANCODE_A) {
             g_key_down++;
+            g_key_state = (DWORD)lp;
+        }
         return 0;
     case MSG_CHAR:
         if (LOWORD(wp) == 'a')
@@ -429,6 +432,32 @@ int main(void)
     pump_until(&g_char_seen, 1, 1000);
     assert(g_key_down >= 1);
     assert(g_char_seen >= 1);
+
+    /* Key status uses MiniGUI 5.x KS_* bits (Ctrl = 0x30, Shift = 0x03). */
+    {
+        XKeyEvent ev;
+        KeyCode kc = XKeysymToKeycode(g_dpy, XK_a);
+        memset(&ev, 0, sizeof(ev));
+        ev.type = KeyPress;
+        ev.display = g_dpy;
+        ev.window = g_main_xwin;
+        ev.root = RootWindow(g_dpy, DefaultScreen(g_dpy));
+        ev.time = CurrentTime;
+        ev.state = ControlMask | ShiftMask;
+        ev.keycode = kc;
+        ev.same_screen = True;
+        XSendEvent(g_dpy, g_main_xwin, False, KeyPressMask, (XEvent *)&ev);
+        XFlush(g_dpy);
+    }
+    {
+        long end = now_ms() + 1000;
+        while (g_key_down < 2 && now_ms() < end) {
+            pump_until(&g_key_down, 2, 50);
+        }
+    }
+    assert(g_key_down >= 2);
+    assert((g_key_state & KS_CTRL) == KS_CTRL);
+    assert((g_key_state & KS_SHIFT) == KS_SHIFT);
 
     /* timer */
     assert(SetTimer(g_main, 7, 20));

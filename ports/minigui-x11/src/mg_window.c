@@ -657,11 +657,13 @@ static int keysym_to_scancode(KeySym ks)
     return 0;
 }
 
+static WPARAM event_shift_state(unsigned int xstate);
+
 static void handle_key(struct MgWindow *w, XKeyEvent *ev)
 {
     KeySym base = XLookupKeysym(ev, 0);
     int sc = keysym_to_scancode(base);
-    WPARAM state = query_shift_state();
+    WPARAM state = event_shift_state(ev->state);
     char buf[16];
     KeySym ks = NoSymbol;
     int n;
@@ -683,9 +685,21 @@ static void handle_key(struct MgWindow *w, XKeyEvent *ev)
     }
 }
 
+/* Modifier state carried by the X event itself (authoritative at event time). */
+static WPARAM event_shift_state(unsigned int xstate)
+{
+    WPARAM s = query_shift_state() &
+               ~(WPARAM)(KS_SHIFT | KS_CTRL | KS_ALT | KS_META);
+    if (xstate & ShiftMask)   s |= KS_SHIFT;
+    if (xstate & ControlMask) s |= KS_CTRL;
+    if (xstate & Mod1Mask)    s |= KS_ALT;
+    if (xstate & Mod4Mask)    s |= KS_META;
+    return s;
+}
+
 static WPARAM mouse_wparam(unsigned int xstate)
 {
-    WPARAM s = query_shift_state();
+    WPARAM s = event_shift_state(xstate);
     if (xstate & Button1Mask) s |= KS_LEFTBUTTON;
     if (xstate & Button2Mask) s |= KS_MIDDLEBUTTON;
     if (xstate & Button3Mask) s |= KS_RIGHTBUTTON;
