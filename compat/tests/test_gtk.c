@@ -3366,6 +3366,74 @@ static void test_round13_headless(void) {
     gtk_text_view_reset_im_context(GTK_TEXT_VIEW(tv));
 }
 
+static void test_round14_headless(void) {
+    GtkIconSource *src = gtk_icon_source_new();
+    gtk_icon_source_set_icon_name(src, "folder");
+    gtk_icon_source_set_filename(src, "/tmp/folder.png");
+    gtk_icon_source_set_size(src, 4);
+    gtk_icon_source_set_size_wildcarded(src, TRUE);
+    gtk_icon_source_set_state(src, GTK_STATE_PRELIGHT);
+    gtk_icon_source_set_direction(src, GTK_TEXT_DIR_RTL);
+    GtkIconSource *sc = gtk_icon_source_copy(src);
+    CHECK(g_strcmp0(gtk_icon_source_get_icon_name(sc), "folder") == 0, "icon source copy name");
+    CHECK(g_strcmp0(gtk_icon_source_get_filename(src), "/tmp/folder.png") == 0, "icon source filename");
+    CHECK(gtk_icon_source_get_size(sc) == 4 && gtk_icon_source_get_size_wildcarded(sc), "icon source size wildcard");
+    CHECK(gtk_icon_source_get_state(sc) == GTK_STATE_PRELIGHT && gtk_icon_source_get_direction(sc) == GTK_TEXT_DIR_RTL, "icon source state/direction");
+    gtk_icon_source_free(src); gtk_icon_source_free(sc);
+    GtkIconSize sz = gtk_icon_size_register("ok-test-size", 20, 20);
+    CHECK(gtk_icon_size_from_name("ok-test-size") == sz, "icon size register/from_name");
+    CHECK(g_strcmp0(gtk_icon_size_get_name(sz), "ok-test-size") == 0, "icon size get_name");
+    gint w = 0, h = 0;
+    CHECK(gtk_icon_size_lookup(3, &w, &h) && w == 32 && h == 32, "icon size lookup");
+    CHECK(!gtk_icon_size_lookup(99, &w, &h), "icon size lookup invalid");
+    gtk_icon_size_register_alias("ok-alias", sz);
+    CHECK(gtk_icon_size_from_name("ok-alias") == sz, "icon size alias");
+    GdkPixbuf *pix = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, 16, 16);
+    GtkIconSet *set = gtk_icon_set_new_from_pixbuf(pix);
+    CHECK(gtk_icon_set_render_icon_pixbuf(set, NULL, 1) != NULL, "icon set render pixbuf");
+    GtkIconSize *sizes = NULL; gint ns = 0;
+    gtk_icon_set_get_sizes(set, &sizes, &ns);
+    CHECK(ns == 1 && sizes != NULL, "icon set get_sizes");
+    g_free(sizes);
+    GtkIconSet *set2 = gtk_icon_set_copy(set);
+    CHECK(set2 != NULL && gtk_icon_set_ref(set2) == set2, "icon set copy/ref");
+    gtk_icon_set_unref(set); gtk_icon_set_unref(set2); gtk_icon_set_unref(set2);
+    GtkIconFactory *fac = gtk_icon_factory_new();
+    GtkIconSet *fs = gtk_icon_set_ref(set);
+    gtk_icon_factory_add(fac, "ok-stock", fs);
+    CHECK(gtk_icon_factory_lookup(fac, "ok-stock") == fs, "icon factory lookup");
+    gtk_icon_factory_add_default(fac);
+    CHECK(gtk_icon_factory_lookup_default("ok-stock") == fs, "icon factory default");
+    gtk_icon_factory_remove_default(fac);
+    CHECK(gtk_icon_factory_lookup_default("ok-stock") == NULL, "icon factory remove default");
+    GtkIconTheme *th = gtk_icon_theme_get_default();
+    CHECK(th != NULL && gtk_icon_theme_get_for_screen(NULL) == th, "icon theme default");
+    gtk_icon_theme_set_custom_theme(th, "ok-theme");
+    gtk_icon_theme_append_search_path(th, "/tmp/icons");
+    GtkIconTheme *nt = gtk_icon_theme_new();
+    gtk_icon_theme_set_search_path(nt, (const gchar *const[]){"a", "b"}, 2);
+    gtk_icon_theme_prepend_search_path(nt, "z");
+    gchar **sp = NULL; gint nsp = 0;
+    gtk_icon_theme_get_search_path(nt, &sp, &nsp);
+    CHECK(sp == NULL && nsp == 0, "icon theme get_search_path stub");
+    gtk_icon_theme_add_builtin_icon("ok-builtin", 16, pix);
+    CHECK(gtk_icon_theme_has_icon(th, "ok-builtin"), "icon theme builtin has_icon");
+    CHECK(!gtk_icon_theme_has_icon(th, "no-such-icon"), "icon theme has_icon false");
+    GtkIconInfo *info = gtk_icon_theme_lookup_icon(th, "ok-builtin", 24, 0);
+    CHECK(info != NULL && gtk_icon_info_get_base_size(info) == 24, "icon theme lookup_icon");
+    CHECK(gtk_icon_info_get_builtin_pixbuf(info) == pix, "icon info builtin pixbuf");
+    GtkIconInfo *ic = gtk_icon_info_copy(info);
+    CHECK(ic != NULL && g_strcmp0(gtk_icon_info_get_filename(ic), "ok-builtin") == 0, "icon info copy");
+    gboolean was_sym = TRUE;
+    CHECK(gtk_icon_info_load_symbolic(ic, NULL, NULL, NULL, NULL, &was_sym, NULL) != NULL && !was_sym, "icon info load symbolic");
+    CHECK(gtk_icon_theme_load_icon(th, "ok-builtin", 16, 0, NULL) != NULL, "icon theme load_icon");
+    CHECK(gtk_icon_theme_choose_icon(th, (const gchar *[]){"ok-builtin", NULL}, 16, 0) != NULL, "icon theme choose_icon");
+    CHECK(gtk_icon_theme_list_icons(th, NULL) == NULL && gtk_icon_theme_list_contexts(th) == NULL, "icon theme list stub");
+    CHECK(gtk_icon_theme_rescan_if_needed(th) == FALSE && gtk_icon_theme_error_quark() != 0, "icon theme rescan/quark");
+    gtk_icon_info_free(info); gtk_icon_info_free(ic);
+    g_object_unref(pix);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3391,6 +3459,7 @@ int main(void) {
     test_round11_headless();
     test_round12_headless();
     test_round13_headless();
+    test_round14_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
