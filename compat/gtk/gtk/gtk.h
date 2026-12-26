@@ -3782,3 +3782,37 @@ void gtk_scrolled_window_set_propagate_natural_height(GtkScrolledWindow *scrolle
 gboolean gtk_scrolled_window_get_propagate_natural_height(GtkScrolledWindow *scrolled_window);
 void gtk_scrolled_window_set_propagate_natural_width(GtkScrolledWindow *scrolled_window, gboolean propagate);
 gboolean gtk_scrolled_window_get_propagate_natural_width(GtkScrolledWindow *scrolled_window);
+
+/* Round 30: GtkAssistant */
+typedef struct _GtkAssistant GtkAssistant;
+typedef enum { GTK_ASSISTANT_PAGE_CONTENT, GTK_ASSISTANT_PAGE_INTRO, GTK_ASSISTANT_PAGE_CONFIRM, GTK_ASSISTANT_PAGE_SUMMARY, GTK_ASSISTANT_PAGE_PROGRESS, GTK_ASSISTANT_PAGE_CUSTOM } GtkAssistantPageType;
+typedef gint (*GtkAssistantPageFunc)(gint current_page, gpointer data);
+GType gtk_assistant_get_type(void);
+GtkWidget *gtk_assistant_new(void);
+gint gtk_assistant_append_page(GtkAssistant *assistant, GtkWidget *page);
+gint gtk_assistant_prepend_page(GtkAssistant *assistant, GtkWidget *page);
+gint gtk_assistant_insert_page(GtkAssistant *assistant, GtkWidget *page, gint position);
+void gtk_assistant_remove_page(GtkAssistant *assistant, gint page_num);
+gint gtk_assistant_get_n_pages(GtkAssistant *assistant);
+GtkWidget *gtk_assistant_get_nth_page(GtkAssistant *assistant, gint page_num);
+gint gtk_assistant_get_current_page(GtkAssistant *assistant);
+void gtk_assistant_set_current_page(GtkAssistant *assistant, gint page_num);
+void gtk_assistant_next_page(GtkAssistant *assistant);
+void gtk_assistant_previous_page(GtkAssistant *assistant);
+gboolean gtk_assistant_get_page_complete(GtkAssistant *assistant, GtkWidget *page);
+void gtk_assistant_set_page_complete(GtkAssistant *assistant, GtkWidget *page, gboolean complete);
+gboolean gtk_assistant_get_page_has_padding(GtkAssistant *assistant, GtkWidget *page);
+void gtk_assistant_set_page_has_padding(GtkAssistant *assistant, GtkWidget *page, gboolean has_padding);
+const gchar *gtk_assistant_get_page_title(GtkAssistant *assistant, GtkWidget *page);
+void gtk_assistant_set_page_title(GtkAssistant *assistant, GtkWidget *page, const gchar *title);
+GtkAssistantPageType gtk_assistant_get_page_type(GtkAssistant *assistant, GtkWidget *page);
+void gtk_assistant_set_page_type(GtkAssistant *assistant, GtkWidget *page, GtkAssistantPageType type);
+GdkPixbuf *gtk_assistant_get_page_header_image(GtkAssistant *assistant, GtkWidget *page);
+void gtk_assistant_set_page_header_image(GtkAssistant *assistant, GtkWidget *page, GdkPixbuf *pixbuf);
+GdkPixbuf *gtk_assistant_get_page_side_image(GtkAssistant *assistant, GtkWidget *page);
+void gtk_assistant_set_page_side_image(GtkAssistant *assistant, GtkWidget *page, GdkPixbuf *pixbuf);
+void gtk_assistant_add_action_widget(GtkAssistant *assistant, GtkWidget *child);
+void gtk_assistant_remove_action_widget(GtkAssistant *assistant, GtkWidget *child);
+void gtk_assistant_set_forward_page_func(GtkAssistant *assistant, GtkAssistantPageFunc page_func, gpointer data, gpointer destroy);
+void gtk_assistant_update_buttons_state(GtkAssistant *assistant);
+void gtk_assistant_commit(GtkAssistant *assistant);

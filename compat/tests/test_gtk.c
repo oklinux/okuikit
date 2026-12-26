@@ -4202,6 +4202,42 @@ static void test_round29_headless(void) {
     CHECK(child->parent == sw, "scrolled add with viewport");
 }
 
+static void test_round30_headless(void) {
+    GtkWidget *as = gtk_assistant_new();
+    GtkWidget *p1 = gtk_label_new("p1"), *p2 = gtk_label_new("p2"), *p3 = gtk_label_new("p3");
+    CHECK(as && gtk_assistant_get_type() != 0 && gtk_assistant_get_n_pages((GtkAssistant *)as) == 0, "assistant new/type");
+    CHECK(gtk_assistant_append_page((GtkAssistant *)as, p1) == 0, "assistant append");
+    CHECK(gtk_assistant_append_page((GtkAssistant *)as, p2) == 1, "assistant append second");
+    CHECK(gtk_assistant_prepend_page((GtkAssistant *)as, p3) == 0 && gtk_assistant_get_nth_page((GtkAssistant *)as, 0) == p3, "assistant prepend");
+    CHECK(gtk_assistant_get_nth_page((GtkAssistant *)as, 2) == p2 && gtk_assistant_get_n_pages((GtkAssistant *)as) == 3, "assistant order/count");
+    gtk_assistant_set_current_page((GtkAssistant *)as, 1);
+    CHECK(gtk_assistant_get_current_page((GtkAssistant *)as) == 1, "assistant set current");
+    gtk_assistant_next_page((GtkAssistant *)as);
+    CHECK(gtk_assistant_get_current_page((GtkAssistant *)as) == 2, "assistant next");
+    gtk_assistant_next_page((GtkAssistant *)as);
+    CHECK(gtk_assistant_get_current_page((GtkAssistant *)as) == 2, "assistant next clamp");
+    gtk_assistant_previous_page((GtkAssistant *)as);
+    CHECK(gtk_assistant_get_current_page((GtkAssistant *)as) == 1, "assistant previous");
+    gtk_assistant_set_page_complete((GtkAssistant *)as, p1, TRUE);
+    CHECK(gtk_assistant_get_page_complete((GtkAssistant *)as, p1) && !gtk_assistant_get_page_complete((GtkAssistant *)as, p2), "assistant page complete");
+    CHECK(gtk_assistant_get_page_has_padding((GtkAssistant *)as, p1), "assistant padding default");
+    gtk_assistant_set_page_has_padding((GtkAssistant *)as, p1, FALSE);
+    CHECK(!gtk_assistant_get_page_has_padding((GtkAssistant *)as, p1), "assistant padding set");
+    gtk_assistant_set_page_title((GtkAssistant *)as, p1, "Welcome");
+    CHECK(g_strcmp0(gtk_assistant_get_page_title((GtkAssistant *)as, p1), "Welcome") == 0, "assistant page title");
+    gtk_assistant_set_page_type((GtkAssistant *)as, p1, GTK_ASSISTANT_PAGE_INTRO);
+    CHECK(gtk_assistant_get_page_type((GtkAssistant *)as, p1) == GTK_ASSISTANT_PAGE_INTRO, "assistant page type");
+    gtk_assistant_set_forward_page_func((GtkAssistant *)as, NULL, NULL, NULL);
+    GtkWidget *act = gtk_button_new_with_label("help");
+    gtk_assistant_add_action_widget((GtkAssistant *)as, act);
+    gtk_assistant_remove_action_widget((GtkAssistant *)as, act);
+    gtk_assistant_update_buttons_state((GtkAssistant *)as);
+    gtk_assistant_commit((GtkAssistant *)as);
+    gtk_assistant_remove_page((GtkAssistant *)as, 1);
+    CHECK(gtk_assistant_get_n_pages((GtkAssistant *)as) == 2 && gtk_assistant_get_nth_page((GtkAssistant *)as, 1) == p2, "assistant remove page");
+    CHECK(gtk_assistant_get_page_header_image((GtkAssistant *)as, p1) == NULL && gtk_assistant_get_page_side_image((GtkAssistant *)as, p1) == NULL, "assistant images null");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4243,6 +4279,7 @@ int main(void) {
     test_round27_headless();
     test_round28_headless();
     test_round29_headless();
+    test_round30_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
