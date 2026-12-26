@@ -61,6 +61,8 @@ typedef enum OkGtkKind {
     OKGTK_KIND_STACK_SWITCHER,
     OKGTK_KIND_HEADERBAR,
     OKGTK_KIND_SPIN_BUTTON,
+    OKGTK_KIND_TREE_VIEW,
+    OKGTK_KIND_TEXT_VIEW,
     OKGTK_KIND_DIALOG,
     OKGTK_KIND_APPLICATION
 } OkGtkKind;
@@ -80,6 +82,78 @@ typedef struct OkGtkOption {
     char *id;
     char *text;
 } OkGtkOption;
+
+typedef struct OkTreeCell {
+    GType type;
+    gint64 i64;
+    guint64 u64;
+    double dbl;
+    char *str;
+    gpointer ptr;
+} OkTreeCell;
+
+struct _GtkListStore {
+    GObject parent_instance;
+    int n_columns;
+    GType *types;
+    OkTreeCell **rows;
+    int n_rows, cap_rows;
+    int stamp;
+};
+
+struct _GtkCellRenderer {
+    GObject parent_instance;
+    int visible;
+};
+
+struct _GtkTreeViewColumn {
+    GObject parent_instance;
+    GtkWidget *view;
+    char *title;
+    GtkCellRenderer *renderer;
+    int text_column;
+    int expand;
+    int resizable;
+    int clickable;
+    int visible;
+    int min_width, max_width, fixed_width, spacing;
+    int sort_column_id;
+};
+
+struct _GtkTreeSelection {
+    GObject parent_instance;
+    GtkWidget *view;
+    GtkSelectionMode mode;
+};
+
+struct _GtkTreePath {
+    int row;
+};
+
+struct _GtkTextMark {
+    GObject parent_instance;
+    char *name;
+    GtkTextBuffer *buffer;
+    int offset;
+    int left_gravity;
+    int is_insert;
+    int visible;
+};
+
+struct _GtkTextBuffer {
+    GObject parent_instance;
+    char *text;
+    size_t len, cap;
+    GtkTextMark **marks;
+    int n_marks, cap_marks;
+    GtkTextMark *insert_mark;
+    GtkTextMark *selection_mark;
+    int modified;
+};
+
+struct _GtkTextTagTable {
+    GObject parent_instance;
+};
 
 struct _GtkWidget {
     GObject parent_instance;
@@ -159,6 +233,27 @@ struct _GtkWidget {
     int header_end;        /* GtkHeaderBar: child packed at end */
     GtkWidget *target;     /* GtkStackSwitcher -> GtkStack */
     GtkWidget *titlebar;   /* GtkWindow custom titlebar */
+
+    /* GtkTreeView */
+    GtkTreeModel *tree_model;
+    GtkTreeViewColumn **tree_columns;
+    int n_tree_columns, cap_tree_columns;
+    GtkTreeSelection *tree_selection;
+    int sel_row;
+    int headers_visible;
+    double last_click_time;
+    int last_click_row;
+
+    /* GtkTextView */
+    GtkTextBuffer *text_buffer;
+    int editable;
+    int cursor_visible;
+    int wrap_mode;
+    int left_margin, right_margin, top_margin, bottom_margin;
+    int text_scroll_line;
+    int monospace;
+    int accepts_tab;
+    int pixels_above_lines, pixels_below_lines;
 
     GtkStyleContext style;
     int realized;

@@ -3,6 +3,7 @@
 #include <math.h>
 #include <unistd.h>
 #include <limits.h>
+#include <time.h>
 
 /* core internal drawing helper (defined in src/font.c) */
 extern void ok__font_draw_clipped(OkSurface *s, OkFont *f, int x, int baseline,
@@ -26,6 +27,19 @@ static GSList *g_radio_groups[64];
 static int g_radio_next_id = 100;
 
 static int gtk_on_close_request(OkUiContext *ctx);
+
+/* tree view / text view helpers (implemented at the end of this file) */
+static void draw_treeview_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s);
+static void draw_textview_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s);
+static void on_treeview_select_cb(OkWidget *ow);
+static void on_treeview_key_cb(OkWidget *ow, int key, uint32_t cp);
+static void on_textview_key_cb(OkWidget *ow, int key, uint32_t cp);
+static void on_textview_mouse_down_cb(OkWidget *ow, int x, int y);
+static int on_textview_wheel_cb(OkWidget *ow, int x, int y, int delta);
+static int treeview_natural_width(GtkWidget *w);
+static void treeview_emit_row_activated(GtkWidget *view);
+static void treeview_emit_selection_changed(GtkWidget *view);
+static void treeview_ensure_visible(GtkWidget *view);
 
 static void set_string(char **dst, const char *src) {
     if (*dst == src) return;
@@ -335,6 +349,15 @@ static void gw_finalize(GObject *obj) {
     GtkWidget *w = (GtkWidget *)obj;
     if (w->okwin) ok_window_hide(w->okwin);
     forget_top(w);
+    if (w->kind == OKGTK_KIND_TREE_VIEW) {
+        if (w->tree_model) g_object_unref(w->tree_model);
+        for (int i = 0; i < w->n_tree_columns; i++)
+            if (w->tree_columns[i]) g_object_unref(w->tree_columns[i]);
+        g_free(w->tree_columns);
+        if (w->tree_selection) g_object_unref(w->tree_selection);
+    } else if (w->kind == OKGTK_KIND_TEXT_VIEW) {
+        if (w->text_buffer) g_object_unref(w->text_buffer);
+    }
     set_string(&w->text, NULL);
     set_string(&w->subtitle, NULL);
     set_string(&w->icon_name, NULL);
@@ -374,6 +397,11 @@ static GtkWidget *gw_alloc(OkGtkKind kind) {
     w->active = -1;
     w->pixel_size = 24;
     w->width_chars = 0;
+    w->editable = 1;
+    w->cursor_visible = 1;
+    w->headers_visible = 1;
+    w->sel_row = -1;
+    w->last_click_row = -1;
     return w;
 }
 
@@ -546,18 +574,14 @@ static void draw_headerbar_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) 
     const char *subtitle = (gw && gw->subtitle) ? gw->subtitle : "";
     OkFont *f = ctx->font;
     if (!f) return;
-    int fh = ok_font_px(f);
-    int cx = r.x + r.w / 2;
-    if (title[0]) {
-        int tw = ok_font_text_width(f, title);
-        int ty = subtitle[0] ? r.y + 9 : r.y + (r.h - fh) / 2 + fh;
-        ok__font_draw_clipped(s, f, cx - tw / 2, ty, title, t->panel_text,
-                              r.x + 2, r.y + 1, r.w - 4, r.h - 2);
-    }
-    if (subtitle[0]) {
-        int sw = ok_font_text_width(f, subtitle);
-        ok__font_draw_clipped(s, f, cx - sw / 2, r.y + 9 + fh + 5, subtitle, t->text_muted,
-                              r.x + 2, r.y + 1, r.w - 4, r.h - 2);
+    if (title[0] && subtitle[0]) {
+        draw_text_in(s, ctx, (OkRect){ r.x, r.y + 4, r.w, 20 }, title,
+                     t->panel_text, OK_ALIGN_CENTER, 0);
+        draw_text_in(s, ctx, (OkRect){ r.x, r.y + 23, r.w, 19 }, subtitle,
+                     t->text_muted, OK_ALIGN_CENTER, 0);
+    } else if (title[0]) {
+        draw_text_in(s, ctx, (OkRect){ r.x, r.y, r.w, r.h }, title,
+                     t->panel_text, OK_ALIGN_CENTER, 0);
     }
 }
 
@@ -793,6 +817,8 @@ static OkWidgetType okw_type_for(OkGtkKind kind) {
         case OKGTK_KIND_IMAGE: return OK_WIDGET_PANEL;
         case OKGTK_KIND_EXPANDER: return OK_WIDGET_BUTTON;
         case OKGTK_KIND_HEADERBAR: return OK_WIDGET_PANEL;
+        case OKGTK_KIND_TREE_VIEW: return OK_WIDGET_LIST;
+        case OKGTK_KIND_TEXT_VIEW: return OK_WIDGET_PANEL;
         default: return OK_WIDGET_PANEL;
     }
 }
@@ -889,6 +915,21 @@ static void realize_widget_self(GtkWidget *w, OkUiContext *ctx) {
                 break;
             case OKGTK_KIND_HEADERBAR:
                 ow->draw = draw_headerbar_custom;
+                break;
+            case OKGTK_KIND_TREE_VIEW:
+                ow->interactive = 1;
+                ow->focusable = 1;
+                ow->draw = draw_treeview_custom;
+                ow->on_select = on_treeview_select_cb;
+                ow->on_key = on_treeview_key_cb;
+                break;
+            case OKGTK_KIND_TEXT_VIEW:
+                ow->interactive = 1;
+                ow->focusable = 1;
+                ow->draw = draw_textview_custom;
+                ow->on_key = on_textview_key_cb;
+                ow->on_mouse_down = on_textview_mouse_down_cb;
+                ow->on_wheel = on_textview_wheel_cb;
                 break;
             default:
                 break;
@@ -1242,6 +1283,16 @@ void okgtk_measure(GtkWidget *w) {
             nh = eh > 30 ? eh : 30;
             break;
         }
+        case OKGTK_KIND_TREE_VIEW:
+            nw = treeview_natural_width(w);
+            nh = 140;
+            break;
+        case OKGTK_KIND_TEXT_VIEW:
+            nw = 320;
+            nh = 200;
+            w->hexpand = 1;
+            w->vexpand = 1;
+            break;
         default:
             nw = 0; nh = 0;
             break;
@@ -1788,6 +1839,34 @@ static void sync_fields_rec(GtkWidget *w, int parent_sensitive) {
                 if (want >= 0 && ow->active != want) ok_ui_set_active(ow, want);
                 break;
             }
+            case OKGTK_KIND_TREE_VIEW: {
+                GtkListStore *store = (GtkListStore *)w->tree_model;
+                int rows = store ? store->n_rows : 0;
+                ow->interactive = 1;
+                ow->focusable = sens ? 1 : 0;
+                ow->option_count = rows > 0 ? rows : 0;
+                int want_header = w->headers_visible && w->n_tree_columns > 0;
+                if (want_header && ow->text[0] == 0) ok_ui_set_text(ow, " ");
+                else if (!want_header && ow->text[0] != 0) { ow->text[0] = 0; ow->text_len = 0; }
+                if (w->tree_selection &&
+                    ((GtkTreeSelection *)w->tree_selection)->mode == GTK_SELECTION_NONE)
+                    w->sel_row = -1;
+                if (w->sel_row >= rows) w->sel_row = rows > 0 ? rows - 1 : -1;
+                if (w->sel_row < -1) w->sel_row = -1;
+                if (ow->selected != w->sel_row) ow->selected = w->sel_row;
+                int hh = want_header ? 22 : 0;
+                int vis = (ow->rect.h - hh) / 22;
+                if (vis < 1) vis = 1;
+                int maxs = rows - vis;
+                if (maxs < 0) maxs = 0;
+                if (ow->scroll < 0) ow->scroll = 0;
+                if (ow->scroll > maxs) ow->scroll = maxs;
+                break;
+            }
+            case OKGTK_KIND_TEXT_VIEW:
+                ow->interactive = 1;
+                ow->focusable = sens ? 1 : 0;
+                break;
             default:
                 break;
         }
@@ -2223,7 +2302,18 @@ void gtk_widget_set_sensitive(GtkWidget *widget, gboolean sensitive) {
 gboolean gtk_widget_get_sensitive(GtkWidget *widget) { return widget && widget->sensitive ? TRUE : FALSE; }
 void gtk_widget_set_can_focus(GtkWidget *widget, gboolean can_focus) { if (widget) widget->can_focus = can_focus ? 1 : 0; }
 gboolean gtk_widget_get_can_focus(GtkWidget *widget) { return widget && widget->can_focus ? TRUE : FALSE; }
-gboolean gtk_widget_grab_focus(GtkWidget *widget) { (void)widget; return FALSE; }
+gboolean gtk_widget_grab_focus(GtkWidget *widget) {
+    if (!widget) return FALSE;
+    GtkWidget *top = okgtk_window_of(widget);
+    OkUiContext *ctx = top ? top->uictx : NULL;
+    if (!ctx || !widget->okw || !widget->okw->visible || !widget->okw->enabled ||
+        !widget->okw->focusable)
+        return FALSE;
+    for (OkWidget *w = ctx->widgets; w; w = w->next) w->focused = (w == widget->okw);
+    ctx->focused = widget->okw;
+    okgtk_request_redraw(widget);
+    return TRUE;
+}
 void gtk_widget_grab_default(GtkWidget *widget) { (void)widget; }
 void gtk_widget_show_now(GtkWidget *widget) { gtk_widget_show(widget); }
 
@@ -3437,6 +3527,9 @@ static GtkWidget *new_by_type(GType t) {
         case GTK_TYPE_IMAGE: return gtk_image_new();
         case GTK_TYPE_DIALOG: return gtk_dialog_new();
         case GTK_TYPE_MESSAGE_DIALOG: return dialog_alloc("");
+        case GTK_TYPE_TREE_VIEW: return gtk_tree_view_new();
+        case GTK_TYPE_TEXT_VIEW: return gtk_text_view_new();
+        case GTK_TYPE_TEXT_BUFFER: return (GtkWidget *)gtk_text_buffer_new(NULL);
         default: return NULL;
     }
 }
@@ -3972,4 +4065,1834 @@ void gtk_spin_button_set_width_chars(GtkSpinButton *spin_button, gint n_chars) {
 }
 void gtk_spin_button_set_alignment(GtkSpinButton *spin_button, gfloat xalign, gfloat yalign) {
     (void)spin_button; (void)xalign; (void)yalign;
+}
+
+/* ================================================================== */
+/* GtkListStore / GtkTreeModel                                         */
+/* ================================================================== */
+static int utf8_char_bytes(unsigned char c) {
+    if (c < 0x80) return 1;
+    if ((c & 0xE0) == 0xC0) return 2;
+    if ((c & 0xF0) == 0xE0) return 3;
+    if ((c & 0xF8) == 0xF0) return 4;
+    return 1;
+}
+
+static void list_store_finalize(GObject *obj) {
+    GtkListStore *store = (GtkListStore *)obj;
+    if (!store) return;
+    for (int r = 0; r < store->n_rows; r++) {
+        OkTreeCell *cells = store->rows[r];
+        if (!cells) continue;
+        for (int c = 0; c < store->n_columns; c++) g_free(cells[c].str);
+        g_free(cells);
+    }
+    g_free(store->rows);
+    g_free(store->types);
+    g_free(store);
+}
+
+GtkListStore *gtk_list_store_newv(gint n_columns, GType *types) {
+    if (n_columns < 0) n_columns = 0;
+    GtkListStore *store = g_malloc0(sizeof(GtkListStore));
+    okgo_object_init(&store->parent_instance, 0, list_store_finalize);
+    store->n_columns = n_columns;
+    store->stamp = 1;
+    if (n_columns > 0) {
+        store->types = g_malloc0(sizeof(GType) * (size_t)n_columns);
+        if (types) memcpy(store->types, types, sizeof(GType) * (size_t)n_columns);
+    }
+    return store;
+}
+
+GtkListStore *gtk_list_store_new(gint n_columns, ...) {
+    if (n_columns < 0) n_columns = 0;
+    GType *types = n_columns > 0 ? g_malloc0(sizeof(GType) * (size_t)n_columns) : NULL;
+    va_list ap;
+    va_start(ap, n_columns);
+    for (int i = 0; i < n_columns; i++) types[i] = (GType)va_arg(ap, int);
+    va_end(ap);
+    GtkListStore *store = gtk_list_store_newv(n_columns, types);
+    g_free(types);
+    return store;
+}
+
+static int list_store_valid_iter(GtkListStore *store, GtkTreeIter *iter) {
+    return store && iter && iter->stamp == store->stamp &&
+           iter->row >= 0 && iter->row < store->n_rows;
+}
+
+static OkTreeCell *list_store_cell(GtkListStore *store, int row, int col) {
+    if (!store || row < 0 || row >= store->n_rows || col < 0 || col >= store->n_columns) return NULL;
+    return &store->rows[row][col];
+}
+
+static void list_store_insert_row(GtkListStore *store, GtkTreeIter *iter, int pos) {
+    if (!store) return;
+    if (pos < 0 || pos > store->n_rows) pos = store->n_rows;
+    if (store->n_rows == store->cap_rows) {
+        store->cap_rows = store->cap_rows ? store->cap_rows * 2 : 8;
+        store->rows = g_realloc(store->rows, sizeof(OkTreeCell *) * (size_t)store->cap_rows);
+    }
+    memmove(&store->rows[pos + 1], &store->rows[pos],
+            sizeof(OkTreeCell *) * (size_t)(store->n_rows - pos));
+    store->rows[pos] = store->n_columns > 0
+        ? g_malloc0(sizeof(OkTreeCell) * (size_t)store->n_columns) : NULL;
+    if (store->rows[pos]) {
+        for (int c = 0; c < store->n_columns; c++) store->rows[pos][c].type = store->types[c];
+    }
+    store->n_rows++;
+    if (iter) { iter->stamp = store->stamp; iter->row = pos; }
+    okgtk_request_redraw(NULL);
+}
+
+void gtk_list_store_append(GtkListStore *list_store, GtkTreeIter *iter) {
+    list_store_insert_row(list_store, iter, list_store ? list_store->n_rows : 0);
+}
+void gtk_list_store_prepend(GtkListStore *list_store, GtkTreeIter *iter) {
+    list_store_insert_row(list_store, iter, 0);
+}
+void gtk_list_store_insert(GtkListStore *list_store, GtkTreeIter *iter, gint position) {
+    list_store_insert_row(list_store, iter, position);
+}
+
+static gint64 gvalue_to_i64(const GValue *v) {
+    if (!v) return 0;
+    switch (v->g_type) {
+        case G_TYPE_BOOLEAN: return v->data.v_bool ? 1 : 0;
+        case G_TYPE_INT: return v->data.v_int;
+        case G_TYPE_UINT: return (gint64)v->data.v_uint;
+        case G_TYPE_LONG: return (gint64)v->data.v_long;
+        case G_TYPE_ULONG: return (gint64)v->data.v_ulong;
+        case G_TYPE_INT64: return v->data.v_int64;
+        case G_TYPE_UINT64: return (gint64)v->data.v_uint64;
+        case G_TYPE_FLOAT: return (gint64)v->data.v_float;
+        case G_TYPE_DOUBLE: return (gint64)v->data.v_double;
+        case G_TYPE_STRING: return v->data.v_pointer ? atoll((const char *)v->data.v_pointer) : 0;
+        default: return 0;
+    }
+}
+static guint64 gvalue_to_u64(const GValue *v) {
+    if (!v) return 0;
+    switch (v->g_type) {
+        case G_TYPE_UINT: return v->data.v_uint;
+        case G_TYPE_ULONG: return (guint64)v->data.v_ulong;
+        case G_TYPE_UINT64: return v->data.v_uint64;
+        case G_TYPE_STRING: return v->data.v_pointer ? strtoull((const char *)v->data.v_pointer, NULL, 10) : 0;
+        default: return (guint64)gvalue_to_i64(v);
+    }
+}
+static double gvalue_to_double(const GValue *v) {
+    if (!v) return 0;
+    switch (v->g_type) {
+        case G_TYPE_FLOAT: return v->data.v_float;
+        case G_TYPE_DOUBLE: return v->data.v_double;
+        default: return (double)gvalue_to_i64(v);
+    }
+}
+
+static void list_store_set_cell(GtkListStore *store, int row, int col, const GValue *value) {
+    OkTreeCell *c = list_store_cell(store, row, col);
+    if (!c || !value) return;
+    c->type = store->types[col];
+    switch (store->types[col]) {
+        case G_TYPE_STRING: {
+            const char *s = g_value_get_string(value);
+            g_free(c->str);
+            c->str = s ? g_strdup(s) : NULL;
+            break;
+        }
+        case G_TYPE_BOOLEAN: c->i64 = gvalue_to_i64(value) ? 1 : 0; break;
+        case G_TYPE_INT:
+        case G_TYPE_LONG:
+        case G_TYPE_INT64: c->i64 = gvalue_to_i64(value); break;
+        case G_TYPE_UINT:
+        case G_TYPE_ULONG:
+        case G_TYPE_UINT64: c->u64 = gvalue_to_u64(value); break;
+        case G_TYPE_FLOAT:
+        case G_TYPE_DOUBLE: c->dbl = gvalue_to_double(value); break;
+        case G_TYPE_POINTER:
+        case G_TYPE_OBJECT: c->ptr = g_value_get_pointer(value); break;
+        default: break;
+    }
+}
+
+static void list_store_set_valist(GtkListStore *store, GtkTreeIter *iter, va_list ap) {
+    if (!list_store_valid_iter(store, iter)) return;
+    for (;;) {
+        int col = va_arg(ap, int);
+        if (col < 0) break;
+        if (col >= store->n_columns) break;
+        OkTreeCell *c = &store->rows[iter->row][col];
+        GType t = store->types[col];
+        switch (t) {
+            case G_TYPE_STRING: {
+                const char *s = va_arg(ap, const char *);
+                g_free(c->str);
+                c->str = s ? g_strdup(s) : NULL;
+                break;
+            }
+            case G_TYPE_BOOLEAN: c->i64 = va_arg(ap, int) ? 1 : 0; break;
+            case G_TYPE_INT: c->i64 = va_arg(ap, int); break;
+            case G_TYPE_UINT: c->u64 = va_arg(ap, unsigned int); break;
+            case G_TYPE_LONG: c->i64 = va_arg(ap, long); break;
+            case G_TYPE_ULONG: c->u64 = va_arg(ap, unsigned long); break;
+            case G_TYPE_INT64: c->i64 = va_arg(ap, gint64); break;
+            case G_TYPE_UINT64: c->u64 = va_arg(ap, guint64); break;
+            case G_TYPE_FLOAT:
+            case G_TYPE_DOUBLE: c->dbl = va_arg(ap, double); break;
+            case G_TYPE_POINTER:
+            case G_TYPE_OBJECT: c->ptr = va_arg(ap, gpointer); break;
+            default: break;
+        }
+    }
+    okgtk_request_redraw(NULL);
+}
+
+void gtk_list_store_set(GtkListStore *list_store, GtkTreeIter *iter, ...) {
+    va_list ap;
+    va_start(ap, iter);
+    list_store_set_valist(list_store, iter, ap);
+    va_end(ap);
+}
+
+void gtk_list_store_insert_with_values(GtkListStore *list_store, GtkTreeIter *iter, gint position, ...) {
+    list_store_insert_row(list_store, iter, position);
+    va_list ap;
+    va_start(ap, position);
+    list_store_set_valist(list_store, iter, ap);
+    va_end(ap);
+}
+
+void gtk_list_store_set_value(GtkListStore *list_store, GtkTreeIter *iter, gint column, GValue *value) {
+    if (!list_store_valid_iter(list_store, iter)) return;
+    list_store_set_cell(list_store, iter->row, column, value);
+    okgtk_request_redraw(NULL);
+}
+
+gboolean gtk_list_store_remove(GtkListStore *list_store, GtkTreeIter *iter) {
+    if (!list_store_valid_iter(list_store, iter)) return FALSE;
+    int row = iter->row;
+    OkTreeCell *cells = list_store->rows[row];
+    if (cells) {
+        for (int c = 0; c < list_store->n_columns; c++) g_free(cells[c].str);
+        g_free(cells);
+    }
+    memmove(&list_store->rows[row], &list_store->rows[row + 1],
+            sizeof(OkTreeCell *) * (size_t)(list_store->n_rows - row - 1));
+    list_store->n_rows--;
+    list_store->stamp++;
+    iter->stamp = 0;
+    iter->row = -1;
+    okgtk_request_redraw(NULL);
+    return FALSE;
+}
+
+void gtk_list_store_clear(GtkListStore *list_store) {
+    if (!list_store) return;
+    for (int r = 0; r < list_store->n_rows; r++) {
+        OkTreeCell *cells = list_store->rows[r];
+        if (!cells) continue;
+        for (int c = 0; c < list_store->n_columns; c++) g_free(cells[c].str);
+        g_free(cells);
+    }
+    list_store->n_rows = 0;
+    list_store->stamp++;
+    okgtk_request_redraw(NULL);
+}
+
+static GtkListStore *tree_model_store(GtkTreeModel *model) {
+    return (GtkListStore *)model;
+}
+
+static void list_store_fill_value(GtkListStore *store, OkTreeCell *c, GValue *value) {
+    (void)store;
+    if (!value || !c) return;
+    switch (c->type) {
+        case G_TYPE_STRING: g_value_init(value, G_TYPE_STRING); g_value_set_string(value, c->str ? c->str : ""); break;
+        case G_TYPE_BOOLEAN: g_value_init(value, G_TYPE_BOOLEAN); g_value_set_boolean(value, c->i64 != 0); break;
+        case G_TYPE_INT: g_value_init(value, G_TYPE_INT); g_value_set_int(value, (gint)c->i64); break;
+        case G_TYPE_UINT: g_value_init(value, G_TYPE_UINT); g_value_set_uint(value, (guint)c->u64); break;
+        case G_TYPE_LONG: g_value_init(value, G_TYPE_LONG); g_value_set_long(value, (glong)c->i64); break;
+        case G_TYPE_ULONG: g_value_init(value, G_TYPE_ULONG); g_value_set_ulong(value, (gulong)c->u64); break;
+        case G_TYPE_INT64: g_value_init(value, G_TYPE_INT64); g_value_set_int64(value, c->i64); break;
+        case G_TYPE_UINT64: g_value_init(value, G_TYPE_UINT64); g_value_set_uint64(value, c->u64); break;
+        case G_TYPE_FLOAT: g_value_init(value, G_TYPE_FLOAT); g_value_set_float(value, (gfloat)c->dbl); break;
+        case G_TYPE_DOUBLE: g_value_init(value, G_TYPE_DOUBLE); g_value_set_double(value, c->dbl); break;
+        default: g_value_init(value, G_TYPE_POINTER); g_value_set_pointer(value, c->ptr); break;
+    }
+}
+
+GType gtk_tree_model_get_column_type(GtkTreeModel *tree_model, gint index_) {
+    GtkListStore *store = tree_model_store(tree_model);
+    if (!store || index_ < 0 || index_ >= store->n_columns) return G_TYPE_INVALID;
+    return store->types[index_];
+}
+gint gtk_tree_model_get_n_columns(GtkTreeModel *tree_model) {
+    GtkListStore *store = tree_model_store(tree_model);
+    return store ? store->n_columns : 0;
+}
+gboolean gtk_tree_model_get_iter_first(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    GtkListStore *store = tree_model_store(tree_model);
+    if (!store || !iter || store->n_rows == 0) return FALSE;
+    iter->stamp = store->stamp;
+    iter->row = 0;
+    return TRUE;
+}
+gboolean gtk_tree_model_iter_next(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    GtkListStore *store = tree_model_store(tree_model);
+    if (!list_store_valid_iter(store, iter) || iter->row + 1 >= store->n_rows) return FALSE;
+    iter->row++;
+    return TRUE;
+}
+gboolean gtk_tree_model_iter_previous(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    GtkListStore *store = tree_model_store(tree_model);
+    if (!list_store_valid_iter(store, iter) || iter->row <= 0) return FALSE;
+    iter->row--;
+    return TRUE;
+}
+gboolean gtk_tree_model_iter_nth_child(GtkTreeModel *tree_model, GtkTreeIter *iter, GtkTreeIter *parent, gint n) {
+    GtkListStore *store = tree_model_store(tree_model);
+    (void)parent;
+    if (!store || !iter || n < 0 || n >= store->n_rows) return FALSE;
+    iter->stamp = store->stamp;
+    iter->row = n;
+    return TRUE;
+}
+gboolean gtk_tree_model_iter_children(GtkTreeModel *tree_model, GtkTreeIter *iter, GtkTreeIter *parent) {
+    return gtk_tree_model_iter_nth_child(tree_model, iter, parent, 0);
+}
+gint gtk_tree_model_iter_n_children(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    GtkListStore *store = tree_model_store(tree_model);
+    if (!store) return 0;
+    if (!iter) return store->n_rows;
+    return 0;
+}
+gboolean gtk_tree_model_iter_has_child(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    (void)tree_model; (void)iter;
+    return FALSE;
+}
+void gtk_tree_model_get_value(GtkTreeModel *tree_model, GtkTreeIter *iter, gint column, GValue *value) {
+    GtkListStore *store = tree_model_store(tree_model);
+    if (!value) return;
+    if (!list_store_valid_iter(store, iter) || column < 0 || column >= store->n_columns) return;
+    list_store_fill_value(store, &store->rows[iter->row][column], value);
+}
+gboolean gtk_list_store_get_value(GtkListStore *list_store, GtkTreeIter *iter, gint column, GValue *value) {
+    gtk_tree_model_get_value((GtkTreeModel *)list_store, iter, column, value);
+    return value && value->g_type != G_TYPE_INVALID && value->g_type != G_TYPE_NONE;
+}
+void gtk_tree_model_get(GtkTreeModel *tree_model, GtkTreeIter *iter, ...) {
+    GtkListStore *store = tree_model_store(tree_model);
+    va_list ap;
+    va_start(ap, iter);
+    for (;;) {
+        int col = va_arg(ap, int);
+        if (col < 0) break;
+        gpointer out = va_arg(ap, gpointer);
+        if (!out || !list_store_valid_iter(store, iter) || col >= store->n_columns) continue;
+        OkTreeCell *c = &store->rows[iter->row][col];
+        switch (store->types[col]) {
+            case G_TYPE_STRING: *(gchar **)out = g_strdup(c->str ? c->str : ""); break;
+            case G_TYPE_BOOLEAN: *(gboolean *)out = c->i64 != 0; break;
+            case G_TYPE_INT: *(gint *)out = (gint)c->i64; break;
+            case G_TYPE_UINT: *(guint *)out = (guint)c->u64; break;
+            case G_TYPE_LONG: *(glong *)out = (glong)c->i64; break;
+            case G_TYPE_ULONG: *(gulong *)out = (gulong)c->u64; break;
+            case G_TYPE_INT64: *(gint64 *)out = c->i64; break;
+            case G_TYPE_UINT64: *(guint64 *)out = c->u64; break;
+            case G_TYPE_FLOAT: *(gfloat *)out = (gfloat)c->dbl; break;
+            case G_TYPE_DOUBLE: *(gdouble *)out = c->dbl; break;
+            default: *(gpointer *)out = c->ptr; break;
+        }
+    }
+    va_end(ap);
+}
+
+gboolean gtk_tree_model_get_iter(GtkTreeModel *tree_model, GtkTreeIter *iter, GtkTreePath *path) {
+    GtkListStore *store = tree_model_store(tree_model);
+    if (!store || !iter || !path || path->row < 0 || path->row >= store->n_rows) return FALSE;
+    iter->stamp = store->stamp;
+    iter->row = path->row;
+    return TRUE;
+}
+gboolean gtk_list_store_get_iter(GtkListStore *list_store, GtkTreeIter *iter, GtkTreePath *path) {
+    return gtk_tree_model_get_iter((GtkTreeModel *)list_store, iter, path);
+}
+gboolean gtk_list_store_iter_is_valid(GtkListStore *list_store, GtkTreeIter *iter) {
+    return list_store_valid_iter(list_store, iter) ? TRUE : FALSE;
+}
+GtkTreePath *gtk_tree_model_get_path(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    GtkListStore *store = tree_model_store(tree_model);
+    if (!list_store_valid_iter(store, iter)) return NULL;
+    GtkTreePath *path = g_malloc0(sizeof(GtkTreePath));
+    path->row = iter->row;
+    return path;
+}
+GtkTreePath *gtk_list_store_get_path(GtkListStore *list_store, GtkTreeIter *iter) {
+    return gtk_tree_model_get_path((GtkTreeModel *)list_store, iter);
+}
+gchar *gtk_tree_model_get_string_from_iter(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    GtkListStore *store = tree_model_store(tree_model);
+    if (!list_store_valid_iter(store, iter)) return NULL;
+    return g_strdup_printf("%d", iter->row);
+}
+
+/* ------------------------------------------------------------------ */
+/* GtkTreePath                                                         */
+/* ------------------------------------------------------------------ */
+GtkTreePath *gtk_tree_path_new(void) {
+    GtkTreePath *path = g_malloc0(sizeof(GtkTreePath));
+    path->row = -1;
+    return path;
+}
+GtkTreePath *gtk_tree_path_new_from_string(const gchar *path) {
+    GtkTreePath *p = gtk_tree_path_new();
+    if (path) p->row = atoi(path);
+    return p;
+}
+GtkTreePath *gtk_tree_path_new_from_indices(gint first, ...) {
+    GtkTreePath *p = gtk_tree_path_new();
+    p->row = first;
+    return p;
+}
+GtkTreePath *gtk_tree_path_copy(const GtkTreePath *path) {
+    GtkTreePath *p = gtk_tree_path_new();
+    if (path) p->row = path->row;
+    return p;
+}
+void gtk_tree_path_free(GtkTreePath *path) { g_free(path); }
+gint gtk_tree_path_get_depth(GtkTreePath *path) { return path ? 1 : 0; }
+gint *gtk_tree_path_get_indices(GtkTreePath *path) { return path ? &path->row : NULL; }
+gint *gtk_tree_path_get_indices_with_depth(GtkTreePath *path, gint *depth) {
+    if (depth) *depth = path ? 1 : 0;
+    return path ? &path->row : NULL;
+}
+gchar *gtk_tree_path_to_string(GtkTreePath *path) { return g_strdup_printf("%d", path ? path->row : 0); }
+gboolean gtk_tree_path_compare(const GtkTreePath *a, const GtkTreePath *b) {
+    int ra = a ? a->row : -1, rb = b ? b->row : -1;
+    return ra == rb ? 0 : (ra < rb ? -1 : 1);
+}
+void gtk_tree_path_next(GtkTreePath *path) { if (path) path->row++; }
+gboolean gtk_tree_path_prev(GtkTreePath *path) {
+    if (!path || path->row <= 0) return FALSE;
+    path->row--;
+    return TRUE;
+}
+
+/* ------------------------------------------------------------------ */
+/* GtkCellRenderer / GtkTreeViewColumn                                 */
+/* ------------------------------------------------------------------ */
+static void tree_view_column_finalize(GObject *obj) {
+    GtkTreeViewColumn *col = (GtkTreeViewColumn *)obj;
+    if (!col) return;
+    g_free(col->title);
+    if (col->renderer) g_object_unref(col->renderer);
+    g_free(col);
+}
+
+GtkCellRenderer *gtk_cell_renderer_text_new(void) {
+    GtkCellRenderer *cell = g_malloc0(sizeof(GtkCellRenderer));
+    okgo_object_init(&cell->parent_instance, 0, NULL);
+    cell->visible = 1;
+    return cell;
+}
+void gtk_cell_renderer_set_alignment(GtkCellRenderer *cell, gfloat xalign, gfloat yalign) {
+    (void)cell; (void)xalign; (void)yalign;
+}
+void gtk_cell_renderer_set_padding(GtkCellRenderer *cell, gint xpad, gint ypad) {
+    (void)cell; (void)xpad; (void)ypad;
+}
+void gtk_cell_renderer_set_visible(GtkCellRenderer *cell, gboolean visible) {
+    if (cell) cell->visible = visible ? 1 : 0;
+}
+
+static GtkTreeViewColumn *tree_column_alloc(void) {
+    GtkTreeViewColumn *col = g_malloc0(sizeof(GtkTreeViewColumn));
+    okgo_object_init(&col->parent_instance, 0, tree_view_column_finalize);
+    col->text_column = -1;
+    col->sort_column_id = -1;
+    col->visible = 1;
+    col->resizable = 1;
+    return col;
+}
+
+GtkTreeViewColumn *gtk_tree_view_column_new(void) { return tree_column_alloc(); }
+
+static void tree_column_attach_renderer(GtkTreeViewColumn *col, GtkCellRenderer *cell) {
+    if (!col || !cell || col->renderer == cell) return;
+    g_object_ref(cell);
+    if (col->renderer) g_object_unref(col->renderer);
+    col->renderer = cell;
+}
+
+static void tree_column_parse_attributes(GtkTreeViewColumn *col, GtkCellRenderer *cell, va_list ap) {
+    tree_column_attach_renderer(col, cell);
+    for (;;) {
+        const char *attr = va_arg(ap, const char *);
+        if (!attr) break;
+        int column = va_arg(ap, int);
+        if (strcmp(attr, "text") == 0) col->text_column = column;
+    }
+}
+
+GtkTreeViewColumn *gtk_tree_view_column_new_with_attributes(const gchar *title, GtkCellRenderer *cell, ...) {
+    GtkTreeViewColumn *col = tree_column_alloc();
+    col->title = title ? g_strdup(title) : NULL;
+    va_list ap;
+    va_start(ap, cell);
+    tree_column_parse_attributes(col, cell, ap);
+    va_end(ap);
+    return col;
+}
+
+static void tree_column_changed(GtkTreeViewColumn *col) {
+    if (col && col->view) okgtk_request_redraw(col->view);
+}
+void gtk_tree_view_column_set_title(GtkTreeViewColumn *col, const gchar *title) {
+    if (!col) return;
+    set_string(&col->title, title);
+    tree_column_changed(col);
+}
+const gchar *gtk_tree_view_column_get_title(GtkTreeViewColumn *col) { return col && col->title ? col->title : ""; }
+void gtk_tree_view_column_pack_start(GtkTreeViewColumn *col, GtkCellRenderer *cell, gboolean expand) {
+    (void)expand;
+    tree_column_attach_renderer(col, cell);
+    tree_column_changed(col);
+}
+void gtk_tree_view_column_pack_end(GtkTreeViewColumn *col, GtkCellRenderer *cell, gboolean expand) {
+    gtk_tree_view_column_pack_start(col, cell, expand);
+}
+void gtk_tree_view_column_add_attribute(GtkTreeViewColumn *col, GtkCellRenderer *cell, const gchar *attribute, gint column) {
+    if (!col || !attribute) return;
+    tree_column_attach_renderer(col, cell);
+    if (strcmp(attribute, "text") == 0) col->text_column = column;
+    tree_column_changed(col);
+}
+void gtk_tree_view_column_set_attributes(GtkTreeViewColumn *col, GtkCellRenderer *cell, ...) {
+    if (!col) return;
+    va_list ap;
+    va_start(ap, cell);
+    tree_column_parse_attributes(col, cell, ap);
+    va_end(ap);
+    tree_column_changed(col);
+}
+void gtk_tree_view_column_clear_attributes(GtkTreeViewColumn *col, GtkCellRenderer *cell) {
+    (void)cell;
+    if (col) { col->text_column = -1; tree_column_changed(col); }
+}
+void gtk_tree_view_column_set_expand(GtkTreeViewColumn *col, gboolean expand) { if (col) { col->expand = expand ? 1 : 0; tree_column_changed(col); } }
+gboolean gtk_tree_view_column_get_expand(GtkTreeViewColumn *col) { return col && col->expand ? TRUE : FALSE; }
+void gtk_tree_view_column_set_resizable(GtkTreeViewColumn *col, gboolean resizable) { if (col) col->resizable = resizable ? 1 : 0; }
+void gtk_tree_view_column_set_clickable(GtkTreeViewColumn *col, gboolean clickable) { if (col) col->clickable = clickable ? 1 : 0; }
+void gtk_tree_view_column_set_visible(GtkTreeViewColumn *col, gboolean visible) { if (col) { col->visible = visible ? 1 : 0; tree_column_changed(col); } }
+void gtk_tree_view_column_set_min_width(GtkTreeViewColumn *col, gint min_width) { if (col) { col->min_width = min_width; tree_column_changed(col); } }
+void gtk_tree_view_column_set_max_width(GtkTreeViewColumn *col, gint max_width) { if (col) { col->max_width = max_width; tree_column_changed(col); } }
+void gtk_tree_view_column_set_fixed_width(GtkTreeViewColumn *col, gint fixed_width) { if (col) { col->fixed_width = fixed_width; tree_column_changed(col); } }
+void gtk_tree_view_column_set_sizing(GtkTreeViewColumn *col, GtkTreeViewColumnSizing type) { (void)col; (void)type; }
+void gtk_tree_view_column_set_sort_column_id(GtkTreeViewColumn *col, gint sort_column_id) { if (col) col->sort_column_id = sort_column_id; }
+gint gtk_tree_view_column_get_sort_column_id(GtkTreeViewColumn *col) { return col ? col->sort_column_id : -1; }
+void gtk_tree_view_column_set_spacing(GtkTreeViewColumn *col, gint spacing) { if (col) { col->spacing = spacing; tree_column_changed(col); } }
+void gtk_tree_view_column_set_alignment(GtkTreeViewColumn *col, gfloat xalign) { (void)col; (void)xalign; }
+
+/* ------------------------------------------------------------------ */
+/* GtkTreeSelection                                                    */
+/* ------------------------------------------------------------------ */
+static void tree_selection_emit_changed(GtkWidget *view) {
+    if (view && view->tree_selection) okgtk_emit_void((GObject *)view->tree_selection, "changed");
+}
+
+GtkTreeSelection *gtk_tree_selection_new(GtkTreeView *tree_view) {
+    GtkTreeSelection *sel = g_malloc0(sizeof(GtkTreeSelection));
+    okgo_object_init(&sel->parent_instance, 0, NULL);
+    sel->view = (GtkWidget *)tree_view;
+    sel->mode = GTK_SELECTION_SINGLE;
+    return sel;
+}
+void gtk_tree_selection_set_mode(GtkTreeSelection *sel, GtkSelectionMode type) {
+    if (!sel) return;
+    sel->mode = type;
+    if (type == GTK_SELECTION_NONE && sel->view) {
+        sel->view->sel_row = -1;
+        if (sel->view->okw) sel->view->okw->selected = -1;
+        okgtk_request_redraw(sel->view);
+    }
+}
+GtkSelectionMode gtk_tree_selection_get_mode(GtkTreeSelection *sel) {
+    return sel ? sel->mode : GTK_SELECTION_SINGLE;
+}
+static void treeview_select_row_internal(GtkWidget *view, int row) {
+    if (!view) return;
+    GtkListStore *store = (GtkListStore *)view->tree_model;
+    int rows = store ? store->n_rows : 0;
+    if (row < 0 || row >= rows) row = -1;
+    if (view->tree_selection && ((GtkTreeSelection *)view->tree_selection)->mode == GTK_SELECTION_NONE)
+        row = -1;
+    int old = view->sel_row;
+    view->sel_row = row;
+    if (view->okw && view->okw->selected != row) view->okw->selected = row;
+    if (old != row) {
+        tree_selection_emit_changed(view);
+        if (view->tree_selection) okgtk_emit_notify((GObject *)view->tree_selection, "selected-rows-changed");
+    }
+    treeview_ensure_visible(view);
+    okgtk_request_redraw(view);
+}
+gboolean gtk_tree_selection_get_selected(GtkTreeSelection *sel, GtkTreeModel **model, GtkTreeIter *iter) {
+    if (!sel || !sel->view || sel->view->sel_row < 0) {
+        if (model) *model = sel && sel->view ? sel->view->tree_model : NULL;
+        return FALSE;
+    }
+    GtkListStore *store = (GtkListStore *)sel->view->tree_model;
+    if (!store || sel->view->sel_row >= store->n_rows) return FALSE;
+    if (model) *model = sel->view->tree_model;
+    if (iter) { iter->stamp = store->stamp; iter->row = sel->view->sel_row; }
+    return TRUE;
+}
+void gtk_tree_selection_select_iter(GtkTreeSelection *sel, GtkTreeIter *iter) {
+    if (!sel || !sel->view || !list_store_valid_iter((GtkListStore *)sel->view->tree_model, iter)) return;
+    treeview_select_row_internal(sel->view, iter->row);
+}
+void gtk_tree_selection_unselect_iter(GtkTreeSelection *sel, GtkTreeIter *iter) {
+    if (!sel || !sel->view || !iter) return;
+    if (sel->view->sel_row == iter->row) treeview_select_row_internal(sel->view, -1);
+}
+void gtk_tree_selection_select_path(GtkTreeSelection *sel, GtkTreePath *path) {
+    if (sel && sel->view && path) treeview_select_row_internal(sel->view, path->row);
+}
+void gtk_tree_selection_unselect_path(GtkTreeSelection *sel, GtkTreePath *path) {
+    if (sel && sel->view && path && sel->view->sel_row == path->row) treeview_select_row_internal(sel->view, -1);
+}
+gboolean gtk_tree_selection_path_is_selected(GtkTreeSelection *sel, GtkTreePath *path) {
+    return sel && sel->view && path && sel->view->sel_row == path->row;
+}
+void gtk_tree_selection_select_all(GtkTreeSelection *sel) {
+    if (sel && sel->view) {
+        GtkListStore *store = (GtkListStore *)sel->view->tree_model;
+        if (store && store->n_rows > 0) treeview_select_row_internal(sel->view, 0);
+    }
+}
+void gtk_tree_selection_unselect_all(GtkTreeSelection *sel) {
+    if (sel && sel->view) treeview_select_row_internal(sel->view, -1);
+}
+gint gtk_tree_selection_count_selected_rows(GtkTreeSelection *sel) {
+    return (sel && sel->view && sel->view->sel_row >= 0) ? 1 : 0;
+}
+GList *gtk_tree_selection_get_selected_rows(GtkTreeSelection *sel, GtkTreeModel **model) {
+    GList *list = NULL;
+    if (sel && sel->view && sel->view->sel_row >= 0) {
+        GtkTreePath *p = gtk_tree_path_new();
+        p->row = sel->view->sel_row;
+        list = g_list_append(list, p);
+    }
+    if (model) *model = (sel && sel->view) ? sel->view->tree_model : NULL;
+    return list;
+}
+
+/* ------------------------------------------------------------------ */
+/* GtkTreeView                                                         */
+/* ------------------------------------------------------------------ */
+static int treeview_header_height(GtkWidget *view) {
+    int has_header = view && view->headers_visible && view->n_tree_columns > 0;
+    if (view && view->okw && view->okw->text[0] == 0) has_header = 0;
+    return has_header ? 22 : 0;
+}
+static int treeview_visible_rows(GtkWidget *view) {
+    if (!view || !view->okw) return 0;
+    int hh = treeview_header_height(view);
+    int n = (view->okw->rect.h - hh) / 22;
+    return n > 0 ? n : 0;
+}
+static void treeview_cell_format(OkTreeCell *c, char *buf, size_t bufsz) {
+    if (!buf || bufsz == 0) return;
+    buf[0] = 0;
+    if (!c) return;
+    switch (c->type) {
+        case G_TYPE_STRING: snprintf(buf, bufsz, "%s", c->str ? c->str : ""); break;
+        case G_TYPE_BOOLEAN: snprintf(buf, bufsz, "%s", c->i64 ? "true" : "false"); break;
+        case G_TYPE_INT:
+        case G_TYPE_LONG:
+        case G_TYPE_INT64: snprintf(buf, bufsz, "%lld", (long long)c->i64); break;
+        case G_TYPE_UINT:
+        case G_TYPE_ULONG:
+        case G_TYPE_UINT64: snprintf(buf, bufsz, "%llu", (unsigned long long)c->u64); break;
+        case G_TYPE_FLOAT:
+        case G_TYPE_DOUBLE: snprintf(buf, bufsz, "%.2f", c->dbl); break;
+        case G_TYPE_POINTER:
+        case G_TYPE_OBJECT: snprintf(buf, bufsz, "%p", c->ptr); break;
+        default: break;
+    }
+}
+static int treeview_column_natural_width(GtkWidget *view, GtkTreeViewColumn *col) {
+    if (!col || !col->visible) return 0;
+    if (col->fixed_width > 0) return col->fixed_width;
+    int w = text_width(col->title ? col->title : "");
+    GtkListStore *store = (GtkListStore *)view->tree_model;
+    if (store && col->text_column >= 0) {
+        for (int r = 0; r < store->n_rows; r++) {
+            char buf[128];
+            treeview_cell_format(&store->rows[r][col->text_column], buf, sizeof(buf));
+            int cw = text_width(buf);
+            if (cw > w) w = cw;
+        }
+    }
+    w += 18 + col->spacing;
+    if (w < col->min_width) w = col->min_width;
+    if (col->max_width > 0 && w > col->max_width) w = col->max_width;
+    return w < 24 ? 24 : w;
+}
+static int treeview_natural_width(GtkWidget *w) {
+    int total = 0;
+    for (int i = 0; i < w->n_tree_columns; i++)
+        total += treeview_column_natural_width(w, w->tree_columns[i]);
+    if (total <= 0) total = 160;
+    return total;
+}
+static void treeview_compute_widths(GtkWidget *view, int total_w, int *widths) {
+    int used = 0, n_expand = 0, last_visible = -1;
+    for (int i = 0; i < view->n_tree_columns; i++) {
+        GtkTreeViewColumn *col = view->tree_columns[i];
+        widths[i] = treeview_column_natural_width(view, col);
+        if (col && col->visible) {
+            used += widths[i];
+            last_visible = i;
+            if (col->expand) n_expand++;
+        }
+    }
+    int extra = total_w - used;
+    if (extra > 0) {
+        if (n_expand > 0) {
+            int each = extra / n_expand, rem = extra % n_expand;
+            for (int i = 0; i < view->n_tree_columns; i++) {
+                GtkTreeViewColumn *col = view->tree_columns[i];
+                if (col && col->visible && col->expand) {
+                    widths[i] += each;
+                    if (rem > 0) { widths[i] += 1; rem--; }
+                }
+            }
+        } else if (last_visible >= 0) {
+            widths[last_visible] += extra;
+        }
+    }
+}
+
+static void draw_treeview_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    GtkWidget *view = ow ? ow->user_data : NULL;
+    if (!ow || !view || !ctx) return;
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    OkRect r = ow->rect;
+    ok_surface_fill(s, r.x, r.y, r.w, r.h, t->input_bg);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, ow->focused ? t->rf_mid : t->entry_border);
+    int hh = treeview_header_height(view);
+    int ncols = view->n_tree_columns;
+    int *widths = g_malloc0(sizeof(int) * (size_t)(ncols > 0 ? ncols : 1));
+    treeview_compute_widths(view, r.w - 2, widths);
+    int clip_w = r.w - 2;
+    if (hh > 0) {
+        ok_surface_gradient_v(s, r.x + 1, r.y + 1, clip_w, hh - 1, t->panel_bg, t->panel_bg2);
+        ok_surface_hline(s, r.x + 1, r.y + hh, clip_w, t->panel_border);
+        int x = r.x + 1;
+        for (int i = 0; i < ncols && x < r.x + r.w - 1; i++) {
+            GtkTreeViewColumn *col = view->tree_columns[i];
+            if (!col || !col->visible) continue;
+            int cw = widths[i];
+            if (x + cw > r.x + r.w - 1) cw = r.x + r.w - 1 - x;
+            OkRect hr = { x, r.y + 1, cw, hh - 1 };
+            draw_text_in(s, ctx, hr, col->title ? col->title : "", t->header_text, OK_ALIGN_LEFT, 8);
+            ok_surface_vline(s, x + cw - 1, r.y + 2, hh - 3,
+                             ok_color_mix(t->panel_bg, t->panel_border, 0.35f));
+            x += cw;
+        }
+    }
+    GtkListStore *store = (GtkListStore *)view->tree_model;
+    int rows = store ? store->n_rows : 0;
+    int vis = treeview_visible_rows(view);
+    int top = r.y + hh;
+    for (int j = 0; j < vis; j++) {
+        int idx = ow->scroll + j;
+        if (idx >= rows) break;
+        int ry = top + j * 22;
+        if (idx == view->sel_row) ok_surface_fill(s, r.x + 1, ry, clip_w, 22, t->selection_bg);
+        else if (idx == ow->hover_index) ok_surface_fill(s, r.x + 1, ry, clip_w, 22, t->hover_bg);
+        else if (j > 0) ok_surface_hline(s, r.x + 1, ry - 1, clip_w,
+                                         ok_color_mix(t->panel_bg, t->panel_border, 0.22f));
+        int x = r.x + 1;
+        for (int i = 0; i < ncols && x < r.x + r.w - 1; i++) {
+            GtkTreeViewColumn *col = view->tree_columns[i];
+            if (!col || !col->visible) continue;
+            int cw = widths[i];
+            if (x + cw > r.x + r.w - 1) cw = r.x + r.w - 1 - x;
+            char buf[128] = "";
+            if (store && col->text_column >= 0 && col->text_column < store->n_columns)
+                treeview_cell_format(&store->rows[idx][col->text_column], buf, sizeof(buf));
+            else if (store && idx < store->n_rows && i == 0)
+                treeview_cell_format(&store->rows[idx][0], buf, sizeof(buf));
+            if (col->renderer == NULL || col->renderer->visible) {
+                OkRect cell = { x, ry, cw, 22 };
+                draw_text_in(s, ctx, cell, buf, t->panel_text, OK_ALIGN_LEFT, 8);
+            }
+            x += cw;
+        }
+    }
+    if (rows == 0) {
+        OkRect er = { r.x + 1, top, clip_w, 22 };
+        draw_text_in(s, ctx, er, "（空）", t->text_muted, OK_ALIGN_LEFT, 8);
+    }
+    g_free(widths);
+}
+
+GtkWidget *gtk_tree_view_new(void) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_TREE_VIEW);
+    w->tree_selection = gtk_tree_selection_new(w);
+    w->headers_visible = 1;
+    w->sel_row = -1;
+    return w;
+}
+GtkWidget *gtk_tree_view_new_with_model(GtkTreeModel *model) {
+    GtkWidget *w = gtk_tree_view_new();
+    gtk_tree_view_set_model(w, model);
+    return w;
+}
+GtkTreeModel *gtk_tree_view_get_model(GtkTreeView *tree_view) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    return w ? w->tree_model : NULL;
+}
+void gtk_tree_view_set_model(GtkTreeView *tree_view, GtkTreeModel *model) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    if (!w) return;
+    if (w->tree_model == model) return;
+    if (model) g_object_ref(model);
+    if (w->tree_model) g_object_unref(w->tree_model);
+    w->tree_model = model;
+    w->sel_row = -1;
+    if (w->okw) { w->okw->selected = -1; w->okw->scroll = 0; w->okw->hover_index = -1; }
+    okgtk_request_redraw(w);
+}
+GtkTreeSelection *gtk_tree_view_get_selection(GtkTreeView *tree_view) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    if (!w) return NULL;
+    if (!w->tree_selection) w->tree_selection = gtk_tree_selection_new(w);
+    return w->tree_selection;
+}
+static void treeview_add_column(GtkWidget *view, GtkTreeViewColumn *col, int position) {
+    if (!view || !col) return;
+    if (position < 0 || position > view->n_tree_columns) position = view->n_tree_columns;
+    if (view->n_tree_columns == view->cap_tree_columns) {
+        view->cap_tree_columns = view->cap_tree_columns ? view->cap_tree_columns * 2 : 4;
+        view->tree_columns = g_realloc(view->tree_columns,
+                                       sizeof(GtkTreeViewColumn *) * (size_t)view->cap_tree_columns);
+    }
+    memmove(&view->tree_columns[position + 1], &view->tree_columns[position],
+            sizeof(GtkTreeViewColumn *) * (size_t)(view->n_tree_columns - position));
+    view->tree_columns[position] = g_object_ref(col);
+    col->view = view;
+    view->n_tree_columns++;
+    okgtk_request_redraw(view);
+}
+gint gtk_tree_view_append_column(GtkTreeView *tree_view, GtkTreeViewColumn *column) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    if (!w || !column) return -1;
+    treeview_add_column(w, column, w->n_tree_columns);
+    return w->n_tree_columns - 1;
+}
+gint gtk_tree_view_insert_column(GtkTreeView *tree_view, GtkTreeViewColumn *column, gint position) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    if (!w || !column) return -1;
+    treeview_add_column(w, column, position);
+    return position < 0 || position >= w->n_tree_columns ? w->n_tree_columns - 1 : position;
+}
+gint gtk_tree_view_insert_column_with_attributes(GtkTreeView *tree_view, gint position,
+                                                 const gchar *title, GtkCellRenderer *cell, ...) {
+    GtkTreeViewColumn *col = tree_column_alloc();
+    col->title = title ? g_strdup(title) : NULL;
+    va_list ap;
+    va_start(ap, cell);
+    tree_column_parse_attributes(col, cell, ap);
+    va_end(ap);
+    GtkWidget *w = (GtkWidget *)tree_view;
+    if (!w) { g_object_unref(col); return -1; }
+    treeview_add_column(w, col, position);
+    g_object_unref(col);
+    return (position < 0 || position >= w->n_tree_columns) ? w->n_tree_columns - 1 : position;
+}
+gboolean gtk_tree_view_remove_column(GtkTreeView *tree_view, GtkTreeViewColumn *column) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    if (!w || !column) return FALSE;
+    for (int i = 0; i < w->n_tree_columns; i++) {
+        if (w->tree_columns[i] == column) {
+            g_object_unref(column);
+            memmove(&w->tree_columns[i], &w->tree_columns[i + 1],
+                    sizeof(GtkTreeViewColumn *) * (size_t)(w->n_tree_columns - i - 1));
+            w->n_tree_columns--;
+            okgtk_request_redraw(w);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+GtkTreeViewColumn *gtk_tree_view_get_column(GtkTreeView *tree_view, gint n) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    if (!w || n < 0 || n >= w->n_tree_columns) return NULL;
+    return w->tree_columns[n];
+}
+GList *gtk_tree_view_get_columns(GtkTreeView *tree_view) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    GList *list = NULL;
+    if (!w) return NULL;
+    for (int i = 0; i < w->n_tree_columns; i++) list = g_list_append(list, w->tree_columns[i]);
+    return list;
+}
+void gtk_tree_view_set_headers_visible(GtkTreeView *tree_view, gboolean headers_visible) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    if (!w) return;
+    w->headers_visible = headers_visible ? 1 : 0;
+    okgtk_request_redraw(w);
+}
+gboolean gtk_tree_view_get_headers_visible(GtkTreeView *tree_view) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    return w && w->headers_visible ? TRUE : FALSE;
+}
+void gtk_tree_view_set_headers_clickable(GtkTreeView *tree_view, gboolean setting) { (void)tree_view; (void)setting; }
+void gtk_tree_view_set_reorderable(GtkTreeView *tree_view, gboolean reorderable) { (void)tree_view; (void)reorderable; }
+void gtk_tree_view_set_enable_search(GtkTreeView *tree_view, gboolean enable_search) { (void)tree_view; (void)enable_search; }
+void gtk_tree_view_set_search_column(GtkTreeView *tree_view, gint column) { (void)tree_view; (void)column; }
+void gtk_tree_view_set_rubber_banding(GtkTreeView *tree_view, gboolean enable) { (void)tree_view; (void)enable; }
+void gtk_tree_view_set_grid_lines(GtkTreeView *tree_view, GtkTreeViewGridLines grid_lines) { (void)tree_view; (void)grid_lines; }
+void gtk_tree_view_set_fixed_height_mode(GtkTreeView *tree_view, gboolean enable) { (void)tree_view; (void)enable; }
+void gtk_tree_view_set_cursor(GtkTreeView *tree_view, GtkTreePath *path, GtkTreeViewColumn *focus_column, gboolean start_editing) {
+    (void)focus_column; (void)start_editing;
+    if (tree_view && path) treeview_select_row_internal((GtkWidget *)tree_view, path->row);
+}
+gboolean gtk_tree_view_get_cursor(GtkTreeView *tree_view, GtkTreePath **path, GtkTreeViewColumn **focus_column) {
+    GtkWidget *w = (GtkWidget *)tree_view;
+    if (!w || w->sel_row < 0) return FALSE;
+    if (path) { GtkTreePath *p = gtk_tree_path_new(); p->row = w->sel_row; *path = p; }
+    if (focus_column) *focus_column = w->n_tree_columns > 0 ? w->tree_columns[0] : NULL;
+    return TRUE;
+}
+void gtk_tree_view_scroll_to_cell(GtkTreeView *tree_view, GtkTreePath *path, GtkTreeViewColumn *column,
+                                  gboolean use_align, gfloat row_align, gfloat col_align) {
+    (void)column; (void)use_align; (void)row_align; (void)col_align;
+    GtkWidget *w = (GtkWidget *)tree_view;
+    if (!w || !path) return;
+    w->sel_row = path->row;
+    if (w->okw) { w->okw->selected = w->sel_row; treeview_ensure_visible(w); }
+    okgtk_request_redraw(w);
+}
+void gtk_tree_view_columns_autosize(GtkTreeView *tree_view) { okgtk_request_redraw((GtkWidget *)tree_view); }
+
+/* treeview callbacks / signals */
+static void treeview_emit_row_activated(GtkWidget *view) {
+    if (!view || view->sel_row < 0) return;
+    GtkTreePath *path = gtk_tree_path_new();
+    path->row = view->sel_row;
+    GtkTreeViewColumn *column = view->n_tree_columns > 0 ? view->tree_columns[0] : NULL;
+    int n = 0;
+    OkGtkHandler *hs = okgo_handlers_begin((GObject *)view, &n);
+    for (int i = 0; i < n; i++) {
+        OkGtkHandler *h = &hs[i];
+        if (strcmp(h->name, "row-activated") != 0) continue;
+        if (h->swapped)
+            ((void (*)(gpointer, GObject *, GtkTreePath *, GtkTreeViewColumn *))h->cb)(h->data, (GObject *)view, path, column);
+        else
+            ((void (*)(GObject *, GtkTreePath *, GtkTreeViewColumn *, gpointer))h->cb)((GObject *)view, path, column, h->data);
+    }
+    gtk_tree_path_free(path);
+}
+static void treeview_emit_selection_changed(GtkWidget *view) {
+    if (view && view->tree_selection) okgtk_emit_void((GObject *)view->tree_selection, "changed");
+}
+static void treeview_ensure_visible(GtkWidget *view) {
+    if (!view || !view->okw || view->sel_row < 0) return;
+    int vis = treeview_visible_rows(view);
+    if (vis < 1) vis = 1;
+    int maxs = 0;
+    GtkListStore *store = (GtkListStore *)view->tree_model;
+    if (store) { maxs = store->n_rows - vis; if (maxs < 0) maxs = 0; }
+    if (view->sel_row < view->okw->scroll) view->okw->scroll = view->sel_row;
+    if (view->sel_row >= view->okw->scroll + vis) view->okw->scroll = view->sel_row - vis + 1;
+    if (view->okw->scroll < 0) view->okw->scroll = 0;
+    if (view->okw->scroll > maxs) view->okw->scroll = maxs;
+}
+static void on_treeview_select_cb(OkWidget *ow) {
+    if (!ow) return;
+    GtkWidget *view = ow->user_data;
+    if (!view) return;
+    int row = ow->selected;
+    GtkTreeSelection *sel = (GtkTreeSelection *)view->tree_selection;
+    if (sel && sel->mode == GTK_SELECTION_NONE) row = -1;
+    int old = view->sel_row;
+    view->sel_row = row;
+    if (old != row) {
+        treeview_emit_selection_changed(view);
+        okgtk_emit_notify((GObject *)view, "cursor-changed");
+    }
+    if (row >= 0) {
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        double now = (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+        if (view->last_click_row == row && now - view->last_click_time < 0.4) {
+            view->last_click_time = 0;
+            treeview_emit_row_activated(view);
+        } else {
+            view->last_click_row = row;
+            view->last_click_time = now;
+        }
+    }
+    okgtk_request_redraw(view);
+}
+static void on_treeview_key_cb(OkWidget *ow, int key, uint32_t cp) {
+    (void)cp;
+    if (!ow) return;
+    GtkWidget *view = ow->user_data;
+    GtkListStore *store = (GtkListStore *)view->tree_model;
+    int rows = store ? store->n_rows : 0;
+    if (rows <= 0) return;
+    int row = view->sel_row;
+    switch (key) {
+        case OK_KEY_UP: row = row < 0 ? 0 : row - 1; break;
+        case OK_KEY_DOWN: row = row < 0 ? 0 : row + 1; break;
+        case OK_KEY_HOME: row = 0; break;
+        case OK_KEY_END: row = rows - 1; break;
+        case OK_KEY_RETURN:
+            if (row >= 0) treeview_emit_row_activated(view);
+            return;
+        default: return;
+    }
+    if (row < 0) row = 0;
+    if (row >= rows) row = rows - 1;
+    int old = view->sel_row;
+    view->sel_row = row;
+    ow->selected = row;
+    if (old != row) {
+        treeview_emit_selection_changed(view);
+        okgtk_emit_notify((GObject *)view, "cursor-changed");
+    }
+    treeview_ensure_visible(view);
+    okgtk_request_redraw(view);
+}
+
+/* ================================================================== */
+/* GtkTextBuffer / GtkTextIter / GtkTextMark                           */
+/* ================================================================== */
+static void text_mark_finalize(GObject *obj) {
+    GtkTextMark *m = (GtkTextMark *)obj;
+    g_free(m->name);
+    g_free(m);
+}
+static void text_buffer_finalize(GObject *obj) {
+    GtkTextBuffer *b = (GtkTextBuffer *)obj;
+    if (!b) return;
+    g_free(b->text);
+    for (int i = 0; i < b->n_marks; i++)
+        if (b->marks[i]) g_object_unref(b->marks[i]);
+    g_free(b->marks);
+    g_free(b);
+}
+static void text_buffer_ensure_cap(GtkTextBuffer *b, size_t need) {
+    if (need <= b->cap) return;
+    size_t cap = b->cap ? b->cap : 64;
+    while (cap < need) cap *= 2;
+    b->text = g_realloc(b->text, cap);
+    b->cap = cap;
+}
+static GtkTextMark *text_buffer_add_mark(GtkTextBuffer *b, const char *name, int offset, int left_gravity, int is_insert) {
+    GtkTextMark *m = g_malloc0(sizeof(GtkTextMark));
+    okgo_object_init(&m->parent_instance, 0, text_mark_finalize);
+    m->name = name ? g_strdup(name) : NULL;
+    m->buffer = b;
+    m->offset = offset;
+    m->left_gravity = left_gravity;
+    m->is_insert = is_insert;
+    m->visible = 1;
+    if (b->n_marks == b->cap_marks) {
+        b->cap_marks = b->cap_marks ? b->cap_marks * 2 : 4;
+        b->marks = g_realloc(b->marks, sizeof(GtkTextMark *) * (size_t)b->cap_marks);
+    }
+    b->marks[b->n_marks++] = m;
+    return m;
+}
+static void text_buffer_adjust_marks(GtkTextBuffer *b, int off, int del_len, int ins_len, int skip_insert) {
+    for (int i = 0; i < b->n_marks; i++) {
+        GtkTextMark *m = b->marks[i];
+        if (!m) continue;
+        int o = m->offset;
+        if (o > off) {
+            if (o <= off + del_len) o = off;
+            else o -= del_len;
+        }
+        if (o > off || (o == off && ins_len > 0 && !m->left_gravity)) o += ins_len;
+        if (o < 0) o = 0;
+        m->offset = o;
+    }
+    if (skip_insert && b->insert_mark) b->insert_mark->offset = off;
+}
+static void text_buffer_replace(GtkTextBuffer *b, int off, int del_len, const char *ins, int ins_len) {
+    if (!b) return;
+    int len = (int)b->len;
+    if (off < 0) off = 0;
+    if (off > len) off = len;
+    if (del_len < 0) del_len = 0;
+    if (off + del_len > len) del_len = len - off;
+    if (ins_len < 0) ins_len = ins ? (int)strlen(ins) : 0;
+    text_buffer_adjust_marks(b, off, del_len, ins_len, 0);
+    size_t new_len = (size_t)(len - del_len + ins_len);
+    text_buffer_ensure_cap(b, new_len + 1);
+    memmove(b->text + off + ins_len, b->text + off + del_len, (size_t)(len - off - del_len));
+    if (ins_len > 0 && ins) memcpy(b->text + off, ins, (size_t)ins_len);
+    b->len = new_len;
+    b->text[b->len] = 0;
+    for (int i = 0; i < b->n_marks; i++) {
+        GtkTextMark *m = b->marks[i];
+        if (m) {
+            if (m->offset < 0) m->offset = 0;
+            if (m->offset > (int)b->len) m->offset = (int)b->len;
+        }
+    }
+    b->modified = 1;
+}
+static void text_buffer_emit_changed(GtkTextBuffer *b) {
+    if (!b) return;
+    okgtk_emit_void((GObject *)b, "changed");
+    okgtk_request_redraw(NULL);
+}
+
+GtkTextTagTable *gtk_text_tag_table_new(void) {
+    GtkTextTagTable *t = g_malloc0(sizeof(GtkTextTagTable));
+    okgo_object_init(&t->parent_instance, 0, NULL);
+    return t;
+}
+GtkTextBuffer *gtk_text_buffer_new(GtkTextTagTable *table) {
+    (void)table;
+    GtkTextBuffer *b = g_malloc0(sizeof(GtkTextBuffer));
+    okgo_object_init(&b->parent_instance, 0, text_buffer_finalize);
+    text_buffer_ensure_cap(b, 16);
+    b->text[0] = 0;
+    b->len = 0;
+    b->insert_mark = text_buffer_add_mark(b, "insert", 0, 0, 1);
+    b->selection_mark = text_buffer_add_mark(b, "selection_bound", 0, 0, 0);
+    return b;
+}
+static int text_buffer_len_bytes(GtkTextBuffer *b) { return b ? (int)b->len : 0; }
+static void text_iter_set(GtkTextBuffer *b, GtkTextIter *it, int offset) {
+    if (!it) return;
+    it->buffer = b;
+    int len = text_buffer_len_bytes(b);
+    if (offset < 0) offset = 0;
+    if (offset > len) offset = len;
+    it->offset = offset;
+}
+void gtk_text_buffer_get_iter_at_offset(GtkTextBuffer *b, GtkTextIter *it, gint char_offset) {
+    text_iter_set(b, it, char_offset);
+}
+void gtk_text_buffer_get_start_iter(GtkTextBuffer *b, GtkTextIter *it) { text_iter_set(b, it, 0); }
+void gtk_text_buffer_get_end_iter(GtkTextBuffer *b, GtkTextIter *it) { text_iter_set(b, it, text_buffer_len_bytes(b)); }
+void gtk_text_buffer_get_bounds(GtkTextBuffer *b, GtkTextIter *start, GtkTextIter *end) {
+    gtk_text_buffer_get_start_iter(b, start);
+    gtk_text_buffer_get_end_iter(b, end);
+}
+
+static int text_line_start_offset(GtkTextBuffer *b, int line) {
+    if (!b) return 0;
+    int cur = 0;
+    for (int i = 0; i < line; i++) {
+        const char *nl = strchr(b->text + cur, '\n');
+        if (!nl) return (int)b->len;
+        cur = (int)(nl - b->text) + 1;
+    }
+    if (cur > (int)b->len) cur = (int)b->len;
+    return cur;
+}
+static int text_line_count_buf(GtkTextBuffer *b) {
+    if (!b) return 1;
+    int n = 1;
+    for (size_t i = 0; i < b->len; i++) if (b->text[i] == '\n') n++;
+    return n;
+}
+void gtk_text_buffer_get_iter_at_line(GtkTextBuffer *b, GtkTextIter *it, gint line_number) {
+    if (line_number < 0) line_number = 0;
+    text_iter_set(b, it, text_line_start_offset(b, line_number));
+}
+void gtk_text_buffer_get_iter_at_line_offset(GtkTextBuffer *b, GtkTextIter *it, gint line_number, gint char_offset) {
+    int start = text_line_start_offset(b, line_number);
+    int len = text_buffer_len_bytes(b);
+    int end = start;
+    while (end < len && b->text[end] != '\n') end++;
+    int off = start + (char_offset > 0 ? char_offset : 0);
+    if (off > end) off = end;
+    text_iter_set(b, it, off);
+}
+void gtk_text_buffer_get_iter_at_line_index(GtkTextBuffer *b, GtkTextIter *it, gint line_number, gint byte_index) {
+    gtk_text_buffer_get_iter_at_line_offset(b, it, line_number, byte_index);
+}
+void gtk_text_buffer_set_text(GtkTextBuffer *buffer, const gchar *text, gint len) {
+    if (!buffer) return;
+    const char *s = text ? text : "";
+    int n = len < 0 ? (int)strlen(s) : len;
+    text_buffer_replace(buffer, 0, (int)buffer->len, s, n);
+    if (buffer->insert_mark) buffer->insert_mark->offset = 0;
+    if (buffer->selection_mark) buffer->selection_mark->offset = 0;
+    text_buffer_emit_changed(buffer);
+}
+void gtk_text_buffer_insert(GtkTextBuffer *buffer, GtkTextIter *iter, const gchar *text, gint len) {
+    if (!buffer || !text) return;
+    int off = iter ? iter->offset : (buffer->insert_mark ? buffer->insert_mark->offset : 0);
+    int n = len < 0 ? (int)strlen(text) : len;
+    text_buffer_replace(buffer, off, 0, text, n);
+    if (buffer->insert_mark) buffer->insert_mark->offset = off + n;
+    if (iter) text_iter_set(buffer, iter, off + n);
+    text_buffer_emit_changed(buffer);
+}
+void gtk_text_buffer_insert_at_cursor(GtkTextBuffer *buffer, const gchar *text, gint len) {
+    if (!buffer) return;
+    GtkTextIter it;
+    gtk_text_buffer_get_iter_at_mark(buffer, &it, buffer->insert_mark);
+    gtk_text_buffer_insert(buffer, &it, text, len);
+}
+void gtk_text_buffer_insert_markup(GtkTextBuffer *buffer, GtkTextIter *iter, const gchar *markup, gint len) {
+    char *plain = strip_markup(markup ? markup : "");
+    int n = len < 0 ? (int)strlen(plain) : len;
+    gtk_text_buffer_insert(buffer, iter, plain, n);
+    g_free(plain);
+}
+void gtk_text_buffer_delete(GtkTextBuffer *buffer, GtkTextIter *start, GtkTextIter *end) {
+    if (!buffer || !start || !end) return;
+    int a = start->offset, z = end->offset;
+    if (a > z) { int tmp = a; a = z; z = tmp; }
+    if (z <= a) return;
+    text_buffer_replace(buffer, a, z - a, NULL, 0);
+    if (buffer->insert_mark) {
+        if (buffer->insert_mark->offset > a && buffer->insert_mark->offset <= z)
+            buffer->insert_mark->offset = a;
+    }
+    text_iter_set(buffer, start, a);
+    text_iter_set(buffer, end, a);
+    text_buffer_emit_changed(buffer);
+}
+gboolean gtk_text_buffer_delete_selection(GtkTextBuffer *buffer, gboolean interactive, gboolean default_editable) {
+    (void)interactive; (void)default_editable;
+    GtkTextIter s, e;
+    if (!gtk_text_buffer_get_selection_bounds(buffer, &s, &e)) return FALSE;
+    gtk_text_buffer_delete(buffer, &s, &e);
+    return TRUE;
+}
+gboolean gtk_text_buffer_backspace(GtkTextBuffer *buffer, GtkTextIter *iter, gboolean interactive, gboolean default_editable) {
+    (void)interactive; (void)default_editable;
+    if (!buffer) return FALSE;
+    int off = iter ? iter->offset : (buffer->insert_mark ? buffer->insert_mark->offset : 0);
+    if (off <= 0) return FALSE;
+    int prev = off - 1;
+    while (prev > 0 && ((unsigned char)buffer->text[prev] & 0xC0) == 0x80) prev--;
+    text_buffer_replace(buffer, prev, off - prev, NULL, 0);
+    if (buffer->insert_mark) buffer->insert_mark->offset = prev;
+    if (iter) text_iter_set(buffer, iter, prev);
+    text_buffer_emit_changed(buffer);
+    return TRUE;
+}
+gchar *gtk_text_buffer_get_text(GtkTextBuffer *buffer, const GtkTextIter *start, const GtkTextIter *end, gboolean include_hidden_chars) {
+    (void)include_hidden_chars;
+    if (!buffer) return g_strdup("");
+    int len = text_buffer_len_bytes(buffer);
+    int a = start ? start->offset : 0;
+    int z = end ? end->offset : len;
+    if (a < 0) a = 0;
+    if (z > len) z = len;
+    if (a > z) a = z;
+    return g_strndup(buffer->text + a, (gsize)(z - a));
+}
+gint gtk_text_buffer_get_char_count(GtkTextBuffer *buffer) {
+    if (!buffer) return 0;
+    return g_utf8_strlen(buffer->text, (gssize)buffer->len);
+}
+gint gtk_text_buffer_get_line_count(GtkTextBuffer *buffer) { return text_line_count_buf(buffer); }
+
+GtkTextMark *gtk_text_buffer_get_insert(GtkTextBuffer *buffer) { return buffer ? buffer->insert_mark : NULL; }
+GtkTextMark *gtk_text_buffer_get_selection_bound(GtkTextBuffer *buffer) { return buffer ? buffer->selection_mark : NULL; }
+GtkTextMark *gtk_text_buffer_create_mark(GtkTextBuffer *buffer, const gchar *mark_name, const GtkTextIter *where, gboolean left_gravity) {
+    if (!buffer) return NULL;
+    if (mark_name) {
+        GtkTextMark *existing = gtk_text_buffer_get_mark(buffer, mark_name);
+        if (existing) {
+            if (where) existing->offset = where->offset;
+            return existing;
+        }
+    }
+    int off = where ? where->offset : (buffer->insert_mark ? buffer->insert_mark->offset : 0);
+    return text_buffer_add_mark(buffer, mark_name, off, left_gravity ? 1 : 0, 0);
+}
+GtkTextMark *gtk_text_buffer_get_mark(GtkTextBuffer *buffer, const gchar *name) {
+    if (!buffer || !name) return NULL;
+    for (int i = 0; i < buffer->n_marks; i++)
+        if (buffer->marks[i] && buffer->marks[i]->name && strcmp(buffer->marks[i]->name, name) == 0)
+            return buffer->marks[i];
+    return NULL;
+}
+void gtk_text_buffer_move_mark(GtkTextBuffer *buffer, GtkTextMark *mark, const GtkTextIter *where) {
+    if (!buffer || !mark || !where) return;
+    int len = text_buffer_len_bytes(buffer);
+    int off = where->offset;
+    if (off < 0) off = 0;
+    if (off > len) off = len;
+    mark->offset = off;
+    okgtk_emit_void((GObject *)buffer, "mark-set");
+    okgtk_request_redraw(NULL);
+}
+void gtk_text_buffer_place_cursor(GtkTextBuffer *buffer, const GtkTextIter *where) {
+    if (!buffer || !where) return;
+    if (buffer->insert_mark) buffer->insert_mark->offset = where->offset;
+    if (buffer->selection_mark) buffer->selection_mark->offset = where->offset;
+    okgtk_emit_void((GObject *)buffer, "mark-set");
+    okgtk_request_redraw(NULL);
+}
+void gtk_text_buffer_get_iter_at_mark(GtkTextBuffer *buffer, GtkTextIter *iter, GtkTextMark *mark) {
+    int off = mark ? mark->offset : (buffer && buffer->insert_mark ? buffer->insert_mark->offset : 0);
+    text_iter_set(buffer, iter, off);
+}
+gboolean gtk_text_buffer_get_selection_bounds(GtkTextBuffer *buffer, GtkTextIter *start, GtkTextIter *end) {
+    if (!buffer || !buffer->insert_mark || !buffer->selection_mark) return FALSE;
+    int a = buffer->insert_mark->offset, z = buffer->selection_mark->offset;
+    if (a == z) {
+        if (start) text_iter_set(buffer, start, a);
+        if (end) text_iter_set(buffer, end, a);
+        return FALSE;
+    }
+    if (a > z) { int t = a; a = z; z = t; }
+    if (start) text_iter_set(buffer, start, a);
+    if (end) text_iter_set(buffer, end, z);
+    return TRUE;
+}
+gboolean gtk_text_mark_get_deleted(GtkTextMark *mark) { return mark && mark->buffer == NULL; }
+void gtk_text_mark_set_visible(GtkTextMark *mark, gboolean setting) { if (mark) mark->visible = setting ? 1 : 0; }
+gboolean gtk_text_mark_get_visible(GtkTextMark *mark) { return mark && mark->visible ? TRUE : FALSE; }
+
+/* text iter helpers */
+gint gtk_text_iter_get_offset(const GtkTextIter *iter) { return iter ? iter->offset : 0; }
+gint gtk_text_iter_get_line(const GtkTextIter *iter) {
+    if (!iter) return 0;
+    GtkTextBuffer *b = iter->buffer;
+    if (!b) return 0;
+    int line = 0, off = iter->offset;
+    if (off < 0) off = 0;
+    if (off > (int)b->len) off = (int)b->len;
+    for (int i = 0; i < off; i++) if (b->text[i] == '\n') line++;
+    return line;
+}
+gint gtk_text_iter_get_line_offset(const GtkTextIter *iter) {
+    if (!iter) return 0;
+    GtkTextBuffer *b = iter->buffer;
+    if (!b) return iter->offset;
+    int line_start = text_line_start_offset(b, gtk_text_iter_get_line(iter));
+    return iter->offset - line_start;
+}
+gint gtk_text_iter_get_line_index(const GtkTextIter *iter) { return gtk_text_iter_get_line_offset(iter); }
+static gunichar utf8_decode_at(const char *s, int len, int off) {
+    if (!s || off < 0 || off >= len) return 0;
+    const unsigned char *p = (const unsigned char *)s + off;
+    int n = utf8_char_bytes(p[0]);
+    if (off + n > len) n = 1;
+    if (n == 1) return p[0];
+    if (n == 2) return ((gunichar)(p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+    if (n == 3) return ((gunichar)(p[0] & 0x0F) << 12) | ((gunichar)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+    return ((gunichar)(p[0] & 0x07) << 18) | ((gunichar)(p[1] & 0x3F) << 12) |
+           ((gunichar)(p[2] & 0x3F) << 6) | (p[3] & 0x3F);
+}
+gunichar gtk_text_iter_get_char(const GtkTextIter *iter) {
+    if (!iter || !iter->buffer) return 0;
+    return utf8_decode_at(iter->buffer->text, (int)iter->buffer->len, iter->offset);
+}
+void gtk_text_iter_set_offset(GtkTextIter *iter, gint offset) {
+    if (iter) text_iter_set(iter->buffer, iter, offset);
+}
+void gtk_text_iter_set_line(GtkTextIter *iter, gint line_number) {
+    if (iter && iter->buffer) text_iter_set(iter->buffer, iter, text_line_start_offset(iter->buffer, line_number));
+}
+void gtk_text_iter_set_line_offset(GtkTextIter *iter, gint char_on_line) {
+    if (!iter || !iter->buffer) return;
+    int line = gtk_text_iter_get_line(iter);
+    int start = text_line_start_offset(iter->buffer, line);
+    int len = text_buffer_len_bytes(iter->buffer);
+    int end = start;
+    while (end < len && iter->buffer->text[end] != '\n') end++;
+    int off = start + (char_on_line > 0 ? char_on_line : 0);
+    if (off > end) off = end;
+    text_iter_set(iter->buffer, iter, off);
+}
+gboolean gtk_text_iter_forward_char(GtkTextIter *iter) {
+    if (!iter || !iter->buffer) return FALSE;
+    int len = (int)iter->buffer->len;
+    if (iter->offset >= len) return FALSE;
+    int n = utf8_char_bytes((unsigned char)iter->buffer->text[iter->offset]);
+    if (iter->offset + n > len) n = 1;
+    iter->offset += n;
+    return TRUE;
+}
+gboolean gtk_text_iter_backward_char(GtkTextIter *iter) {
+    if (!iter || !iter->buffer || iter->offset <= 0) return FALSE;
+    int off = iter->offset - 1;
+    while (off > 0 && ((unsigned char)iter->buffer->text[off] & 0xC0) == 0x80) off--;
+    iter->offset = off;
+    return TRUE;
+}
+gboolean gtk_text_iter_forward_line(GtkTextIter *iter) {
+    if (!iter || !iter->buffer) return FALSE;
+    int line = gtk_text_iter_get_line(iter);
+    int total = text_line_count_buf(iter->buffer);
+    if (line + 1 >= total) { gtk_text_buffer_get_end_iter(iter->buffer, iter); return FALSE; }
+    gtk_text_buffer_get_iter_at_line(iter->buffer, iter, line + 1);
+    return TRUE;
+}
+gboolean gtk_text_iter_backward_line(GtkTextIter *iter) {
+    if (!iter || !iter->buffer) return FALSE;
+    int line = gtk_text_iter_get_line(iter);
+    if (line <= 0) return FALSE;
+    gtk_text_buffer_get_iter_at_line(iter->buffer, iter, line - 1);
+    return TRUE;
+}
+gboolean gtk_text_iter_forward_to_end(GtkTextIter *iter) {
+    if (!iter || !iter->buffer) return FALSE;
+    iter->offset = (int)iter->buffer->len;
+    return TRUE;
+}
+gboolean gtk_text_iter_equal(const GtkTextIter *lhs, const GtkTextIter *rhs) {
+    return lhs && rhs && lhs->offset == rhs->offset;
+}
+gint gtk_text_iter_compare(const GtkTextIter *lhs, const GtkTextIter *rhs) {
+    int a = lhs ? lhs->offset : 0, b = rhs ? rhs->offset : 0;
+    return a < b ? -1 : (a > b ? 1 : 0);
+}
+
+/* ================================================================== */
+/* GtkTextView                                                         */
+/* ================================================================== */
+static int textview_line_height(GtkWidget *tv) {
+    int h = font_px() + 4;
+    if (tv) h += tv->pixels_above_lines + tv->pixels_below_lines;
+    return h < 8 ? 8 : h;
+}
+static void textview_inner_geometry(GtkWidget *tv, int *x, int *y, int *w, int *h) {
+    if (!tv || !tv->okw) { if (x) *x = 0; if (y) *y = 0; if (w) *w = 0; if (h) *h = 0; return; }
+    OkRect r = tv->okw->rect;
+    int pad_l = 6 + tv->left_margin, pad_r = 6 + tv->right_margin;
+    int pad_t = 6 + tv->top_margin, pad_b = 6 + tv->bottom_margin;
+    int ix = r.x + pad_l, iy = r.y + pad_t;
+    int iw = r.w - pad_l - pad_r, ih = r.h - pad_t - pad_b;
+    if (iw < 12) iw = 12;
+    if (ih < 8) ih = 8;
+    if (x) *x = ix;
+    if (y) *y = iy;
+    if (w) *w = iw;
+    if (h) *h = ih;
+}
+static int textview_visible_lines(GtkWidget *tv) {
+    int ih = 0;
+    textview_inner_geometry(tv, NULL, NULL, NULL, &ih);
+    int n = ih / textview_line_height(tv);
+    return n > 0 ? n : 1;
+}
+static void textview_line_bounds(GtkTextBuffer *b, int line, int *start, int *end) {
+    int len = text_buffer_len_bytes(b);
+    int s = text_line_start_offset(b, line);
+    int e = s;
+    while (e < len && b->text[e] != '\n') e++;
+    if (start) *start = s;
+    if (end) *end = e;
+}
+static int textview_line_of_offset(GtkTextBuffer *b, int off) {
+    if (!b) return 0;
+    int line = 0;
+    if (off < 0) off = 0;
+    if (off > (int)b->len) off = (int)b->len;
+    for (int i = 0; i < off; i++) if (b->text[i] == '\n') line++;
+    return line;
+}
+static int textview_clamp_scroll(GtkWidget *tv) {
+    GtkTextBuffer *b = tv ? tv->text_buffer : NULL;
+    int total = text_line_count_buf(b);
+    int vis = textview_visible_lines(tv);
+    int maxs = total - vis;
+    if (maxs < 0) maxs = 0;
+    if (tv->text_scroll_line < 0) tv->text_scroll_line = 0;
+    if (tv->text_scroll_line > maxs) tv->text_scroll_line = maxs;
+    return maxs;
+}
+static void textview_ensure_cursor_visible(GtkWidget *tv) {
+    if (!tv || !tv->text_buffer) return;
+    int cur = tv->text_buffer->insert_mark ? tv->text_buffer->insert_mark->offset : 0;
+    int line = textview_line_of_offset(tv->text_buffer, cur);
+    int vis = textview_visible_lines(tv);
+    if (line < tv->text_scroll_line) tv->text_scroll_line = line;
+    if (line >= tv->text_scroll_line + vis) tv->text_scroll_line = line - vis + 1;
+    textview_clamp_scroll(tv);
+}
+static void textview_set_cursor_offset(GtkWidget *tv, int off) {
+    if (!tv || !tv->text_buffer) return;
+    GtkTextBuffer *b = tv->text_buffer;
+    if (off < 0) off = 0;
+    if (off > (int)b->len) off = (int)b->len;
+    if (b->insert_mark) b->insert_mark->offset = off;
+    if (b->selection_mark) b->selection_mark->offset = off;
+    textview_ensure_cursor_visible(tv);
+    okgtk_request_redraw(tv);
+}
+static void textview_set_cursor_from_xy(GtkWidget *tv, int x, int y) {
+    if (!tv || !tv->text_buffer) return;
+    GtkTextBuffer *b = tv->text_buffer;
+    int ix, iy, iw, ih;
+    textview_inner_geometry(tv, &ix, &iy, &iw, &ih);
+    (void)iw; (void)ih;
+    int lh = textview_line_height(tv);
+    int total = text_line_count_buf(b);
+    int line = tv->text_scroll_line + (y - iy) / lh;
+    if (line < 0) line = 0;
+    if (line >= total) line = total - 1;
+    int start = 0, end = 0;
+    textview_line_bounds(b, line, &start, &end);
+    int rel = x - ix;
+    int best = start;
+    if (rel > 0) {
+        int pos = start;
+        int prev_w = 0;
+        int prev_pos = start;
+        while (pos < end) {
+            int n = utf8_char_bytes((unsigned char)b->text[pos]);
+            if (pos + n > end) n = 1;
+            pos += n;
+            int w = text_width_len(b->text + start, (size_t)(pos - start));
+            if (w >= rel) {
+                if (rel - prev_w <= w - rel) best = prev_pos;
+                else best = pos;
+                prev_pos = -1;
+                break;
+            }
+            prev_w = w;
+            prev_pos = pos;
+        }
+        if (prev_pos >= 0) best = prev_pos;
+    }
+    textview_set_cursor_offset(tv, best);
+}
+static void draw_textview_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    GtkWidget *tv = ow ? ow->user_data : NULL;
+    if (!ow || !tv || !ctx) return;
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    OkRect r = ow->rect;
+    ok_surface_fill(s, r.x, r.y, r.w, r.h, t->input_bg);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, ow->focused ? t->rf_mid : t->entry_border);
+    GtkTextBuffer *b = tv->text_buffer;
+    if (!b) return;
+    int ix, iy, iw, ih;
+    textview_inner_geometry(tv, &ix, &iy, &iw, &ih);
+    int lh = textview_line_height(tv);
+    int vis = ih / lh;
+    if (vis < 1) vis = 1;
+    textview_clamp_scroll(tv);
+    int total = text_line_count_buf(b);
+    int len = text_buffer_len_bytes(b);
+    for (int i = 0; i < vis; i++) {
+        int line = tv->text_scroll_line + i;
+        if (line >= total) break;
+        int start = 0, end = 0;
+        textview_line_bounds(b, line, &start, &end);
+        if (end < start) end = start;
+        char *line_txt = g_strndup(b->text + start, (gsize)(end - start));
+        int baseline = iy + i * lh + tv->pixels_above_lines + (font_px() * 4) / 5;
+        ok__font_draw_clipped(s, ctx->font, ix, baseline, line_txt, t->panel_text,
+                              r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+        g_free(line_txt);
+        (void)len;
+    }
+    if (ow->focused && tv->cursor_visible && b->insert_mark) {
+        int off = b->insert_mark->offset;
+        int line = textview_line_of_offset(b, off);
+        int start = 0, end = 0;
+        textview_line_bounds(b, line, &start, &end);
+        if (off < start) off = start;
+        if (off > end) off = end;
+        int cw = text_width_len(b->text + start, (size_t)(off - start));
+        int cx = ix + cw;
+        int cy = iy + (line - tv->text_scroll_line) * lh + tv->pixels_above_lines;
+        if (line >= tv->text_scroll_line && line < tv->text_scroll_line + vis &&
+            cx >= ix && cx <= ix + iw) {
+            {
+                int caret_x = cx - 2;
+                if (caret_x < ix - 2) caret_x = ix - 2;
+                ok_surface_vline(s, caret_x, cy + 1, lh - 4, t->panel_text);
+            }
+        }
+    }
+}
+static void on_textview_key_cb(OkWidget *ow, int key, uint32_t cp) {
+    if (!ow) return;
+    GtkWidget *tv = ow->user_data;
+    if (!tv || !tv->text_buffer) return;
+    GtkTextBuffer *b = tv->text_buffer;
+    int cur = b->insert_mark ? b->insert_mark->offset : 0;
+    int len = text_buffer_len_bytes(b);
+    if (cur < 0) cur = 0;
+    if (cur > len) cur = len;
+    int changed = 0;
+    if (key == OK_KEY_CHAR) {
+        if (!tv->editable || cp == 0) return;
+        char enc[5];
+        int n = 0;
+        if (cp < 0x80) enc[n++] = (char)cp;
+        else if (cp < 0x800) { enc[n++] = (char)(0xC0 | (cp >> 6)); enc[n++] = (char)(0x80 | (cp & 0x3F)); }
+        else if (cp < 0x10000) {
+            enc[n++] = (char)(0xE0 | (cp >> 12));
+            enc[n++] = (char)(0x80 | ((cp >> 6) & 0x3F));
+            enc[n++] = (char)(0x80 | (cp & 0x3F));
+        } else {
+            enc[n++] = (char)(0xF0 | (cp >> 18));
+            enc[n++] = (char)(0x80 | ((cp >> 12) & 0x3F));
+            enc[n++] = (char)(0x80 | ((cp >> 6) & 0x3F));
+            enc[n++] = (char)(0x80 | (cp & 0x3F));
+        }
+        text_buffer_replace(b, cur, 0, enc, n);
+        if (b->insert_mark) b->insert_mark->offset = cur + n;
+        if (b->selection_mark) b->selection_mark->offset = cur + n;
+        changed = 1;
+    } else if (key == OK_KEY_RETURN) {
+        if (!tv->editable) return;
+        text_buffer_replace(b, cur, 0, "\n", 1);
+        if (b->insert_mark) b->insert_mark->offset = cur + 1;
+        if (b->selection_mark) b->selection_mark->offset = cur + 1;
+        changed = 1;
+    } else if (key == OK_KEY_BACKSPACE) {
+        if (!tv->editable || cur <= 0) return;
+        int prev = cur - 1;
+        while (prev > 0 && ((unsigned char)b->text[prev] & 0xC0) == 0x80) prev--;
+        text_buffer_replace(b, prev, cur - prev, NULL, 0);
+        if (b->insert_mark) b->insert_mark->offset = prev;
+        if (b->selection_mark) b->selection_mark->offset = prev;
+        changed = 1;
+    } else if (key == OK_KEY_DELETE) {
+        if (!tv->editable || cur >= len) return;
+        int n = utf8_char_bytes((unsigned char)b->text[cur]);
+        if (cur + n > len) n = 1;
+        text_buffer_replace(b, cur, n, NULL, 0);
+        changed = 1;
+    } else if (key == OK_KEY_LEFT) {
+        if (cur > 0) {
+            int prev = cur - 1;
+            while (prev > 0 && ((unsigned char)b->text[prev] & 0xC0) == 0x80) prev--;
+            textview_set_cursor_offset(tv, prev);
+        }
+        return;
+    } else if (key == OK_KEY_RIGHT) {
+        if (cur < len) {
+            int n = utf8_char_bytes((unsigned char)b->text[cur]);
+            if (cur + n > len) n = 1;
+            textview_set_cursor_offset(tv, cur + n);
+        }
+        return;
+    } else if (key == OK_KEY_HOME) {
+        int line = textview_line_of_offset(b, cur);
+        int start = 0, end = 0;
+        textview_line_bounds(b, line, &start, &end);
+        textview_set_cursor_offset(tv, start);
+        return;
+    } else if (key == OK_KEY_END) {
+        int line = textview_line_of_offset(b, cur);
+        int start = 0, end = 0;
+        textview_line_bounds(b, line, &start, &end);
+        textview_set_cursor_offset(tv, end);
+        return;
+    } else if (key == OK_KEY_UP || key == OK_KEY_DOWN) {
+        int line = textview_line_of_offset(b, cur);
+        int total = text_line_count_buf(b);
+        int target = line + (key == OK_KEY_UP ? -1 : 1);
+        if (target < 0) target = 0;
+        if (target >= total) target = total - 1;
+        int s0 = 0, e0 = 0, s1 = 0, e1 = 0;
+        textview_line_bounds(b, line, &s0, &e0);
+        textview_line_bounds(b, target, &s1, &e1);
+        int col = cur - s0;
+        int off = s1 + col;
+        if (off > e1) off = e1;
+        textview_set_cursor_offset(tv, off);
+        return;
+    } else {
+        return;
+    }
+    if (changed) {
+        textview_ensure_cursor_visible(tv);
+        text_buffer_emit_changed(b);
+        okgtk_request_redraw(tv);
+    }
+}
+static void on_textview_mouse_down_cb(OkWidget *ow, int x, int y) {
+    if (!ow) return;
+    GtkWidget *tv = ow->user_data;
+    textview_set_cursor_from_xy(tv, x, y);
+}
+static int on_textview_wheel_cb(OkWidget *ow, int x, int y, int delta) {
+    (void)x; (void)y;
+    if (!ow) return 0;
+    GtkWidget *tv = ow->user_data;
+    if (!tv) return 0;
+    tv->text_scroll_line += delta;
+    textview_clamp_scroll(tv);
+    okgtk_request_redraw(tv);
+    return 1;
+}
+
+GtkWidget *gtk_text_view_new_with_buffer(GtkTextBuffer *buffer) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_TEXT_VIEW);
+    w->editable = 1;
+    w->cursor_visible = 1;
+    if (buffer) {
+        w->text_buffer = buffer;
+        g_object_ref(buffer);
+    } else {
+        w->text_buffer = gtk_text_buffer_new(NULL);
+    }
+    return w;
+}
+GtkWidget *gtk_text_view_new(void) { return gtk_text_view_new_with_buffer(NULL); }
+GtkTextBuffer *gtk_text_view_get_buffer(GtkTextView *text_view) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    return w ? w->text_buffer : NULL;
+}
+void gtk_text_view_set_buffer(GtkTextView *text_view, GtkTextBuffer *buffer) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (!w) return;
+    if (buffer) g_object_ref(buffer);
+    if (w->text_buffer) g_object_unref(w->text_buffer);
+    w->text_buffer = buffer;
+    w->text_scroll_line = 0;
+    okgtk_request_redraw(w);
+}
+void gtk_text_view_set_editable(GtkTextView *text_view, gboolean setting) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->editable = setting ? 1 : 0; okgtk_request_redraw(w); }
+}
+gboolean gtk_text_view_get_editable(GtkTextView *text_view) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    return w && w->editable ? TRUE : FALSE;
+}
+void gtk_text_view_set_cursor_visible(GtkTextView *text_view, gboolean setting) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->cursor_visible = setting ? 1 : 0; okgtk_request_redraw(w); }
+}
+gboolean gtk_text_view_get_cursor_visible(GtkTextView *text_view) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    return w && w->cursor_visible ? TRUE : FALSE;
+}
+void gtk_text_view_set_wrap_mode(GtkTextView *text_view, GtkWrapMode wrap_mode) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->wrap_mode = wrap_mode; okgtk_request_redraw(w); }
+}
+GtkWrapMode gtk_text_view_get_wrap_mode(GtkTextView *text_view) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    return w ? w->wrap_mode : GTK_WRAP_NONE;
+}
+void gtk_text_view_set_left_margin(GtkTextView *text_view, gint left_margin) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->left_margin = left_margin; okgtk_request_redraw(w); }
+}
+gint gtk_text_view_get_left_margin(GtkTextView *text_view) { GtkWidget *w = (GtkWidget *)text_view; return w ? w->left_margin : 0; }
+void gtk_text_view_set_right_margin(GtkTextView *text_view, gint right_margin) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->right_margin = right_margin; okgtk_request_redraw(w); }
+}
+gint gtk_text_view_get_right_margin(GtkTextView *text_view) { GtkWidget *w = (GtkWidget *)text_view; return w ? w->right_margin : 0; }
+void gtk_text_view_set_top_margin(GtkTextView *text_view, gint top_margin) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->top_margin = top_margin; okgtk_request_redraw(w); }
+}
+gint gtk_text_view_get_top_margin(GtkTextView *text_view) { GtkWidget *w = (GtkWidget *)text_view; return w ? w->top_margin : 0; }
+void gtk_text_view_set_bottom_margin(GtkTextView *text_view, gint bottom_margin) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->bottom_margin = bottom_margin; okgtk_request_redraw(w); }
+}
+gint gtk_text_view_get_bottom_margin(GtkTextView *text_view) { GtkWidget *w = (GtkWidget *)text_view; return w ? w->bottom_margin : 0; }
+void gtk_text_view_set_indent(GtkTextView *text_view, gint indent) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->left_margin = indent; okgtk_request_redraw(w); }
+}
+void gtk_text_view_set_monospace(GtkTextView *text_view, gboolean monospace) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->monospace = monospace ? 1 : 0; okgtk_request_redraw(w); }
+}
+gboolean gtk_text_view_get_monospace(GtkTextView *text_view) { GtkWidget *w = (GtkWidget *)text_view; return w && w->monospace ? TRUE : FALSE; }
+void gtk_text_view_set_accepts_tab(GtkTextView *text_view, gboolean accepts_tab) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->accepts_tab = accepts_tab ? 1 : 0; }
+}
+gboolean gtk_text_view_get_accepts_tab(GtkTextView *text_view) { GtkWidget *w = (GtkWidget *)text_view; return w && w->accepts_tab ? TRUE : FALSE; }
+void gtk_text_view_set_pixels_above_lines(GtkTextView *text_view, gint pixels_above_lines) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->pixels_above_lines = pixels_above_lines; okgtk_request_redraw(w); }
+}
+void gtk_text_view_set_pixels_below_lines(GtkTextView *text_view, gint pixels_below_lines) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (w) { w->pixels_below_lines = pixels_below_lines; okgtk_request_redraw(w); }
+}
+void gtk_text_view_scroll_to_mark(GtkTextView *text_view, GtkTextMark *mark, gdouble within_margin,
+                                  gboolean use_align, gdouble xalign, gdouble yalign) {
+    (void)within_margin; (void)use_align; (void)xalign; (void)yalign;
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (!w || !mark || !w->text_buffer) return;
+    int line = textview_line_of_offset(w->text_buffer, mark->offset);
+    int vis = textview_visible_lines(w);
+    w->text_scroll_line = line > vis / 2 ? line - vis / 2 : 0;
+    textview_clamp_scroll(w);
+    okgtk_request_redraw(w);
+}
+void gtk_text_view_scroll_to_iter(GtkTextView *text_view, GtkTextIter *iter, gdouble within_margin,
+                                  gboolean use_align, gdouble xalign, gdouble yalign) {
+    (void)within_margin; (void)use_align; (void)xalign; (void)yalign;
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (!w || !iter || !w->text_buffer) return;
+    int line = textview_line_of_offset(w->text_buffer, iter->offset);
+    int vis = textview_visible_lines(w);
+    w->text_scroll_line = line > vis / 2 ? line - vis / 2 : 0;
+    textview_clamp_scroll(w);
+    okgtk_request_redraw(w);
+}
+void gtk_text_view_scroll_mark_onscreen(GtkTextView *text_view, GtkTextMark *mark) {
+    gtk_text_view_scroll_to_mark(text_view, mark, 0.0, FALSE, 0.0, 0.0);
+}
+void gtk_text_view_scroll_to_point(GtkTextView *text_view, gint x, gint y) {
+    (void)x; (void)y; (void)text_view;
+}
+void gtk_text_view_get_iter_location(GtkTextView *text_view, const GtkTextIter *iter, GdkRectangle *location) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (!location) return;
+    location->x = location->y = 0;
+    location->width = location->height = 0;
+    if (!w || !iter || !w->text_buffer) return;
+    int ix, iy, iw, ih;
+    textview_inner_geometry(w, &ix, &iy, &iw, &ih);
+    (void)ix; (void)iw; (void)ih;
+    int line = textview_line_of_offset(w->text_buffer, iter->offset);
+    int start = 0, end = 0;
+    textview_line_bounds(w->text_buffer, line, &start, &end);
+    int off = iter->offset;
+    if (off < start) off = start;
+    if (off > end) off = end;
+    int lh = textview_line_height(w);
+    location->x = 6 + w->left_margin + text_width_len(w->text_buffer->text + start, (size_t)(off - start));
+    location->y = 6 + w->top_margin + (line - w->text_scroll_line) * lh;
+    location->width = 8;
+    location->height = lh;
+}
+void gtk_text_view_get_line_yrange(GtkTextView *text_view, const GtkTextIter *iter, gint *y, gint *height) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (!w || !iter || !w->text_buffer) return;
+    int line = textview_line_of_offset(w->text_buffer, iter->offset);
+    int lh = textview_line_height(w);
+    if (y) *y = 6 + w->top_margin + (line - w->text_scroll_line) * lh;
+    if (height) *height = lh;
+}
+void gtk_text_view_get_line_at_y(GtkTextView *text_view, GtkTextIter *target_iter, gint y, gint *line_top) {
+    GtkWidget *w = (GtkWidget *)text_view;
+    if (!w || !target_iter || !w->text_buffer) return;
+    int lh = textview_line_height(w);
+    int total = text_line_count_buf(w->text_buffer);
+    int line = w->text_scroll_line + (y - (6 + w->top_margin)) / lh;
+    if (line < 0) line = 0;
+    if (line >= total) line = total - 1;
+    gtk_text_buffer_get_iter_at_line(w->text_buffer, target_iter, line);
+    if (line_top) *line_top = 6 + w->top_margin + (line - w->text_scroll_line) * lh;
 }

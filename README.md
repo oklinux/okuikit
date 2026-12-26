@@ -25,13 +25,14 @@ compat/gtk_compat.c    GTK3 控件、布局、事件、对话框与主循环兼�
 compat/gtk_internal.h  兼容层内部结构体与原型
 compat/examples/gtk_settings.c  标准 GTK3 API 设置中心示例
 compat/examples/gtk_gallery.c   标准 GTK3 API 新控件示例（HeaderBar / Stack / Expander / SpinButton / Revealer）
+compat/examples/gtk_editor.c    标准 GTK3 API 编辑器示例（ListStore / TreeView / TextBuffer / TextView）
 compat/tests/test_gtk.c         兼容层 headless 单元测试
 compat/pkgconfig/      gtk+-3.0.pc.in / okuikit-gtk.pc.in 模板
 assets/                第一版 AI 皮肤图集与原始 PNG
 tools/build_assets.py  PNG -> .okui 打包脚本
 ```
 
-构建产物在 `build/`：`libokuikit.a`、`libokuikit-gtk.a`、`pkgconfig/gtk+-3.0.pc`、`pkgconfig/okuikit-gtk.pc`、`formal-demo`、`okuikit-demo`、`okde-demo`、`gtk-settings`、`gtk-gallery`、`test_core`、`test_gtk`。
+构建产物在 `build/`：`libokuikit.a`、`libokuikit-gtk.a`、`pkgconfig/gtk+-3.0.pc`、`pkgconfig/okuikit-gtk.pc`、`formal-demo`、`okuikit-demo`、`okde-demo`、`gtk-settings`、`gtk-gallery`、`gtk-editor`、`test_core`、`test_gtk`。
 
 ## 构建与测试
 
@@ -39,13 +40,14 @@ tools/build_assets.py  PNG -> .okui 打包脚本
 
 ```sh
 make            # 编译 libokuikit.a、libokuikit-gtk.a、pkg-config 文件与全部 demo
-make test       # 运行 test_core（169 项断言）与 test_gtk（144 项断言），不需要 DISPLAY
+make test       # 运行 test_core（169 项断言）与 test_gtk（215 项断言），不需要 DISPLAY
 DISPLAY=:99 ./build/formal-demo
 DISPLAY=:99 ./build/gtk-settings
 DISPLAY=:99 ./build/gtk-gallery
+DISPLAY=:99 ./build/gtk-editor
 ```
 
-测试不依赖 X11 与字体文件；三个 demo、`gtk-settings` 与 `gtk-gallery` 需要可用的 X11 DISPLAY（例如 Xvfb `:99`）。
+测试不依赖 X11 与字体文件；三个 demo、`gtk-settings`、`gtk-gallery` 与 `gtk-editor` 需要可用的 X11 DISPLAY（例如 Xvfb `:99`）。
 
 ## 快速上手
 
@@ -89,10 +91,19 @@ DISPLAY=:99 ./app
 
 `make` 生成静态库 `build/libokuikit-gtk.a`（核心 + 兼容层）、`build/pkgconfig/gtk+-3.0.pc` 和 `build/pkgconfig/okuikit-gtk.pc`。`gtk+-3.0.pc` 的 `Version` 报告为 `3.24.0`，用于满足常见 GTK3 构建脚本的版本检查。
 
-标准 GTK3 示例见 `compat/examples/gtk_settings.c`：`GtkApplication` + 860×560 设置中心窗口，包含头部、三页 Notebook（常规/编辑/关于）、下拉框、开关、复选框、单选组、切换按钮、滑块、输入框、进度条、状态栏、自定义模态对话框和 `GtkMessageDialog`。可直接运行 `DISPLAY=:99 ./build/gtk-settings
-DISPLAY=:99 ./build/gtk-gallery`。
+标准 GTK3 示例见 `compat/examples/`：
 
-示例效果见 `screenshots/gtk-settings-general.png`、`gtk-settings-combo.png`、`gtk-settings-toggles.png`、`gtk-settings-editor.png`、`gtk-settings-dialog.png`、`gtk-settings-about.png`、`gtk-settings-message.png`。
+- `gtk_settings.c`：`GtkApplication` + 860×560 设置中心窗口，包含头部、三页 Notebook（常规/编辑/关于）、下拉框、开关、复选框、单选组、切换按钮、滑块、输入框、进度条、状态栏、自定义模态对话框和 `GtkMessageDialog`。
+- `gtk_gallery.c`：900×560 新控件演示，包含 `GtkHeaderBar`、`GtkStack` + `GtkStackSwitcher`、`GtkExpander`、`GtkRevealer`、`GtkSpinButton` 与消息对话框。
+- `gtk_editor.c`：900×560 文本编辑器示例，左侧为 `GtkListStore` + `GtkTreeView` 示例文件列表（文件 / 行数 / 类型三列），右侧为 `GtkTextBuffer` + `GtkTextView` 编辑区；支持单击选中、双击或 Enter 打开文件、编辑（字符与回车换行、方向键、Home/End）、只读模式、清空、“更新行数”把编辑区行数写回列表模型（`gtk_list_store_set` 触发 TreeView 重绘）、鼠标滚轮按行滚动与 `grab_focus` 初始焦点。
+
+```sh
+DISPLAY=:99 ./build/gtk-settings
+DISPLAY=:99 ./build/gtk-gallery
+DISPLAY=:99 ./build/gtk-editor
+```
+
+示例效果见 `screenshots/gtk-settings-*.png`（设置中心各页与对话框）、`screenshots/gtk-gallery-*.png`（新控件演示）、`screenshots/gtk-editor-*.png`（编辑器初始打开、编辑并输入、更新行数、只读模式与关于对话框）。
 
 ### 已支持范围
 
@@ -100,14 +111,18 @@ DISPLAY=:99 ./build/gtk-gallery`。
 - **GObject**：`GObject` 引用计数、`g_object_new` / `g_object_set` / `g_object_get`、属性到 setter 的映射、weak ref、qdata、quark、`g_signal_connect*` / `g_signal_connect_swapped` / `g_signal_handlers_disconnect_by_func` 与信号分发；内置 `clicked`、`toggled`、`changed`、`activate`、`value-changed`、`delete-event`、`destroy`、`response`、`switch-page` 等信号。
 - **窗口与容器**：`GtkApplication` / `GtkApplicationWindow` / `GtkWindow`（标题、默认尺寸、模态、关闭请求、`gtk_window_set_titlebar` / `gtk_window_get_titlebar`）、`GtkBox` / `GtkHBox` / `GtkVBox`、`GtkGrid`、`GtkFixed`、`GtkOverlay`、`GtkScrolledWindow`（布局容器，不提供滚动条交互）、`GtkFrame`、`GtkNotebook`、`GtkHeaderBar`（标题/副标题与起止两端按钮）、`GtkStack` + `GtkStackSwitcher`、`GtkExpander`、`GtkRevealer`。
 - **控件**：`GtkLabel`（含多行文本）、`GtkButton`、`GtkToggleButton`、`GtkCheckButton`、`GtkRadioButton`（组互斥）、`GtkEntry`（单向输入与占位符）、`GtkSwitch`、`GtkProgressBar`、`GtkScale`、`GtkSeparator`、`GtkComboBoxText`（弹层选择）、`GtkImage`（占位图标）、`GtkSpinButton`（`new` / `new_with_range`、按步长吸附、上下箭头与 Enter 解析输入）。
+- **模型与文本控件**：`GValue` 基础类型（boolean / int / uint / long / ulong / int64 / uint64 / float / double / string / pointer）的初始化、读写、复制与兼容性检查；`GtkListStore` / `GtkTreeModel` / `GtkTreePath`（`gtk_list_store_new` / `newv` / `append` / `prepend` / `insert` / `insert_with_values` / `set` / `set_value` / `remove` / `clear` / `get_iter` / `iter_is_valid`、按列类型 `gtk_tree_model_get` 与遍历、路径生成与比较）；`GtkTreeView`（`GtkTreeViewColumn` 与 `GtkCellRendererText` 构造/属性绑定、表头显示切换、`GtkTreeSelection`、单击选中、双击与 Enter 触发 `row-activated`、方向键/Home/End 导航并保持选中行可见、滚轮滚动、空表提示）；`GtkTextBuffer`（UTF-8 插入/删除/替换、`insert_at_cursor`、`changed` 信号、默认 `insert` / `selection_bound` mark 与 mark 偏移维护、`char_count` / `line_count`、获取/设置文本与游标）、`GtkTextIter`、`GtkTextMark`、`GtkTextView`（鼠标点击定位光标、字符/回车/退格/删除/方向键/Home/End 编辑、只读、边距、滚轮按行滚动、`scroll_to_mark` / `scroll_to_iter` / 位置查询）。
 - **对话框与主循环**：`GtkDialog`、`GtkMessageDialog`、`gtk_dialog_run()` 模态嵌套循环、`gtk_dialog_response()`、默认响应、`gtk_main()` / `gtk_main_quit()` / `gtk_main_iteration*`；GLib 定时器与空闲源在窗口事件循环中驱动。
 - **窗口行为**：点击输入框只聚焦，Enter 才触发 `activate`；Escape 关闭弹出层或触发 `delete-event`；关闭窗口时向应用派发 `destroy` 并退出该窗口事件循环。
 
 ### 限制与暂不支持
 
 - 这是常用 API 子集，**不是完整 GTK3 实现**：未实现 GTK CSS、`GtkBuilder` / `.ui` 文件、Pango 富文本与标记（`*_with_markup` 仅去除标记按纯文本显示）、输入法（IME）、剪贴板与拖放、无障碍、HiDPI 缩放、Wayland。
-- 未实现 `GtkMenu` / `GtkToolbar` / `GtkTreeView` / `GtkTextView` / `GtkFileChooser` / `GtkPaned` 等复杂控件。
+- 未实现 `GtkMenu` / `GtkToolbar` / `GtkFileChooser` / `GtkPaned` 等复杂控件。
 - `GtkRevealer` 不播放过渡动画，展开/收起即时生效；`GtkHeaderBar` 不提供窗口控制按钮装饰；`GtkSpinButton` 以复合子控件实现，内部 Entry 的文本编辑能力受本兼容层 Entry 限制。
+- `GtkTreeView` 为轻量实现：行高固定 22px、表头高 22px（有表头时）；只支持文本渲染器列与单选，不支持排序、列宽拖拽、列重排、单元格编辑、图标/进度渲染器、`GtkTreeModel` 过滤/排序模型、行展开与水平滚动；双击以 0.4 秒内同列第二次点击判定；列宽由 `fixed_width` / `min_width` / `expand` 分配，未指定时按 100px 处理。
+- `GtkTextView` 只支持纯文本编辑：`wrap_mode` 仅保存属性，**不进行视觉换行**（超宽行按窗口裁剪），需由调用方自行控制行宽；不支持 tag/属性、选择文本与复制粘贴、撤销/重做、IME、滚动条绘制（可用鼠标滚轮滚动，编辑时自动保证光标行可见）；`monospace` 标志会保存，但实际字体仍使用主题字体。
+- `GValue` 仅实现上述基础类型，不包含 `G_VALUE_INIT` 之外的复杂类型（对象、boxed、variant、GParamSpec 等）。
 - 布局为简化实现：支持 `margin_*`、`hexpand` / `vexpand`、`halign` / `valign` 基本对齐、Box padding/spacing、Grid attach、Notebook 分页；不保证与 GTK 的尺寸协商细节逐像素一致。
 - 程序链接的是内置静态库；若需要与系统 GTK 共享库的插件或 ABI 互操作（如 `GtkBuilder` 模块、Python GI 绑定），不适用。
 - 仅支持 X11 后端（与 okuikit 核心一致）。
@@ -128,6 +143,7 @@ DISPLAY=:99 ./build/gtk-gallery`。
 - `PROGRESS`：`min_value..max_value` 归一化填充。
 - `SLIDER`：按下捕获指针拖动，超出控件仍跟踪；`step` 吸附；值变化触发 `on_value_changed`。
 - 焦点遍历（Tab/Shift+Tab）只经过 `visible && enabled && focusable` 的控件。
+- 自定义绘制控件可通过 `OkWidget` 的 `on_key` / `on_mouse_down` / `on_wheel` 回调接管焦点键盘输入、点击与滚轮事件（GTK 兼容层的 `GtkTreeView` / `GtkTextView` 即由此驱动）。
 
 内置控件尺寸：`vbox/hbox` 中主轴方向尺寸为 0 的控件均分剩余空间（余数逐个分配），非 0 的保持固定；`padding` 四周内缩，`gap` 为控件间距。
 
@@ -152,7 +168,7 @@ DISPLAY=:99 ./build/gtk-gallery`。
 - 按钮点击与按下/松开错位、禁用；输入框 UTF-8 输入与退格；复选框/开关/单选框互斥组；滑块捕获拖动/步进吸附/范围钳制；Tab/Shift+Tab 跳过禁用与不可见控件；键盘激活；
 - 离屏渲染主题切换、禁用样式、自定义 draw 回调优先级、旧图集路径空安全。
 
-`compat/tests/test_gtk.c` 同样不依赖 X11，覆盖 GLib 容器/字符串/定时器、GObject 信号、单选框组、输入框 click 不触发 activate 而 Enter 触发、下拉选择、开关、进度/滑块、Notebook 分页、图片、对话框信号与响应链路，以及 Box/Grid/Notebook/Dialog 的 headless 布局与边距；新增 `GtkHeaderBar` / `GtkStack` + `GtkStackSwitcher` / `GtkExpander` / `GtkRevealer` / `GtkSpinButton` 的 headless 布局、点击与信号测试（144 项断言）。
+`compat/tests/test_gtk.c` 同样不依赖 X11，覆盖 GLib 容器/字符串/定时器、GObject 信号、单选框组、输入框 click 不触发 activate 而 Enter 触发、下拉选择、开关、进度/滑块、Notebook 分页、图片、对话框信号与响应链路，以及 Box/Grid/Notebook/Dialog 的 headless 布局与边距；包括 `GtkHeaderBar` / `GtkStack` + `GtkStackSwitcher` / `GtkExpander` / `GtkRevealer` / `GtkSpinButton` 的 headless 布局、点击与信号测试，以及 `GValue`、`GtkListStore` / `GtkTreeModel` / `GtkTreePath` / `GtkTreeView`（列属性、点击选行、双击 `row-activated`、键盘导航、选择模式、表头切换）、`GtkTextBuffer` / `GtkTextIter` / `GtkTextMark` / `GtkTextView`（插入删除、游标移动、点击定位、只读、滚轮与 mark 偏移）的 headless 测试（共 215 项断言）。
 
 ## 后续
 

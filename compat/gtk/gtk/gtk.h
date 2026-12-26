@@ -52,14 +52,20 @@ typedef GtkWidget GtkStack;
 typedef GtkWidget GtkStackSwitcher;
 typedef GtkWidget GtkHeaderBar;
 typedef GtkWidget GtkSpinButton;
+typedef GtkWidget GtkTreeView;
+typedef GtkWidget GtkTextView;
 
-/* Unsupported GTK widget types kept as opaque names so legacy declarations compile. */
 typedef struct _GtkAdjustment GtkAdjustment;
 typedef struct _GtkListStore GtkListStore;
 typedef struct _GtkTreeStore GtkTreeStore;
-typedef struct _GtkTreeView GtkTreeView;
-typedef struct _GtkTextView GtkTextView;
 typedef struct _GtkTextBuffer GtkTextBuffer;
+typedef struct _GtkTextTagTable GtkTextTagTable;
+typedef struct _GtkTextMark GtkTextMark;
+typedef struct _GtkTreeModel GtkTreeModel;
+typedef struct _GtkTreePath GtkTreePath;
+typedef struct _GtkTreeViewColumn GtkTreeViewColumn;
+typedef struct _GtkTreeSelection GtkTreeSelection;
+typedef struct _GtkCellRenderer GtkCellRenderer;
 typedef struct _GtkMenu GtkMenu;
 typedef struct _GtkMenuBar GtkMenuBar;
 typedef struct _GtkMenuItem GtkMenuItem;
@@ -70,6 +76,22 @@ typedef struct _GtkFileChooser GtkFileChooser;
 typedef struct _GtkFileFilter GtkFileFilter;
 typedef struct _GtkAccelGroup GtkAccelGroup;
 typedef struct _PangoFontDescription PangoFontDescription;
+
+/* GtkTreeIter / GtkTextIter are stack allocated by GTK applications. */
+typedef struct _GtkTreeIter {
+    gint stamp;
+    gint row;
+} GtkTreeIter;
+
+typedef struct _GtkTextIter {
+    GtkTextBuffer *buffer;
+    gint offset;
+} GtkTextIter;
+
+typedef struct _GdkRectangle {
+    gint x, y;
+    gint width, height;
+} GdkRectangle;
 
 typedef struct _GtkStyleContext GtkStyleContext;
 typedef struct _GtkApplication GtkApplication;
@@ -222,6 +244,26 @@ typedef enum {
 } GtkInputPurpose;
 
 typedef enum {
+    GTK_WRAP_NONE,
+    GTK_WRAP_CHAR,
+    GTK_WRAP_WORD,
+    GTK_WRAP_WORD_CHAR
+} GtkWrapMode;
+
+typedef enum {
+    GTK_TREE_VIEW_COLUMN_GROW_ONLY,
+    GTK_TREE_VIEW_COLUMN_AUTOSIZE,
+    GTK_TREE_VIEW_COLUMN_FIXED
+} GtkTreeViewColumnSizing;
+
+typedef enum {
+    GTK_TREE_VIEW_GRID_LINES_NONE,
+    GTK_TREE_VIEW_GRID_LINES_HORIZONTAL,
+    GTK_TREE_VIEW_GRID_LINES_VERTICAL,
+    GTK_TREE_VIEW_GRID_LINES_BOTH
+} GtkTreeViewGridLines;
+
+typedef enum {
     G_APPLICATION_FLAGS_NONE = 0,
     G_APPLICATION_DEFAULT_FLAGS = 0,
     G_APPLICATION_IS_SERVICE = 1 << 0,
@@ -271,6 +313,17 @@ typedef enum {
 #define GTK_STACK_SWITCHER(obj) ((GtkStackSwitcher *)(obj))
 #define GTK_HEADER_BAR(obj) ((GtkHeaderBar *)(obj))
 #define GTK_SPIN_BUTTON(obj) ((GtkSpinButton *)(obj))
+#define GTK_TREE_VIEW(obj) ((GtkTreeView *)(obj))
+#define GTK_TEXT_VIEW(obj) ((GtkTextView *)(obj))
+#define GTK_TREE_MODEL(obj) ((GtkTreeModel *)(obj))
+#define GTK_LIST_STORE(obj) ((GtkListStore *)(obj))
+#define GTK_TREE_STORE(obj) ((GtkTreeStore *)(obj))
+#define GTK_TREE_VIEW_COLUMN(obj) ((GtkTreeViewColumn *)(obj))
+#define GTK_TREE_SELECTION(obj) ((GtkTreeSelection *)(obj))
+#define GTK_CELL_RENDERER(obj) ((GtkCellRenderer *)(obj))
+#define GTK_TEXT_BUFFER(obj) ((GtkTextBuffer *)(obj))
+#define GTK_TEXT_MARK(obj) ((GtkTextMark *)(obj))
+#define GTK_TEXT_TAG_TABLE(obj) ((GtkTextTagTable *)(obj))
 #define GTK_DIALOG(obj) ((GtkDialog *)(obj))
 #define GTK_MESSAGE_DIALOG(obj) ((GtkMessageDialog *)(obj))
 #define GTK_APPLICATION(obj) ((GtkApplication *)(obj))
@@ -302,7 +355,10 @@ enum {
     GTK_TYPE_IMAGE,
     GTK_TYPE_DIALOG,
     GTK_TYPE_MESSAGE_DIALOG,
-    GTK_TYPE_APPLICATION
+    GTK_TYPE_APPLICATION,
+    GTK_TYPE_TREE_VIEW,
+    GTK_TYPE_TEXT_VIEW,
+    GTK_TYPE_TEXT_BUFFER
 };
 
 /* main loop and init */
@@ -648,6 +704,209 @@ void gtk_spin_button_spin(GtkSpinButton *spin_button, gint direction, gdouble in
 void gtk_spin_button_update(GtkSpinButton *spin_button);
 void gtk_spin_button_set_width_chars(GtkSpinButton *spin_button, gint n_chars);
 void gtk_spin_button_set_alignment(GtkSpinButton *spin_button, gfloat xalign, gfloat yalign);
+
+/* list store / tree model */
+GtkListStore *gtk_list_store_new(gint n_columns, ...);
+GtkListStore *gtk_list_store_newv(gint n_columns, GType *types);
+void gtk_list_store_append(GtkListStore *list_store, GtkTreeIter *iter);
+void gtk_list_store_prepend(GtkListStore *list_store, GtkTreeIter *iter);
+void gtk_list_store_insert(GtkListStore *list_store, GtkTreeIter *iter, gint position);
+void gtk_list_store_insert_with_values(GtkListStore *list_store, GtkTreeIter *iter, gint position, ...);
+void gtk_list_store_set(GtkListStore *list_store, GtkTreeIter *iter, ...);
+void gtk_list_store_set_value(GtkListStore *list_store, GtkTreeIter *iter, gint column, GValue *value);
+gboolean gtk_list_store_remove(GtkListStore *list_store, GtkTreeIter *iter);
+void gtk_list_store_clear(GtkListStore *list_store);
+gboolean gtk_list_store_get_iter(GtkListStore *list_store, GtkTreeIter *iter, GtkTreePath *path);
+gboolean gtk_list_store_iter_is_valid(GtkListStore *list_store, GtkTreeIter *iter);
+GtkTreePath *gtk_list_store_get_path(GtkListStore *list_store, GtkTreeIter *iter);
+gboolean gtk_list_store_get_value(GtkListStore *list_store, GtkTreeIter *iter, gint column, GValue *value);
+
+GType gtk_tree_model_get_column_type(GtkTreeModel *tree_model, gint index_);
+gint gtk_tree_model_get_n_columns(GtkTreeModel *tree_model);
+gboolean gtk_tree_model_get_iter_first(GtkTreeModel *tree_model, GtkTreeIter *iter);
+gboolean gtk_tree_model_iter_next(GtkTreeModel *tree_model, GtkTreeIter *iter);
+gboolean gtk_tree_model_iter_previous(GtkTreeModel *tree_model, GtkTreeIter *iter);
+gboolean gtk_tree_model_iter_nth_child(GtkTreeModel *tree_model, GtkTreeIter *iter,
+                                      GtkTreeIter *parent, gint n);
+gboolean gtk_tree_model_iter_children(GtkTreeModel *tree_model, GtkTreeIter *iter, GtkTreeIter *parent);
+gint gtk_tree_model_iter_n_children(GtkTreeModel *tree_model, GtkTreeIter *iter);
+gboolean gtk_tree_model_iter_has_child(GtkTreeModel *tree_model, GtkTreeIter *iter);
+void gtk_tree_model_get(GtkTreeModel *tree_model, GtkTreeIter *iter, ...);
+void gtk_tree_model_get_value(GtkTreeModel *tree_model, GtkTreeIter *iter, gint column, GValue *value);
+GtkTreePath *gtk_tree_model_get_path(GtkTreeModel *tree_model, GtkTreeIter *iter);
+gchar *gtk_tree_model_get_string_from_iter(GtkTreeModel *tree_model, GtkTreeIter *iter);
+gboolean gtk_tree_model_get_iter(GtkTreeModel *tree_model, GtkTreeIter *iter, GtkTreePath *path);
+
+/* tree path */
+GtkTreePath *gtk_tree_path_new(void);
+GtkTreePath *gtk_tree_path_new_from_string(const gchar *path);
+GtkTreePath *gtk_tree_path_new_from_indices(gint first, ...);
+GtkTreePath *gtk_tree_path_copy(const GtkTreePath *path);
+void gtk_tree_path_free(GtkTreePath *path);
+gint gtk_tree_path_get_depth(GtkTreePath *path);
+gint *gtk_tree_path_get_indices(GtkTreePath *path);
+gint *gtk_tree_path_get_indices_with_depth(GtkTreePath *path, gint *depth);
+gchar *gtk_tree_path_to_string(GtkTreePath *path);
+gboolean gtk_tree_path_compare(const GtkTreePath *a, const GtkTreePath *b);
+void gtk_tree_path_next(GtkTreePath *path);
+gboolean gtk_tree_path_prev(GtkTreePath *path);
+
+/* tree view */
+GtkWidget *gtk_tree_view_new(void);
+GtkWidget *gtk_tree_view_new_with_model(GtkTreeModel *model);
+GtkTreeModel *gtk_tree_view_get_model(GtkTreeView *tree_view);
+void gtk_tree_view_set_model(GtkTreeView *tree_view, GtkTreeModel *model);
+GtkTreeSelection *gtk_tree_view_get_selection(GtkTreeView *tree_view);
+gint gtk_tree_view_append_column(GtkTreeView *tree_view, GtkTreeViewColumn *column);
+gint gtk_tree_view_insert_column(GtkTreeView *tree_view, GtkTreeViewColumn *column, gint position);
+gint gtk_tree_view_insert_column_with_attributes(GtkTreeView *tree_view, gint position,
+                                                 const gchar *title, GtkCellRenderer *cell, ...);
+gboolean gtk_tree_view_remove_column(GtkTreeView *tree_view, GtkTreeViewColumn *column);
+GtkTreeViewColumn *gtk_tree_view_get_column(GtkTreeView *tree_view, gint n);
+GList *gtk_tree_view_get_columns(GtkTreeView *tree_view);
+void gtk_tree_view_set_headers_visible(GtkTreeView *tree_view, gboolean headers_visible);
+gboolean gtk_tree_view_get_headers_visible(GtkTreeView *tree_view);
+void gtk_tree_view_set_headers_clickable(GtkTreeView *tree_view, gboolean setting);
+void gtk_tree_view_set_reorderable(GtkTreeView *tree_view, gboolean reorderable);
+void gtk_tree_view_set_enable_search(GtkTreeView *tree_view, gboolean enable_search);
+void gtk_tree_view_set_search_column(GtkTreeView *tree_view, gint column);
+void gtk_tree_view_set_rubber_banding(GtkTreeView *tree_view, gboolean enable);
+void gtk_tree_view_set_grid_lines(GtkTreeView *tree_view, GtkTreeViewGridLines grid_lines);
+void gtk_tree_view_set_fixed_height_mode(GtkTreeView *tree_view, gboolean enable);
+void gtk_tree_view_set_cursor(GtkTreeView *tree_view, GtkTreePath *path,
+                              GtkTreeViewColumn *focus_column, gboolean start_editing);
+gboolean gtk_tree_view_get_cursor(GtkTreeView *tree_view, GtkTreePath **path, GtkTreeViewColumn **focus_column);
+void gtk_tree_view_scroll_to_cell(GtkTreeView *tree_view, GtkTreePath *path,
+                                  GtkTreeViewColumn *column, gboolean use_align,
+                                  gfloat row_align, gfloat col_align);
+void gtk_tree_view_columns_autosize(GtkTreeView *tree_view);
+
+/* tree view column / cell renderer */
+GtkTreeViewColumn *gtk_tree_view_column_new(void);
+GtkTreeViewColumn *gtk_tree_view_column_new_with_attributes(const gchar *title, GtkCellRenderer *cell, ...);
+void gtk_tree_view_column_set_title(GtkTreeViewColumn *tree_column, const gchar *title);
+const gchar *gtk_tree_view_column_get_title(GtkTreeViewColumn *tree_column);
+void gtk_tree_view_column_pack_start(GtkTreeViewColumn *tree_column, GtkCellRenderer *cell, gboolean expand);
+void gtk_tree_view_column_pack_end(GtkTreeViewColumn *tree_column, GtkCellRenderer *cell, gboolean expand);
+void gtk_tree_view_column_add_attribute(GtkTreeViewColumn *tree_column, GtkCellRenderer *cell,
+                                        const gchar *attribute, gint column);
+void gtk_tree_view_column_set_attributes(GtkTreeViewColumn *tree_column, GtkCellRenderer *cell, ...);
+void gtk_tree_view_column_clear_attributes(GtkTreeViewColumn *tree_column, GtkCellRenderer *cell);
+void gtk_tree_view_column_set_expand(GtkTreeViewColumn *tree_column, gboolean expand);
+gboolean gtk_tree_view_column_get_expand(GtkTreeViewColumn *tree_column);
+void gtk_tree_view_column_set_resizable(GtkTreeViewColumn *tree_column, gboolean resizable);
+void gtk_tree_view_column_set_clickable(GtkTreeViewColumn *tree_column, gboolean clickable);
+void gtk_tree_view_column_set_visible(GtkTreeViewColumn *tree_column, gboolean visible);
+void gtk_tree_view_column_set_min_width(GtkTreeViewColumn *tree_column, gint min_width);
+void gtk_tree_view_column_set_max_width(GtkTreeViewColumn *tree_column, gint max_width);
+void gtk_tree_view_column_set_fixed_width(GtkTreeViewColumn *tree_column, gint fixed_width);
+void gtk_tree_view_column_set_sizing(GtkTreeViewColumn *tree_column, GtkTreeViewColumnSizing type);
+void gtk_tree_view_column_set_sort_column_id(GtkTreeViewColumn *tree_column, gint sort_column_id);
+gint gtk_tree_view_column_get_sort_column_id(GtkTreeViewColumn *tree_column);
+void gtk_tree_view_column_set_spacing(GtkTreeViewColumn *tree_column, gint spacing);
+void gtk_tree_view_column_set_alignment(GtkTreeViewColumn *tree_column, gfloat xalign);
+GtkCellRenderer *gtk_cell_renderer_text_new(void);
+void gtk_cell_renderer_set_alignment(GtkCellRenderer *cell, gfloat xalign, gfloat yalign);
+void gtk_cell_renderer_set_padding(GtkCellRenderer *cell, gint xpad, gint ypad);
+void gtk_cell_renderer_set_visible(GtkCellRenderer *cell, gboolean visible);
+
+/* tree selection */
+GtkTreeSelection *gtk_tree_selection_new(GtkTreeView *tree_view);
+void gtk_tree_selection_set_mode(GtkTreeSelection *selection, GtkSelectionMode type);
+GtkSelectionMode gtk_tree_selection_get_mode(GtkTreeSelection *selection);
+gboolean gtk_tree_selection_get_selected(GtkTreeSelection *selection, GtkTreeModel **model, GtkTreeIter *iter);
+void gtk_tree_selection_select_iter(GtkTreeSelection *selection, GtkTreeIter *iter);
+void gtk_tree_selection_unselect_iter(GtkTreeSelection *selection, GtkTreeIter *iter);
+void gtk_tree_selection_select_path(GtkTreeSelection *selection, GtkTreePath *path);
+void gtk_tree_selection_unselect_path(GtkTreeSelection *selection, GtkTreePath *path);
+gboolean gtk_tree_selection_path_is_selected(GtkTreeSelection *selection, GtkTreePath *path);
+void gtk_tree_selection_select_all(GtkTreeSelection *selection);
+void gtk_tree_selection_unselect_all(GtkTreeSelection *selection);
+gint gtk_tree_selection_count_selected_rows(GtkTreeSelection *selection);
+GList *gtk_tree_selection_get_selected_rows(GtkTreeSelection *selection, GtkTreeModel **model);
+
+/* text buffer / text iter / text view */
+GtkTextTagTable *gtk_text_tag_table_new(void);
+GtkTextBuffer *gtk_text_buffer_new(GtkTextTagTable *table);
+void gtk_text_buffer_set_text(GtkTextBuffer *buffer, const gchar *text, gint len);
+void gtk_text_buffer_insert(GtkTextBuffer *buffer, GtkTextIter *iter, const gchar *text, gint len);
+void gtk_text_buffer_insert_at_cursor(GtkTextBuffer *buffer, const gchar *text, gint len);
+void gtk_text_buffer_insert_markup(GtkTextBuffer *buffer, GtkTextIter *iter, const gchar *markup, gint len);
+void gtk_text_buffer_delete(GtkTextBuffer *buffer, GtkTextIter *start, GtkTextIter *end);
+gboolean gtk_text_buffer_delete_selection(GtkTextBuffer *buffer, gboolean interactive, gboolean default_editable);
+gboolean gtk_text_buffer_backspace(GtkTextBuffer *buffer, GtkTextIter *iter, gboolean interactive, gboolean default_editable);
+gchar *gtk_text_buffer_get_text(GtkTextBuffer *buffer, const GtkTextIter *start, const GtkTextIter *end, gboolean include_hidden_chars);
+gint gtk_text_buffer_get_char_count(GtkTextBuffer *buffer);
+gint gtk_text_buffer_get_line_count(GtkTextBuffer *buffer);
+void gtk_text_buffer_get_bounds(GtkTextBuffer *buffer, GtkTextIter *start, GtkTextIter *end);
+void gtk_text_buffer_get_start_iter(GtkTextBuffer *buffer, GtkTextIter *iter);
+void gtk_text_buffer_get_end_iter(GtkTextBuffer *buffer, GtkTextIter *iter);
+void gtk_text_buffer_get_iter_at_offset(GtkTextBuffer *buffer, GtkTextIter *iter, gint char_offset);
+void gtk_text_buffer_get_iter_at_line(GtkTextBuffer *buffer, GtkTextIter *iter, gint line_number);
+void gtk_text_buffer_get_iter_at_line_offset(GtkTextBuffer *buffer, GtkTextIter *iter, gint line_number, gint char_offset);
+void gtk_text_buffer_get_iter_at_line_index(GtkTextBuffer *buffer, GtkTextIter *iter, gint line_number, gint byte_index);
+GtkTextMark *gtk_text_buffer_get_insert(GtkTextBuffer *buffer);
+GtkTextMark *gtk_text_buffer_get_selection_bound(GtkTextBuffer *buffer);
+GtkTextMark *gtk_text_buffer_create_mark(GtkTextBuffer *buffer, const gchar *mark_name, const GtkTextIter *where, gboolean left_gravity);
+GtkTextMark *gtk_text_buffer_get_mark(GtkTextBuffer *buffer, const gchar *name);
+void gtk_text_buffer_move_mark(GtkTextBuffer *buffer, GtkTextMark *mark, const GtkTextIter *where);
+void gtk_text_buffer_place_cursor(GtkTextBuffer *buffer, const GtkTextIter *where);
+void gtk_text_buffer_get_iter_at_mark(GtkTextBuffer *buffer, GtkTextIter *iter, GtkTextMark *mark);
+gboolean gtk_text_buffer_get_selection_bounds(GtkTextBuffer *buffer, GtkTextIter *start, GtkTextIter *end);
+gboolean gtk_text_mark_get_deleted(GtkTextMark *mark);
+void gtk_text_mark_set_visible(GtkTextMark *mark, gboolean setting);
+gboolean gtk_text_mark_get_visible(GtkTextMark *mark);
+
+gint gtk_text_iter_get_offset(const GtkTextIter *iter);
+gint gtk_text_iter_get_line(const GtkTextIter *iter);
+gint gtk_text_iter_get_line_offset(const GtkTextIter *iter);
+gint gtk_text_iter_get_line_index(const GtkTextIter *iter);
+gunichar gtk_text_iter_get_char(const GtkTextIter *iter);
+void gtk_text_iter_set_offset(GtkTextIter *iter, gint offset);
+void gtk_text_iter_set_line(GtkTextIter *iter, gint line_number);
+void gtk_text_iter_set_line_offset(GtkTextIter *iter, gint char_on_line);
+gboolean gtk_text_iter_forward_char(GtkTextIter *iter);
+gboolean gtk_text_iter_backward_char(GtkTextIter *iter);
+gboolean gtk_text_iter_forward_line(GtkTextIter *iter);
+gboolean gtk_text_iter_backward_line(GtkTextIter *iter);
+gboolean gtk_text_iter_forward_to_end(GtkTextIter *iter);
+gboolean gtk_text_iter_equal(const GtkTextIter *lhs, const GtkTextIter *rhs);
+gint gtk_text_iter_compare(const GtkTextIter *lhs, const GtkTextIter *rhs);
+
+GtkWidget *gtk_text_view_new(void);
+GtkWidget *gtk_text_view_new_with_buffer(GtkTextBuffer *buffer);
+GtkTextBuffer *gtk_text_view_get_buffer(GtkTextView *text_view);
+void gtk_text_view_set_buffer(GtkTextView *text_view, GtkTextBuffer *buffer);
+void gtk_text_view_set_editable(GtkTextView *text_view, gboolean setting);
+gboolean gtk_text_view_get_editable(GtkTextView *text_view);
+void gtk_text_view_set_cursor_visible(GtkTextView *text_view, gboolean setting);
+gboolean gtk_text_view_get_cursor_visible(GtkTextView *text_view);
+void gtk_text_view_set_wrap_mode(GtkTextView *text_view, GtkWrapMode wrap_mode);
+GtkWrapMode gtk_text_view_get_wrap_mode(GtkTextView *text_view);
+void gtk_text_view_set_left_margin(GtkTextView *text_view, gint left_margin);
+gint gtk_text_view_get_left_margin(GtkTextView *text_view);
+void gtk_text_view_set_right_margin(GtkTextView *text_view, gint right_margin);
+gint gtk_text_view_get_right_margin(GtkTextView *text_view);
+void gtk_text_view_set_top_margin(GtkTextView *text_view, gint top_margin);
+gint gtk_text_view_get_top_margin(GtkTextView *text_view);
+void gtk_text_view_set_bottom_margin(GtkTextView *text_view, gint bottom_margin);
+gint gtk_text_view_get_bottom_margin(GtkTextView *text_view);
+void gtk_text_view_set_indent(GtkTextView *text_view, gint indent);
+void gtk_text_view_set_monospace(GtkTextView *text_view, gboolean monospace);
+gboolean gtk_text_view_get_monospace(GtkTextView *text_view);
+void gtk_text_view_set_accepts_tab(GtkTextView *text_view, gboolean accepts_tab);
+gboolean gtk_text_view_get_accepts_tab(GtkTextView *text_view);
+void gtk_text_view_set_pixels_above_lines(GtkTextView *text_view, gint pixels_above_lines);
+void gtk_text_view_set_pixels_below_lines(GtkTextView *text_view, gint pixels_below_lines);
+void gtk_text_view_scroll_to_mark(GtkTextView *text_view, GtkTextMark *mark, gdouble within_margin,
+                                  gboolean use_align, gdouble xalign, gdouble yalign);
+void gtk_text_view_scroll_to_iter(GtkTextView *text_view, GtkTextIter *iter, gdouble within_margin,
+                                  gboolean use_align, gdouble xalign, gdouble yalign);
+void gtk_text_view_scroll_mark_onscreen(GtkTextView *text_view, GtkTextMark *mark);
+void gtk_text_view_scroll_to_point(GtkTextView *text_view, gint x, gint y);
+void gtk_text_view_get_iter_location(GtkTextView *text_view, const GtkTextIter *iter, GdkRectangle *location);
+void gtk_text_view_get_line_yrange(GtkTextView *text_view, const GtkTextIter *iter, gint *y, gint *height);
+void gtk_text_view_get_line_at_y(GtkTextView *text_view, GtkTextIter *target_iter, gint y, gint *line_top);
 
 /* dialog */
 GtkWidget *gtk_dialog_new(void);

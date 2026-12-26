@@ -124,6 +124,69 @@ void g_object_get_property(GObject *object, const gchar *property_name, GValue *
     (void)object; (void)property_name; (void)value;
 }
 
+/* ------------------------------------------------------------------ */
+/* GValue                                                              */
+/* ------------------------------------------------------------------ */
+GValue *g_value_init(GValue *value, GType g_type) {
+    if (!value) return NULL;
+    value->g_type = g_type;
+    value->data.v_pointer = NULL;
+    return value;
+}
+void g_value_unset(GValue *value) {
+    if (!value) return;
+    if (value->g_type == G_TYPE_STRING) g_free(value->data.v_pointer);
+    value->data.v_pointer = NULL;
+    value->g_type = G_TYPE_INVALID;
+}
+void g_value_reset(GValue *value) { g_value_unset(value); }
+void g_value_copy(const GValue *src_value, GValue *dest_value) {
+    if (!src_value || !dest_value) return;
+    g_value_init(dest_value, src_value->g_type);
+    if (src_value->g_type == G_TYPE_STRING) {
+        dest_value->data.v_pointer = g_strdup((const char *)src_value->data.v_pointer);
+    } else {
+        dest_value->data = src_value->data;
+    }
+}
+gboolean g_value_type_compatible(GType src_type, GType dest_type) {
+    if (src_type == dest_type) return TRUE;
+    if (src_type >= G_TYPE_INT && src_type <= G_TYPE_DOUBLE &&
+        dest_type >= G_TYPE_INT && dest_type <= G_TYPE_DOUBLE) return TRUE;
+    return FALSE;
+}
+void g_value_set_boolean(GValue *v, gboolean x) { if (v) { v->g_type = G_TYPE_BOOLEAN; v->data.v_bool = x ? TRUE : FALSE; } }
+gboolean g_value_get_boolean(const GValue *v) { return v ? v->data.v_bool : FALSE; }
+void g_value_set_int(GValue *v, gint x) { if (v) { v->g_type = G_TYPE_INT; v->data.v_int = x; } }
+gint g_value_get_int(const GValue *v) { return v ? v->data.v_int : 0; }
+void g_value_set_uint(GValue *v, guint x) { if (v) { v->g_type = G_TYPE_UINT; v->data.v_uint = x; } }
+guint g_value_get_uint(const GValue *v) { return v ? v->data.v_uint : 0; }
+void g_value_set_long(GValue *v, glong x) { if (v) { v->g_type = G_TYPE_LONG; v->data.v_long = x; } }
+glong g_value_get_long(const GValue *v) { return v ? v->data.v_long : 0; }
+void g_value_set_ulong(GValue *v, gulong x) { if (v) { v->g_type = G_TYPE_ULONG; v->data.v_ulong = x; } }
+gulong g_value_get_ulong(const GValue *v) { return v ? v->data.v_ulong : 0; }
+void g_value_set_int64(GValue *v, gint64 x) { if (v) { v->g_type = G_TYPE_INT64; v->data.v_int64 = x; } }
+gint64 g_value_get_int64(const GValue *v) { return v ? v->data.v_int64 : 0; }
+void g_value_set_uint64(GValue *v, guint64 x) { if (v) { v->g_type = G_TYPE_UINT64; v->data.v_uint64 = x; } }
+guint64 g_value_get_uint64(const GValue *v) { return v ? v->data.v_uint64 : 0; }
+void g_value_set_float(GValue *v, gfloat x) { if (v) { v->g_type = G_TYPE_FLOAT; v->data.v_float = x; } }
+gfloat g_value_get_float(const GValue *v) { return v ? v->data.v_float : 0; }
+void g_value_set_double(GValue *v, gdouble x) { if (v) { v->g_type = G_TYPE_DOUBLE; v->data.v_double = x; } }
+gdouble g_value_get_double(const GValue *v) { return v ? v->data.v_double : 0; }
+void g_value_set_string(GValue *v, const gchar *s) {
+    if (!v) return;
+    if (v->g_type == G_TYPE_STRING) g_free(v->data.v_pointer);
+    v->g_type = G_TYPE_STRING;
+    v->data.v_pointer = g_strdup(s);
+}
+void g_value_set_static_string(GValue *v, const gchar *s) { g_value_set_string(v, s); }
+const gchar *g_value_get_string(const GValue *v) {
+    return (v && v->g_type == G_TYPE_STRING) ? (const gchar *)v->data.v_pointer : NULL;
+}
+gchar *g_value_dup_string(const GValue *v) { return g_strdup(g_value_get_string(v)); }
+void g_value_set_pointer(GValue *v, gpointer p) { if (v) { v->g_type = G_TYPE_POINTER; v->data.v_pointer = p; } }
+gpointer g_value_get_pointer(const GValue *v) { return v ? v->data.v_pointer : NULL; }
+
 void g_object_set_data_full(GObject *object, const gchar *key, gpointer data, GDestroyNotify destroy) {
     if (!object || !key) return;
     for (int i = 0; i < object->n_qdata; i++) {

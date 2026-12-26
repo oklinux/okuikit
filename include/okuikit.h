@@ -135,6 +135,21 @@ typedef enum OkAlign {
     OK_ALIGN_RIGHT = 2
 } OkAlign;
 
+/* Normalized key codes delivered to custom widgets through OkWidget.on_key. */
+typedef enum OkKey {
+    OK_KEY_NONE = 0,
+    OK_KEY_CHAR,
+    OK_KEY_BACKSPACE,
+    OK_KEY_DELETE,
+    OK_KEY_RETURN,
+    OK_KEY_LEFT,
+    OK_KEY_RIGHT,
+    OK_KEY_UP,
+    OK_KEY_DOWN,
+    OK_KEY_HOME,
+    OK_KEY_END
+} OkKey;
+
 struct OkWidget {
     OkWidgetType type;
     int id;
@@ -173,6 +188,9 @@ struct OkWidget {
     void (*on_value_changed)(OkWidget *w);
     void (*on_activate)(OkWidget *w);
     void (*on_select)(OkWidget *w);
+    void (*on_key)(OkWidget *w, int key, uint32_t codepoint);
+    void (*on_mouse_down)(OkWidget *w, int x, int y);
+    int (*on_wheel)(OkWidget *w, int x, int y, int delta);
     void (*draw)(OkWidget *w, OkUiContext *ctx, OkSurface *s);
     void *user_data;
 

@@ -296,6 +296,7 @@ void ok_ui_pointer_down(OkUiContext *ctx, int x, int y) {
     OkWidget *hit = hit_test(ctx, x, y);
     if (!hit) return;
     if (hit->focusable) set_focus(ctx, hit);
+    if (hit->on_mouse_down) hit->on_mouse_down(hit, x, y);
     if (hit->type == OK_WIDGET_COMBO) {
         hit->pressed = 0;
         if (hit->option_count > 0) {
@@ -365,7 +366,9 @@ int ok_ui_wheel(OkUiContext *ctx, int x, int y, int delta) {
         return 1;
     }
     OkWidget *hit = hit_test(ctx, x, y);
-    if (!hit || hit->type != OK_WIDGET_LIST) return 0;
+    if (!hit) return 0;
+    if (hit->on_wheel) return hit->on_wheel(hit, x, y, delta);
+    if (hit->type != OK_WIDGET_LIST) return 0;
     int vis = list_visible_rows(hit);
     int max_scroll = hit->option_count - vis;
     if (max_scroll < 0) max_scroll = 0;

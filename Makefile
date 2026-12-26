@@ -21,7 +21,7 @@ GTK_PC := build/pkgconfig/gtk+-3.0.pc
 OKGTK_PC := build/pkgconfig/okuikit-gtk.pc
 
 all: $(LIB) $(GTK_LIB) $(GTK_PC) $(OKGTK_PC) \
-     build/okuikit-demo build/okde-demo build/formal-demo build/gtk-settings build/gtk-gallery
+     build/okuikit-demo build/okde-demo build/formal-demo build/gtk-settings build/gtk-gallery build/gtk-editor
 
 build/obj:
 	@mkdir -p build/obj
@@ -65,6 +65,10 @@ build/gtk-settings: compat/examples/gtk_settings.c $(GTK_LIB)
 build/gtk-gallery: compat/examples/gtk_gallery.c $(GTK_LIB)
 	$(CC) $(CFLAGS) -Icompat/gtk -Icompat/glib -Icompat/gobject \
 		compat/examples/gtk_gallery.c $(GTK_LIB) -o $@ $(LDLIBS)
+
+build/gtk-editor: compat/examples/gtk_editor.c $(GTK_LIB)
+	$(CC) $(CFLAGS) -Icompat/gtk -Icompat/glib -Icompat/gobject \
+		compat/examples/gtk_editor.c $(GTK_LIB) -o $@ $(LDLIBS)
 
 build/test_core: tests/test_core.c $(LIB)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDLIBS)

@@ -557,6 +557,323 @@ static void test_new_widgets_headless(void) {
     g_free(ctx);
 }
 
+
+static int g_tv_activated = 0;
+static int g_tv_activated_row = -1;
+static int g_tv_sel_changed = 0;
+static int g_text_changed = 0;
+
+static void on_tree_row_activated(GtkTreeView *view, GtkTreePath *path, GtkTreeViewColumn *col, gpointer data) {
+    (void)view; (void)col; (void)data;
+    g_tv_activated++;
+    if (path) g_tv_activated_row = gtk_tree_path_get_indices(path)[0];
+}
+static void on_tree_sel_changed(GtkTreeSelection *sel, gpointer data) {
+    (void)sel; (void)data; g_tv_sel_changed++;
+}
+static void on_buffer_changed(GtkTextBuffer *buf, gpointer data) {
+    (void)buf; (void)data; g_text_changed++;
+}
+
+static void test_tree_text_headless(void) {
+    /* GValue basics */
+    GValue gv;
+    g_value_init(&gv, G_TYPE_STRING);
+    g_value_set_string(&gv, "okuikit");
+    CHECK(strcmp(g_value_get_string(&gv), "okuikit") == 0, "GValue string");
+    gchar *dup = g_value_dup_string(&gv);
+    CHECK(strcmp(dup, "okuikit") == 0, "GValue dup string");
+    g_free(dup);
+    g_value_unset(&gv);
+    CHECK(g_value_get_string(&gv) == NULL, "GValue unset clears string");
+
+    /* ListStore */
+    GtkListStore *store = gtk_list_store_new(3, G_TYPE_STRING, G_TYPE_INT, G_TYPE_STRING);
+    CHECK(gtk_tree_model_get_n_columns(GTK_TREE_MODEL(store)) == 3, "list store columns");
+    CHECK(gtk_tree_model_get_column_type(GTK_TREE_MODEL(store), 1) == G_TYPE_INT, "list store column type");
+    GtkTreeIter iter;
+    gtk_list_store_append(store, &iter);
+    gtk_list_store_set(store, &iter, 0, "alpha.c", 1, 12, 2, "C 源码", -1);
+    gtk_list_store_insert_with_values(store, &iter, -1, 0, "beta.h", 1, 8, 2, "头文件", -1);
+    gtk_list_store_append(store, &iter);
+    gtk_list_store_set(store, &iter, 0, "gamma.txt", 1, 3, 2, "文本", -1);
+    gtk_list_store_insert_with_values(store, &iter, 0, 0, "readme.md", 1, 5, 2, "文档", -1);
+    CHECK(store->n_rows == 4, "list store row count after insert");
+    gchar *s = NULL; gint n = 0; gchar *kind = NULL;
+    CHECK(gtk_tree_model_get_iter_first(GTK_TREE_MODEL(store), &iter), "tree model iter first");
+    gtk_tree_model_get(GTK_TREE_MODEL(store), &iter, 0, &s, 1, &n, 2, &kind, -1);
+    CHECK(s && strcmp(s, "readme.md") == 0 && n == 5 && strcmp(kind, "文档") == 0, "tree model get row 0");
+    g_free(s); g_free(kind);
+    CHECK(gtk_tree_model_iter_next(GTK_TREE_MODEL(store), &iter), "tree model iter next");
+    s = NULL; n = 0; kind = NULL;
+    gtk_tree_model_get(GTK_TREE_MODEL(store), &iter, 0, &s, 1, &n, 2, &kind, -1);
+    CHECK(s && strcmp(s, "alpha.c") == 0 && n == 12 && strcmp(kind, "C 源码") == 0, "tree model get row 1");
+    g_free(s); g_free(kind);
+    GtkTreePath *p = gtk_tree_model_get_path(GTK_TREE_MODEL(store), &iter);
+    CHECK(p && gtk_tree_path_get_indices(p)[0] == 1 && gtk_tree_path_get_depth(p) == 1, "tree model get path");
+    gchar *pstr = gtk_tree_path_to_string(p);
+    CHECK(pstr && strcmp(pstr, "1") == 0, "tree path to string");
+    g_free(pstr);
+    GValue v;
+    gtk_tree_model_get_value(GTK_TREE_MODEL(store), &iter, 1, &v);
+    CHECK(g_value_get_int(&v) == 12, "tree model get_value int");
+    g_value_unset(&v);
+    gtk_tree_model_get_value(GTK_TREE_MODEL(store), &iter, 0, &v);
+    CHECK(g_value_get_string(&v) && strcmp(g_value_get_string(&v), "alpha.c") == 0, "tree model get_value string");
+    g_value_unset(&v);
+    gtk_tree_path_free(p);
+
+    /* TreeView with columns and selection */
+    GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 520, 320);
+    GtkWidget *tv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(store));
+    CHECK(gtk_tree_view_get_model(GTK_TREE_VIEW(tv)) == GTK_TREE_MODEL(store), "tree view model getter");
+    GtkCellRenderer *r0 = gtk_cell_renderer_text_new();
+    GtkTreeViewColumn *c0 = gtk_tree_view_column_new_with_attributes("文件", r0, "text", 0, NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(tv), c0);
+    GtkCellRenderer *r1 = gtk_cell_renderer_text_new();
+    gtk_tree_view_insert_column_with_attributes(GTK_TREE_VIEW(tv), -1, "行数", r1, "text", 1, NULL);
+    GtkCellRenderer *r2 = gtk_cell_renderer_text_new();
+    GtkTreeViewColumn *c2 = gtk_tree_view_column_new();
+    gtk_tree_view_column_set_title(c2, "类型");
+    gtk_tree_view_column_pack_start(c2, r2, TRUE);
+    gtk_tree_view_column_add_attribute(c2, r2, "text", 2);
+    gtk_tree_view_column_set_expand(c2, TRUE);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(tv), c2);
+    CHECK(tv->n_tree_columns == 3, "tree view has three columns");
+    CHECK(strcmp(gtk_tree_view_column_get_title(GTK_TREE_VIEW(tv)->tree_columns[0]), "文件") == 0, "tree column title");
+    CHECK(gtk_tree_view_column_get_expand(GTK_TREE_VIEW(tv)->tree_columns[2]), "tree column expand");
+    gtk_container_add(GTK_CONTAINER(win), tv);
+
+    OkUiContext *ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 520;
+    ctx->height = 320;
+    win->uictx = ctx;
+
+    GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(tv));
+    g_signal_connect(sel, "changed", G_CALLBACK(on_tree_sel_changed), NULL);
+    g_signal_connect(tv, "row-activated", G_CALLBACK(on_tree_row_activated), NULL);
+
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    CHECK(tv->okw && tv->okw->option_count == 4, "tree view row count synced to core list");
+    CHECK(tv->okw->text[0] != 0, "tree view reserves header band");
+    CHECK(strcmp(gtk_tree_view_column_get_title(GTK_TREE_VIEW(tv)->tree_columns[1]), "行数") == 0, "inserted column title");
+
+    /* click row 1 inside the core list area (header 22 + row index) */
+    int tx = tv->okw->rect.x + 40;
+    int ty = tv->okw->rect.y + 22 + 22 + 10;
+    ok_ui_pointer_motion(ctx, tx, ty);
+    ok_ui_pointer_down(ctx, tx, ty);
+    ok_ui_pointer_up(ctx, tx, ty);
+    CHECK(tv->sel_row == 1, "tree view click selects row");
+    CHECK(g_tv_sel_changed == 1, "tree selection changed emitted");
+    GtkTreeModel *smodel = NULL;
+    GtkTreeIter siter;
+    CHECK(gtk_tree_selection_get_selected(sel, &smodel, &siter) && siter.row == 1, "tree selection get_selected");
+    CHECK(gtk_tree_selection_count_selected_rows(sel) == 1, "tree selection count");
+    gchar *sel_name = NULL;
+    gtk_tree_model_get(smodel, &siter, 0, &sel_name, -1);
+    CHECK(sel_name && strcmp(sel_name, "alpha.c") == 0, "tree selection iter maps to store row");
+    g_free(sel_name);
+    GList *rows = gtk_tree_selection_get_selected_rows(sel, NULL);
+    CHECK(rows && g_list_length(rows) == 1, "tree selection selected rows list");
+    if (rows) {
+        gtk_tree_path_free((GtkTreePath *)rows->data);
+        g_list_free(rows);
+    }
+
+    /* double click on the same row emits row-activated */
+    ok_ui_pointer_down(ctx, tx, ty);
+    ok_ui_pointer_up(ctx, tx, ty);
+    CHECK(g_tv_activated == 1 && g_tv_activated_row == 1, "tree row-activated on double click");
+
+    /* keyboard navigation and Enter */
+    tv->okw->on_key(tv->okw, OK_KEY_DOWN, 0);
+    CHECK(tv->sel_row == 2, "tree keyboard down moves selection");
+    tv->okw->on_key(tv->okw, OK_KEY_END, 0);
+    CHECK(tv->sel_row == 3, "tree keyboard End selects last row");
+    tv->okw->on_key(tv->okw, OK_KEY_RETURN, 0);
+    CHECK(g_tv_activated == 2 && g_tv_activated_row == 3, "tree Enter activates selected row");
+    tv->okw->on_key(tv->okw, OK_KEY_HOME, 0);
+    CHECK(tv->sel_row == 0, "tree keyboard Home selects first row");
+    gtk_tree_selection_select_path(sel, p = gtk_tree_path_new_from_string("2"));
+    gtk_tree_path_free(p);
+    CHECK(tv->sel_row == 2 && tv->okw->selected == 2, "tree selection select_path");
+    gtk_tree_selection_unselect_all(sel);
+    CHECK(tv->sel_row == -1 && g_tv_sel_changed >= 3, "tree selection unselect_all");
+    gtk_tree_selection_set_mode(sel, GTK_SELECTION_NONE);
+    gtk_tree_selection_select_iter(sel, &siter);
+    CHECK(tv->sel_row == -1, "tree selection NONE blocks selection");
+    gtk_tree_selection_set_mode(sel, GTK_SELECTION_SINGLE);
+
+    /* columns headers visibility */
+    gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(tv), FALSE);
+    okgtk_layout_and_sync(win);
+    CHECK(tv->okw->text[0] == 0, "hidden headers clear core header band");
+    gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(tv), TRUE);
+    okgtk_layout_and_sync(win);
+    CHECK(tv->okw->text[0] != 0, "shown headers restore core header band");
+
+    g_object_unref(win);
+    g_free(ctx);
+    g_object_unref(store);
+
+    /* TextBuffer / GtkTextIter / GtkTextMark */
+    GtkTextBuffer *buf = gtk_text_buffer_new(NULL);
+    g_signal_connect(buf, "changed", G_CALLBACK(on_buffer_changed), NULL);
+    gtk_text_buffer_set_text(buf, "hello\nworld\n", -1);
+    CHECK(g_text_changed == 1, "text buffer changed signal on set_text");
+    CHECK(gtk_text_buffer_get_char_count(buf) == 12, "text buffer char count");
+    CHECK(gtk_text_buffer_get_line_count(buf) == 3, "text buffer line count");
+    GtkTextIter start, end, it;
+    gtk_text_buffer_get_bounds(buf, &start, &end);
+    gchar *all = gtk_text_buffer_get_text(buf, &start, &end, FALSE);
+    CHECK(strcmp(all, "hello\nworld\n") == 0, "text buffer get full text");
+    g_free(all);
+    gtk_text_buffer_get_iter_at_offset(buf, &it, 0);
+    CHECK(gtk_text_iter_get_line(&it) == 0 && gtk_text_iter_get_line_offset(&it) == 0, "text iter at offset 0");
+    CHECK(gtk_text_iter_get_char(&it) == 'h', "text iter get char");
+    CHECK(gtk_text_iter_forward_char(&it) && it.offset == 1, "text iter forward_char");
+    CHECK(gtk_text_iter_backward_char(&it) && it.offset == 0, "text iter backward_char");
+    gtk_text_buffer_get_iter_at_line_offset(buf, &it, 1, 2);
+    CHECK(it.offset == 8 && gtk_text_iter_get_line(&it) == 1 && gtk_text_iter_get_line_offset(&it) == 2, "text iter at line offset");
+    CHECK(gtk_text_iter_forward_line(&it) && gtk_text_iter_get_line(&it) == 2, "text iter forward_line");
+    CHECK(gtk_text_iter_backward_line(&it) && gtk_text_iter_get_line(&it) == 1, "text iter backward_line");
+    gtk_text_buffer_get_iter_at_offset(buf, &it, 3);
+    gtk_text_buffer_insert(buf, &it, "XYZ", -1);
+    CHECK(g_text_changed == 2, "text buffer insert emits changed");
+    gtk_text_buffer_get_bounds(buf, &start, &end);
+    all = gtk_text_buffer_get_text(buf, &start, &end, FALSE);
+    CHECK(strcmp(all, "helXYZlo\nworld\n") == 0, "text buffer insert at iter");
+    g_free(all);
+    gtk_text_buffer_get_iter_at_offset(buf, &it, 0);
+    GtkTextMark *mark = gtk_text_buffer_create_mark(buf, "bookmark", &it, FALSE);
+    CHECK(mark && gtk_text_buffer_get_mark(buf, "bookmark") == mark, "text mark create and lookup");
+    gtk_text_buffer_get_iter_at_offset(buf, &it, 3);
+    gtk_text_buffer_insert(buf, &it, "12", -1);
+    GtkTextIter mit;
+    gtk_text_buffer_get_iter_at_mark(buf, &mit, mark);
+    CHECK(mit.offset == 0, "text mark before insertion stays at start");
+    gtk_text_buffer_get_iter_at_offset(buf, &it, 0);
+    gtk_text_buffer_move_mark(buf, mark, &it);
+    gtk_text_buffer_get_iter_at_offset(buf, &it, 2);
+    gtk_text_buffer_insert(buf, &it, "ab", -1);
+    gtk_text_buffer_get_iter_at_mark(buf, &mit, mark);
+    CHECK(mit.offset == 0, "text mark left gravity unchanged");
+    gtk_text_buffer_get_iter_at_offset(buf, &it, 0);
+    gtk_text_buffer_place_cursor(buf, &it);
+    gtk_text_buffer_insert_at_cursor(buf, ">>", -1);
+    gtk_text_buffer_get_iter_at_mark(buf, &mit, gtk_text_buffer_get_insert(buf));
+    CHECK(mit.offset == 2, "insert_at_cursor moves insert mark");
+
+    /* TextView editing and signals */
+    GtkWidget *twin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(twin), 420, 180);
+    GtkTextBuffer *vbuf = gtk_text_buffer_new(NULL);
+    g_signal_connect(vbuf, "changed", G_CALLBACK(on_buffer_changed), NULL);
+    GtkWidget *textview = gtk_text_view_new_with_buffer(vbuf);
+    gtk_container_add(GTK_CONTAINER(twin), textview);
+    CHECK(gtk_text_view_get_buffer(GTK_TEXT_VIEW(textview)) == vbuf, "text view buffer getter");
+    OkUiContext *tctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(tctx, okgtk_font(), ok_theme_default());
+    tctx->width = 420;
+    tctx->height = 180;
+    twin->uictx = tctx;
+    okgtk_realize_tree(twin, tctx);
+    okgtk_layout_and_sync(twin);
+    CHECK(textview->okw && textview->okw->interactive && textview->okw->focusable, "text view core widget interactive");
+    gtk_text_buffer_set_text(vbuf, "abc\ndef", -1);
+    int changed_before = g_text_changed;
+    /* top-left of first line */
+    gtk_text_buffer_get_iter_at_offset(vbuf, &it, 0);
+    gtk_text_buffer_place_cursor(vbuf, &it);
+    /* End then type '!' */
+    textview->okw->on_key(textview->okw, OK_KEY_END, 0);
+    gtk_text_buffer_get_iter_at_mark(vbuf, &it, gtk_text_buffer_get_insert(vbuf));
+    CHECK(it.offset == 3, "text view End moves cursor to line end");
+    textview->okw->on_key(textview->okw, OK_KEY_CHAR, '!');
+    CHECK(g_text_changed == changed_before + 1, "text view typing emits buffer changed");
+    gtk_text_buffer_get_bounds(vbuf, &start, &end);
+    all = gtk_text_buffer_get_text(vbuf, &start, &end, FALSE);
+    CHECK(strcmp(all, "abc!\ndef") == 0, "text view inserts character");
+    g_free(all);
+    textview->okw->on_key(textview->okw, OK_KEY_RETURN, 0);
+    textview->okw->on_key(textview->okw, OK_KEY_CHAR, 'X');
+    textview->okw->on_key(textview->okw, OK_KEY_BACKSPACE, 0);
+    gtk_text_buffer_get_bounds(vbuf, &start, &end);
+    all = gtk_text_buffer_get_text(vbuf, &start, &end, FALSE);
+    CHECK(strcmp(all, "abc!\n\ndef") == 0, "text view Return and Backspace");
+    g_free(all);
+    textview->okw->on_key(textview->okw, OK_KEY_LEFT, 0);
+    textview->okw->on_key(textview->okw, OK_KEY_DELETE, 0);
+    gtk_text_buffer_get_bounds(vbuf, &start, &end);
+    all = gtk_text_buffer_get_text(vbuf, &start, &end, FALSE);
+    CHECK(strcmp(all, "abc!\ndef") == 0, "text view Left and Delete");
+    g_free(all);
+
+    /* click caret placement on second line via core pointer hook */
+    gtk_text_buffer_set_text(vbuf, "abc\ndef", -1);
+    int fh = ok_font_px(okgtk_font());
+    int lh = fh + 4;
+    int cx = textview->okw->rect.x + 6 + 1;
+    int cy = textview->okw->rect.y + 6 + lh + lh / 2;
+    ok_ui_pointer_down(tctx, cx, cy);
+    ok_ui_pointer_up(tctx, cx, cy);
+    textview->okw->on_key(textview->okw, OK_KEY_CHAR, 'X');
+    gtk_text_buffer_get_bounds(vbuf, &start, &end);
+    all = gtk_text_buffer_get_text(vbuf, &start, &end, FALSE);
+    CHECK(strcmp(all, "abc\nXdef") == 0, "text view mouse click places caret");
+    g_free(all);
+
+    /* read-only blocks edits but preserves navigation */
+    gtk_text_view_set_editable(GTK_TEXT_VIEW(textview), FALSE);
+    textview->okw->on_key(textview->okw, OK_KEY_CHAR, 'Q');
+    gtk_text_buffer_get_bounds(vbuf, &start, &end);
+    all = gtk_text_buffer_get_text(vbuf, &start, &end, FALSE);
+    CHECK(strcmp(all, "abc\nXdef") == 0, "read-only text view ignores typing");
+    g_free(all);
+    gtk_text_view_set_editable(GTK_TEXT_VIEW(textview), TRUE);
+    CHECK(gtk_text_view_get_editable(GTK_TEXT_VIEW(textview)), "text view editable getter");
+
+    /* wheel scrolling and iter location */
+    GString *many = g_string_new("");
+    for (int i = 0; i < 40; i++) g_string_append_printf(many, "line%02d\n", i);
+    gtk_text_buffer_set_text(vbuf, many->str, (gint)many->len);
+    g_string_free(many, TRUE);
+    okgtk_layout_and_sync(twin);
+    int wheel = ok_ui_wheel(tctx, textview->okw->rect.x + 20, textview->okw->rect.y + 20, 1);
+    CHECK(wheel == 1 && textview->text_scroll_line == 1, "text view wheel scrolls lines");
+    gtk_text_buffer_get_iter_at_line(vbuf, &it, 2);
+    gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(textview), &it, 0.0, FALSE, 0.0, 0.0);
+    CHECK(textview->text_scroll_line >= 0, "text view scroll_to_iter within range");
+    GdkRectangle loc;
+    gtk_text_view_get_iter_location(GTK_TEXT_VIEW(textview), &it, &loc);
+    CHECK(loc.height == lh && loc.width > 0, "text view iter location");
+    int ly = 0, lh2 = 0;
+    gtk_text_view_get_line_yrange(GTK_TEXT_VIEW(textview), &it, &ly, &lh2);
+    CHECK(lh2 == lh, "text view line yrange");
+
+    /* GtkTextIter helpers and buffer delete */
+    gtk_text_buffer_get_iter_at_offset(vbuf, &it, 0);
+    gtk_text_buffer_get_end_iter(vbuf, &end);
+    GtkTextIter it2 = it;
+    CHECK(gtk_text_iter_equal(&it, &it2), "text iter equal");
+    gtk_text_iter_forward_char(&it2);
+    CHECK(gtk_text_iter_compare(&it, &it2) < 0, "text iter compare");
+    gtk_text_buffer_delete(vbuf, &it, &it2);
+    gtk_text_buffer_get_bounds(vbuf, &start, &end);
+    all = gtk_text_buffer_get_text(vbuf, &start, &end, FALSE);
+    CHECK(all && all[0] && all[0] != 'l', "text buffer delete range");
+    g_free(all);
+
+    g_object_unref(vbuf);
+    g_object_unref(twin);
+    g_free(tctx);
+    g_object_unref(buf);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -568,6 +885,7 @@ int main(void) {
     test_notebook_layout_headless();
     test_dialog_layout_headless();
     test_new_widgets_headless();
+    test_tree_text_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

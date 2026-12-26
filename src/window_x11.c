@@ -237,10 +237,32 @@ int ok_window_step(OkWindow *win, int timeout_ms) {
                 redraw = 1;
                 break;
             }
-            if (ks == XK_BackSpace) ok_ui_key_backspace(ctx);
-            else if (ks == XK_Tab || ks == XK_ISO_Left_Tab) {
+            if (ks == XK_Tab || ks == XK_ISO_Left_Tab) {
                 ok_ui_key_tab(ctx, (ev.xkey.state & ShiftMask) || ks == XK_ISO_Left_Tab);
-            } else if (ks == XK_Return || ks == XK_KP_Enter) {
+            } else if (ctx->focused && ctx->focused->on_key) {
+                int key = OK_KEY_NONE;
+                uint32_t cp = 0;
+                switch (ks) {
+                    case XK_BackSpace: key = OK_KEY_BACKSPACE; break;
+                    case XK_Delete: key = OK_KEY_DELETE; break;
+                    case XK_Return: case XK_KP_Enter: key = OK_KEY_RETURN; break;
+                    case XK_Left: key = OK_KEY_LEFT; break;
+                    case XK_Right: key = OK_KEY_RIGHT; break;
+                    case XK_Up: key = OK_KEY_UP; break;
+                    case XK_Down: key = OK_KEY_DOWN; break;
+                    case XK_Home: key = OK_KEY_HOME; break;
+                    case XK_End: key = OK_KEY_END; break;
+                    default:
+                        if (n > 0) {
+                            const char *p = buf;
+                            cp = x11_utf8_next(&p);
+                            key = OK_KEY_CHAR;
+                        }
+                        break;
+                }
+                if (key != OK_KEY_NONE) ctx->focused->on_key(ctx->focused, key, cp);
+            } else if (ks == XK_BackSpace) ok_ui_key_backspace(ctx);
+            else if (ks == XK_Return || ks == XK_KP_Enter) {
                 ok_ui_key_activate(ctx);
             } else if (ks == XK_space && (!ctx->focused || ctx->focused->type != OK_WIDGET_ENTRY)) {
                 ok_ui_key_activate(ctx);
