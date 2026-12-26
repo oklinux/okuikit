@@ -260,6 +260,8 @@ OkWindow *ok_window_open_ex(OkUiContext *ctx, int w, int h, const char *title,
 void ok_window_run(OkWindow *win);
 void ok_window_destroy(OkWindow *win);
 void ok_window_present(OkWindow *win);
+void ok_window_move(OkWindow *win, int x, int y);
+void ok_window_get_root_xy(OkWindow *win, int *x, int *y);
 /* Process at most one pending event; wait up to timeout_ms (0 = poll, -1 = block).
  * Returns 1 if an event was handled, 0 on timeout/no pending event, -1 on error. */
 int ok_window_step(OkWindow *win, int timeout_ms);

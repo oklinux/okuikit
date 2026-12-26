@@ -76,7 +76,20 @@ typedef enum OkGtkKind {
     OKGTK_KIND_SEARCH_ENTRY,
     OKGTK_KIND_SPINNER,
     OKGTK_KIND_LEVEL_BAR,
-    OKGTK_KIND_STATUSBAR
+    OKGTK_KIND_STATUSBAR,
+    OKGTK_KIND_MENU_BAR,
+    OKGTK_KIND_MENU,
+    OKGTK_KIND_MENU_ITEM,
+    OKGTK_KIND_CHECK_MENU_ITEM,
+    OKGTK_KIND_RADIO_MENU_ITEM,
+    OKGTK_KIND_SEPARATOR_MENU_ITEM,
+    OKGTK_KIND_MENU_BUTTON,
+    OKGTK_KIND_TOOLBAR,
+    OKGTK_KIND_TOOL_ITEM,
+    OKGTK_KIND_TOOL_BUTTON,
+    OKGTK_KIND_TOGGLE_TOOL_BUTTON,
+    OKGTK_KIND_MENU_TOOL_BUTTON,
+    OKGTK_KIND_SEPARATOR_TOOL_ITEM
 } OkGtkKind;
 
 typedef struct OkGtkGridChild {
@@ -305,6 +318,18 @@ struct _GtkWidget {
     int flow_homogeneous;
     int flow_col_spacing, flow_row_spacing;
     int flow_min_children, flow_max_children;
+
+    /* menus / menu button / toolbar */
+    GtkWidget *submenu;
+    GtkWidget *menu_popup;
+    int is_separator_item;
+    int draw_as_radio;
+    int tool_style;
+    int toolbar_show_arrow;
+    int separator_draw;
+    int tool_is_important;
+    int tool_use_underline;
+    char *stock_id;
 
     GtkStyleContext style;
     int realized;

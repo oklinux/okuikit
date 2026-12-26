@@ -66,6 +66,21 @@ typedef GtkWidget GtkSearchEntry;
 typedef GtkWidget GtkSpinner;
 typedef GtkWidget GtkLevelBar;
 typedef GtkWidget GtkStatusbar;
+typedef GtkWidget GtkMenuShell;
+typedef GtkWidget GtkMenuBar;
+typedef GtkWidget GtkMenu;
+typedef GtkWidget GtkMenuItem;
+typedef GtkWidget GtkCheckMenuItem;
+typedef GtkWidget GtkRadioMenuItem;
+typedef GtkWidget GtkSeparatorMenuItem;
+typedef GtkWidget GtkImageMenuItem;
+typedef GtkWidget GtkMenuButton;
+typedef GtkWidget GtkToolbar;
+typedef GtkWidget GtkToolItem;
+typedef GtkWidget GtkToolButton;
+typedef GtkWidget GtkToggleToolButton;
+typedef GtkWidget GtkMenuToolButton;
+typedef GtkWidget GtkSeparatorToolItem;
 
 typedef struct _GtkAdjustment GtkAdjustment;
 typedef struct _GtkListStore GtkListStore;
@@ -78,10 +93,6 @@ typedef struct _GtkTreePath GtkTreePath;
 typedef struct _GtkTreeViewColumn GtkTreeViewColumn;
 typedef struct _GtkTreeSelection GtkTreeSelection;
 typedef struct _GtkCellRenderer GtkCellRenderer;
-typedef struct _GtkMenu GtkMenu;
-typedef struct _GtkMenuBar GtkMenuBar;
-typedef struct _GtkMenuItem GtkMenuItem;
-typedef struct _GtkToolbar GtkToolbar;
 typedef struct _GtkPopover GtkPopover;
 typedef struct _GtkFileChooser GtkFileChooser;
 typedef struct _GtkFileFilter GtkFileFilter;
@@ -338,6 +349,21 @@ typedef enum {
 #define GTK_SPINNER(obj) ((GtkSpinner *)(obj))
 #define GTK_LEVEL_BAR(obj) ((GtkLevelBar *)(obj))
 #define GTK_STATUSBAR(obj) ((GtkStatusbar *)(obj))
+#define GTK_MENU_SHELL(obj) ((GtkMenuShell *)(obj))
+#define GTK_MENU_BAR(obj) ((GtkMenuBar *)(obj))
+#define GTK_MENU(obj) ((GtkMenu *)(obj))
+#define GTK_MENU_ITEM(obj) ((GtkMenuItem *)(obj))
+#define GTK_CHECK_MENU_ITEM(obj) ((GtkCheckMenuItem *)(obj))
+#define GTK_RADIO_MENU_ITEM(obj) ((GtkRadioMenuItem *)(obj))
+#define GTK_SEPARATOR_MENU_ITEM(obj) ((GtkSeparatorMenuItem *)(obj))
+#define GTK_IMAGE_MENU_ITEM(obj) ((GtkImageMenuItem *)(obj))
+#define GTK_MENU_BUTTON(obj) ((GtkMenuButton *)(obj))
+#define GTK_TOOLBAR(obj) ((GtkToolbar *)(obj))
+#define GTK_TOOL_ITEM(obj) ((GtkToolItem *)(obj))
+#define GTK_TOOL_BUTTON(obj) ((GtkToolButton *)(obj))
+#define GTK_TOGGLE_TOOL_BUTTON(obj) ((GtkToggleToolButton *)(obj))
+#define GTK_MENU_TOOL_BUTTON(obj) ((GtkMenuToolButton *)(obj))
+#define GTK_SEPARATOR_TOOL_ITEM(obj) ((GtkSeparatorToolItem *)(obj))
 #define GTK_TREE_MODEL(obj) ((GtkTreeModel *)(obj))
 #define GTK_LIST_STORE(obj) ((GtkListStore *)(obj))
 #define GTK_TREE_STORE(obj) ((GtkTreeStore *)(obj))
@@ -381,7 +407,19 @@ enum {
     GTK_TYPE_APPLICATION,
     GTK_TYPE_TREE_VIEW,
     GTK_TYPE_TEXT_VIEW,
-    GTK_TYPE_TEXT_BUFFER
+    GTK_TYPE_TEXT_BUFFER,
+    GTK_TYPE_MENU_BAR,
+    GTK_TYPE_MENU,
+    GTK_TYPE_MENU_ITEM,
+    GTK_TYPE_CHECK_MENU_ITEM,
+    GTK_TYPE_RADIO_MENU_ITEM,
+    GTK_TYPE_SEPARATOR_MENU_ITEM,
+    GTK_TYPE_MENU_BUTTON,
+    GTK_TYPE_TOOLBAR,
+    GTK_TYPE_TOOL_BUTTON,
+    GTK_TYPE_TOGGLE_TOOL_BUTTON,
+    GTK_TYPE_MENU_TOOL_BUTTON,
+    GTK_TYPE_SEPARATOR_TOOL_ITEM
 };
 
 /* main loop and init */
@@ -1090,6 +1128,141 @@ void gtk_statusbar_pop(GtkStatusbar *statusbar, guint context_id);
 void gtk_statusbar_remove(GtkStatusbar *statusbar, guint context_id, guint message_id);
 void gtk_statusbar_remove_all(GtkStatusbar *statusbar, guint context_id);
 GtkWidget *gtk_statusbar_get_message_area(GtkStatusbar *statusbar);
+
+/* menus, menu bar, menu items */
+typedef enum {
+    GTK_TOOLBAR_ICONS,
+    GTK_TOOLBAR_TEXT,
+    GTK_TOOLBAR_BOTH,
+    GTK_TOOLBAR_BOTH_HORIZ
+} GtkToolbarStyle;
+
+GtkWidget *gtk_menu_bar_new(void);
+GtkWidget *gtk_menu_bar_new_from_model(gpointer model);
+void gtk_menu_bar_set_pack_direction(GtkMenuBar *menubar, gint direction);
+void gtk_menu_bar_set_child_pack_direction(GtkMenuBar *menubar, gint direction);
+GtkWidget *gtk_menu_new(void);
+GtkWidget *gtk_menu_new_from_model(gpointer model);
+GtkWidget *gtk_menu_shell_get_parent_shell(GtkMenuShell *menu_shell);
+void gtk_menu_shell_append(GtkMenuShell *menu_shell, GtkWidget *child);
+void gtk_menu_shell_prepend(GtkMenuShell *menu_shell, GtkWidget *child);
+void gtk_menu_shell_insert(GtkMenuShell *menu_shell, GtkWidget *child, gint position);
+void gtk_menu_shell_remove(GtkMenuShell *menu_shell, GtkWidget *child);
+void gtk_menu_shell_set_take_focus(GtkMenuShell *menu_shell, gboolean take_focus);
+void gtk_menu_shell_select_first(GtkMenuShell *menu_shell, gboolean search_sensitive);
+void gtk_menu_shell_select_item(GtkMenuShell *menu_shell, GtkWidget *menu_item);
+GtkWidget *gtk_menu_shell_get_selected_item(GtkMenuShell *menu_shell);
+void gtk_menu_shell_cancel(GtkMenuShell *menu_shell);
+void gtk_menu_shell_deactivate(GtkMenuShell *menu_shell);
+void gtk_menu_shell_activate_item(GtkMenuShell *menu_shell, GtkWidget *menu_item, gboolean force_deactivate);
+void gtk_menu_set_active(GtkMenu *menu, guint index);
+void gtk_menu_set_accel_group(GtkMenu *menu, GtkAccelGroup *accel_group);
+void gtk_menu_reorder_child(GtkMenu *menu, GtkWidget *child, gint position);
+void gtk_menu_popup(GtkMenu *menu, GtkWidget *parent_menu_shell, GtkWidget *parent_menu_item,
+                    GdkEventButton *trigger_event, GtkWidget *attach_widget, gpointer position_func, gpointer data);
+void gtk_menu_popup_at_widget(GtkMenu *menu, GtkWidget *widget, gint gdk_gravity, gint gdk_anchor_hints, gpointer trigger_event);
+void gtk_menu_popup_at_pointer(GtkMenu *menu, gpointer trigger_event);
+void gtk_menu_popdown(GtkMenu *menu);
+GtkWidget *gtk_menu_get_attach_widget(GtkMenu *menu);
+GtkWidget *gtk_menu_item_new(void);
+GtkWidget *gtk_menu_item_new_with_label(const gchar *label);
+GtkWidget *gtk_menu_item_new_with_mnemonic(const gchar *label);
+void gtk_menu_item_set_label(GtkMenuItem *menu_item, const gchar *label);
+const gchar *gtk_menu_item_get_label(GtkMenuItem *menu_item);
+void gtk_menu_item_set_use_underline(GtkMenuItem *menu_item, gboolean setting);
+void gtk_menu_item_set_submenu(GtkMenuItem *menu_item, GtkWidget *submenu);
+GtkWidget *gtk_menu_item_get_submenu(GtkMenuItem *menu_item);
+void gtk_menu_item_set_right_justified(GtkMenuItem *menu_item, gboolean right_justified);
+void gtk_menu_item_set_accel_label(GtkMenuItem *menu_item, GtkWidget *accel_label);
+void gtk_menu_item_set_reserve_indicator(GtkMenuItem *menu_item, gboolean reserve);
+void gtk_menu_item_activate(GtkMenuItem *menu_item);
+void gtk_menu_item_select(GtkMenuItem *menu_item);
+void gtk_menu_item_deselect(GtkMenuItem *menu_item);
+GtkWidget *gtk_check_menu_item_new(void);
+GtkWidget *gtk_check_menu_item_new_with_label(const gchar *label);
+GtkWidget *gtk_check_menu_item_new_with_mnemonic(const gchar *label);
+void gtk_check_menu_item_set_active(GtkCheckMenuItem *check_menu_item, gboolean is_active);
+gboolean gtk_check_menu_item_get_active(GtkCheckMenuItem *check_menu_item);
+void gtk_check_menu_item_toggled(GtkCheckMenuItem *check_menu_item);
+void gtk_check_menu_item_set_draw_as_radio(GtkCheckMenuItem *check_menu_item, gboolean draw_as_radio);
+gboolean gtk_check_menu_item_get_draw_as_radio(GtkCheckMenuItem *check_menu_item);
+void gtk_check_menu_item_set_show_toggle(GtkCheckMenuItem *menu_item, gboolean always);
+void gtk_check_menu_item_set_inconsistent(GtkCheckMenuItem *check_menu_item, gboolean setting);
+GtkWidget *gtk_radio_menu_item_new(GSList *group);
+GtkWidget *gtk_radio_menu_item_new_with_label(GSList *group, const gchar *label);
+GtkWidget *gtk_radio_menu_item_new_with_mnemonic(GSList *group, const gchar *label);
+GtkWidget *gtk_radio_menu_item_new_from_widget(GtkRadioMenuItem *group);
+GtkWidget *gtk_radio_menu_item_new_with_label_from_widget(GtkRadioMenuItem *group, const gchar *label);
+GtkWidget *gtk_radio_menu_item_new_with_mnemonic_from_widget(GtkRadioMenuItem *group, const gchar *label);
+GSList *gtk_radio_menu_item_get_group(GtkRadioMenuItem *radio_menu_item);
+void gtk_radio_menu_item_set_group(GtkRadioMenuItem *radio_menu_item, GSList *group);
+void gtk_radio_menu_item_set_active(GtkRadioMenuItem *radio_menu_item, gboolean is_active);
+gboolean gtk_radio_menu_item_get_active(GtkRadioMenuItem *radio_menu_item);
+GtkWidget *gtk_separator_menu_item_new(void);
+GtkWidget *gtk_image_menu_item_new(void);
+GtkWidget *gtk_image_menu_item_new_with_label(const gchar *label);
+GtkWidget *gtk_image_menu_item_new_with_mnemonic(const gchar *label);
+GtkWidget *gtk_image_menu_item_new_from_stock(const gchar *stock_id, GtkAccelGroup *accel_group);
+void gtk_image_menu_item_set_always_show_image(GtkImageMenuItem *image_menu_item, gboolean always_show);
+
+/* menu button */
+GtkWidget *gtk_menu_button_new(void);
+void gtk_menu_button_set_popup(GtkMenuButton *menu_button, GtkWidget *menu);
+GtkWidget *gtk_menu_button_get_popup(GtkMenuButton *menu_button);
+void gtk_menu_button_set_menu_model(GtkMenuButton *menu_button, gpointer menu_model);
+void gtk_menu_button_set_label(GtkMenuButton *menu_button, const gchar *label);
+const gchar *gtk_menu_button_get_label(GtkMenuButton *menu_button);
+void gtk_menu_button_set_use_popover(GtkMenuButton *menu_button, gboolean use_popover);
+void gtk_menu_button_set_direction(GtkMenuButton *menu_button, gint direction);
+void gtk_menu_button_set_arrow_type(GtkMenuButton *menu_button, gint arrow_type);
+void gtk_menu_button_popup(GtkMenuButton *menu_button);
+void gtk_menu_button_popdown(GtkMenuButton *menu_button);
+
+/* toolbar and tool items */
+GtkWidget *gtk_toolbar_new(void);
+void gtk_toolbar_insert(GtkToolbar *toolbar, GtkToolItem *item, gint pos);
+GtkToolItem *gtk_toolbar_get_nth_item(GtkToolbar *toolbar, gint n);
+gint gtk_toolbar_get_n_items(GtkToolbar *toolbar);
+void gtk_toolbar_set_style(GtkToolbar *toolbar, GtkToolbarStyle style);
+GtkToolbarStyle gtk_toolbar_get_style(GtkToolbar *toolbar);
+void gtk_toolbar_set_show_arrow(GtkToolbar *toolbar, gboolean show_arrow);
+gboolean gtk_toolbar_get_show_arrow(GtkToolbar *toolbar);
+void gtk_toolbar_set_icon_size(GtkToolbar *toolbar, gint icon_size);
+void gtk_toolbar_set_orientation(GtkToolbar *toolbar, GtkOrientation orientation);
+void gtk_toolbar_unset_style(GtkToolbar *toolbar);
+GtkWidget *gtk_tool_item_new(void);
+void gtk_tool_item_set_expand(GtkToolItem *tool_item, gboolean expand);
+gboolean gtk_tool_item_get_expand(GtkToolItem *tool_item);
+void gtk_tool_item_set_homogeneous(GtkToolItem *tool_item, gboolean homogeneous);
+gboolean gtk_tool_item_get_homogeneous(GtkToolItem *tool_item);
+void gtk_tool_item_set_is_important(GtkToolItem *tool_item, gboolean is_important);
+gboolean gtk_tool_item_get_is_important(GtkToolItem *tool_item);
+void gtk_tool_item_set_tooltip_text(GtkToolItem *tool_item, const gchar *text);
+void gtk_tool_item_set_tooltip_markup(GtkToolItem *tool_item, const gchar *markup);
+void gtk_tool_item_set_visible_horizontal(GtkToolItem *tool_item, gboolean visible_horizontal);
+void gtk_tool_item_set_visible_vertical(GtkToolItem *tool_item, gboolean visible_vertical);
+GtkWidget *gtk_tool_button_new(GtkWidget *icon_widget, const gchar *label);
+GtkWidget *gtk_tool_button_new_from_stock(const gchar *stock_id);
+void gtk_tool_button_set_label(GtkToolButton *button, const gchar *label);
+const gchar *gtk_tool_button_get_label(GtkToolButton *button);
+void gtk_tool_button_set_icon_name(GtkToolButton *button, const gchar *icon_name);
+const gchar *gtk_tool_button_get_icon_name(GtkToolButton *button);
+void gtk_tool_button_set_icon_widget(GtkToolButton *button, GtkWidget *icon_widget);
+void gtk_tool_button_set_use_underline(GtkToolButton *button, gboolean use_underline);
+void gtk_tool_button_set_stock_id(GtkToolButton *button, const gchar *stock_id);
+const gchar *gtk_tool_button_get_stock_id(GtkToolButton *button);
+GtkWidget *gtk_toggle_tool_button_new(void);
+GtkWidget *gtk_toggle_tool_button_new_from_stock(const gchar *stock_id);
+void gtk_toggle_tool_button_set_active(GtkToggleToolButton *button, gboolean is_active);
+gboolean gtk_toggle_tool_button_get_active(GtkToggleToolButton *button);
+GtkWidget *gtk_menu_tool_button_new(GtkWidget *icon_widget, const gchar *label);
+GtkWidget *gtk_menu_tool_button_new_from_stock(const gchar *stock_id);
+void gtk_menu_tool_button_set_menu(GtkMenuToolButton *button, GtkWidget *menu);
+GtkWidget *gtk_menu_tool_button_get_menu(GtkMenuToolButton *button);
+void gtk_menu_tool_button_set_arrow_tooltip_text(GtkMenuToolButton *button, const gchar *text);
+GtkWidget *gtk_separator_tool_item_new(void);
+void gtk_separator_tool_item_set_draw(GtkSeparatorToolItem *item, gboolean draw);
+gboolean gtk_separator_tool_item_get_draw(GtkSeparatorToolItem *item);
 
 /* accelerator / misc no-op compatibility hooks */
 GtkAccelGroup *gtk_accel_group_new(void);

@@ -1167,6 +1167,147 @@ static void test_round1_headless(void) {
     g_object_unref(status);
 }
 
+
+static int r2_clicked, r2_toggled, r2_activated;
+static GtkWidget *r2_radio_a, *r2_radio_b, *r2_check;
+static void r2_on_clicked(GtkToolButton *b, gpointer d) { (void)b; (void)d; r2_clicked++; }
+static void r2_on_toggled_check(GtkCheckMenuItem *i, gpointer d) { (void)i; (void)d; r2_toggled++; }
+static void r2_on_activate_item(GtkMenuItem *i, gpointer d) { (void)i; (void)d; r2_activated++; }
+
+static void test_round2_headless(void) {
+    r2_clicked = r2_toggled = r2_activated = 0;
+    GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 520, 260);
+    GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    GtkWidget *menubar = gtk_menu_bar_new();
+    GtkWidget *file = gtk_menu_item_new_with_label("文件");
+    GtkWidget *file_menu = gtk_menu_new();
+    GtkWidget *new_item = gtk_menu_item_new_with_label("新建");
+    GtkWidget *open_item = gtk_image_menu_item_new_with_label("打开");
+    GtkWidget *sep = gtk_separator_menu_item_new();
+    GtkWidget *check = gtk_check_menu_item_new_with_label("自动保存");
+    GtkWidget *quit_item = gtk_menu_item_new_with_label("退出");
+    g_signal_connect(quit_item, "activate", G_CALLBACK(r2_on_activate_item), NULL);
+    g_signal_connect(check, "toggled", G_CALLBACK(r2_on_toggled_check), NULL);
+    gtk_menu_shell_append(GTK_MENU_SHELL(file_menu), new_item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(file_menu), open_item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(file_menu), sep);
+    gtk_menu_shell_append(GTK_MENU_SHELL(file_menu), check);
+    gtk_menu_shell_append(GTK_MENU_SHELL(file_menu), quit_item);
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(file), file_menu);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menubar), file);
+    CHECK(strcmp(gtk_menu_item_get_label(GTK_MENU_ITEM(file)), "文件") == 0, "menu item label");
+    CHECK(gtk_menu_item_get_submenu(GTK_MENU_ITEM(file)) == file_menu, "menu item submenu getter");
+    CHECK(file_menu->n_children == 5, "menu shell append children");
+    GtkWidget *edit = gtk_menu_item_new_with_label("编辑");
+    GtkWidget *edit_menu = gtk_menu_new();
+    GtkWidget *ra = gtk_radio_menu_item_new_with_label(NULL, "浅色");
+    GtkWidget *rb = gtk_radio_menu_item_new_with_label(gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(ra)), "深色");
+    r2_radio_a = ra; r2_radio_b = rb;
+    gtk_menu_shell_append(GTK_MENU_SHELL(edit_menu), ra);
+    gtk_menu_shell_insert(GTK_MENU_SHELL(edit_menu), rb, 0);
+    CHECK(edit_menu->n_children == 2 && edit_menu->children[0] == rb, "menu shell insert position");
+    gtk_menu_shell_remove(GTK_MENU_SHELL(edit_menu), rb);
+    CHECK(edit_menu->n_children == 1, "menu shell remove");
+    gtk_menu_shell_prepend(GTK_MENU_SHELL(edit_menu), rb);
+    CHECK(edit_menu->children[0] == rb, "menu shell prepend");
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(edit), edit_menu);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menubar), edit);
+    gtk_box_pack_start(GTK_BOX(vbox), menubar, FALSE, FALSE, 0);
+    r2_check = check;
+    GtkWidget *mb = gtk_menu_button_new();
+    gtk_menu_button_set_label(GTK_MENU_BUTTON(mb), "操作");
+    GtkWidget *mb_menu = gtk_menu_new();
+    gtk_menu_shell_append(GTK_MENU_SHELL(mb_menu), gtk_menu_item_new_with_label("刷新"));
+    gtk_menu_button_set_popup(GTK_MENU_BUTTON(mb), mb_menu);
+    CHECK(gtk_menu_button_get_popup(GTK_MENU_BUTTON(mb)) == mb_menu, "menu button popup getter");
+    CHECK(strcmp(gtk_menu_button_get_label(GTK_MENU_BUTTON(mb)), "操作") == 0, "menu button label getter");
+    GtkWidget *toolbar = gtk_toolbar_new();
+    GtkWidget *tb_new = gtk_tool_button_new(NULL, "新建");
+    GtkWidget *tb_open = gtk_tool_button_new(NULL, "打开");
+    GtkWidget *tb_sep = gtk_separator_tool_item_new();
+    GtkWidget *tb_toggle = gtk_toggle_tool_button_new();
+    gtk_tool_button_set_label(GTK_TOOL_BUTTON(tb_toggle), "加粗");
+    GtkWidget *tb_menu = gtk_menu_tool_button_new(NULL, "主题");
+    gtk_menu_tool_button_set_menu(GTK_MENU_TOOL_BUTTON(tb_menu), mb_menu);
+    g_signal_connect(tb_new, "clicked", G_CALLBACK(r2_on_clicked), NULL);
+    g_signal_connect(tb_menu, "clicked", G_CALLBACK(r2_on_clicked), NULL);
+    gtk_toolbar_insert(GTK_TOOLBAR(toolbar), tb_new, -1);
+    gtk_toolbar_insert(GTK_TOOLBAR(toolbar), tb_open, -1);
+    gtk_toolbar_insert(GTK_TOOLBAR(toolbar), tb_sep, -1);
+    gtk_toolbar_insert(GTK_TOOLBAR(toolbar), tb_toggle, -1);
+    gtk_toolbar_insert(GTK_TOOLBAR(toolbar), tb_menu, -1);
+    CHECK(gtk_toolbar_get_n_items(GTK_TOOLBAR(toolbar)) == 5, "toolbar item count");
+    CHECK(gtk_toolbar_get_nth_item(GTK_TOOLBAR(toolbar), 0) == (GtkToolItem *)tb_new, "toolbar nth item");
+    gtk_toolbar_set_style(GTK_TOOLBAR(toolbar), GTK_TOOLBAR_BOTH);
+    CHECK(gtk_toolbar_get_style(GTK_TOOLBAR(toolbar)) == GTK_TOOLBAR_BOTH, "toolbar style getter");
+    gtk_toolbar_set_show_arrow(GTK_TOOLBAR(toolbar), FALSE);
+    CHECK(!gtk_toolbar_get_show_arrow(GTK_TOOLBAR(toolbar)), "toolbar show arrow getter");
+    CHECK(gtk_menu_tool_button_get_menu(GTK_MENU_TOOL_BUTTON(tb_menu)) == mb_menu, "menu tool button menu getter");
+    gtk_box_pack_start(GTK_BOX(vbox), toolbar, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(vbox), mb, FALSE, FALSE, 0);
+    GtkWidget *area = gtk_label_new("内容区");
+    area->hexpand = 1; area->vexpand = 1;
+    gtk_box_pack_start(GTK_BOX(vbox), area, TRUE, TRUE, 0);
+    gtk_container_add(GTK_CONTAINER(win), vbox);
+    OkUiContext *ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 520; ctx->height = 260;
+    win->uictx = ctx;
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    CHECK(menubar->alloc_w == 520 && menubar->alloc_h >= 24, "menu bar allocated across window");
+    CHECK(file->alloc_x == 4 && file->alloc_w >= 40, "menu bar item placed horizontally");
+    CHECK(edit->alloc_x >= file->alloc_x + file->alloc_w, "menu bar items ordered");
+    CHECK(menubar->natural_h == 28, "menu bar natural height");
+    CHECK(toolbar->natural_h == 36, "toolbar natural height");
+    CHECK(tb_sep->natural_w == 10, "separator tool item width");
+    CHECK(tb_toggle->alloc_w >= 36 && tb_new->alloc_w >= 36, "tool button widths");
+    CHECK(tb_open->alloc_x >= tb_new->alloc_x + tb_new->alloc_w, "toolbar items ordered");
+    CHECK(tb_menu->alloc_w > tb_toggle->alloc_w, "menu tool button wider with arrow area");
+    /* menu popup structure measure: temporarily realize menu in a fake root to check natural size */
+    GtkWidget *fake = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(fake), 400, 300);
+    fake->child = file_menu; file_menu->parent = fake;
+    OkUiContext *fctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(fctx, okgtk_font(), ok_theme_default());
+    fctx->width = 400; fctx->height = 300;
+    fake->uictx = fctx;
+    okgtk_realize_tree(fake, fctx);
+    okgtk_layout_and_sync(fake);
+    CHECK(file_menu->natural_w >= 140, "menu natural minimum width");
+    CHECK(sep->natural_h == 9, "separator menu item height");
+    CHECK(check->alloc_h == 26 && quit_item->alloc_y > check->alloc_y, "menu items stacked vertically");
+    file_menu->parent = NULL; fake->child = NULL;
+    g_object_unref(fake); g_free(fctx);
+    /* signals and radio group behavior without opening popups */
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(check), TRUE);
+    CHECK(gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(check)), "check menu active");
+    CHECK(r2_toggled == 1, "check menu toggled signal");
+    gtk_menu_item_activate(GTK_MENU_ITEM(quit_item));
+    CHECK(r2_activated == 1, "menu item activate signal");
+    gtk_menu_item_activate(GTK_MENU_ITEM(check));
+    CHECK(!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(check)) && r2_toggled == 2, "check menu toggles on activate");
+    gtk_radio_menu_item_set_active(GTK_RADIO_MENU_ITEM(ra), TRUE);
+    CHECK(gtk_radio_menu_item_get_active(GTK_RADIO_MENU_ITEM(ra)), "radio menu active");
+    gtk_radio_menu_item_set_active(GTK_RADIO_MENU_ITEM(rb), TRUE);
+    CHECK(!gtk_radio_menu_item_get_active(GTK_RADIO_MENU_ITEM(ra)) &&
+          gtk_radio_menu_item_get_active(GTK_RADIO_MENU_ITEM(rb)), "radio menu group exclusive");
+    gtk_toggle_tool_button_set_active(GTK_TOGGLE_TOOL_BUTTON(tb_toggle), TRUE);
+    CHECK(gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(tb_toggle)), "toggle tool set active");
+    /* click tool button in context */
+    ok_ui_pointer_down(ctx, tb_new->okw->rect.x + 5, tb_new->okw->rect.y + 5);
+    ok_ui_pointer_up(ctx, tb_new->okw->rect.x + 5, tb_new->okw->rect.y + 5);
+    CHECK(r2_clicked == 1, "tool button click signal");
+    /* toggle tool button click */
+    GtkWidget *tb_toggle2 = tb_toggle;
+    ok_ui_pointer_down(ctx, tb_toggle2->okw->rect.x + 5, tb_toggle2->okw->rect.y + 5);
+    ok_ui_pointer_up(ctx, tb_toggle2->okw->rect.x + 5, tb_toggle2->okw->rect.y + 5);
+    CHECK(!gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(tb_toggle2)), "toggle tool click toggles active");
+    g_object_unref(win);
+    g_free(ctx);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -1180,6 +1321,7 @@ int main(void) {
     test_new_widgets_headless();
     test_tree_text_headless();
     test_round1_headless();
+    test_round2_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

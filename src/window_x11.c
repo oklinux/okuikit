@@ -131,6 +131,23 @@ OkWindow *ok_window_open(OkUiContext *ctx, int w, int h, const char *title) {
     return ok_window_open_ex(ctx, w, h, title, 0);
 }
 
+void ok_window_move(OkWindow *win, int x, int y) {
+    if (!win || !win->dpy || !win->win) return;
+    XMoveWindow(win->dpy, win->win, x, y);
+    XFlush(win->dpy);
+}
+
+void ok_window_get_root_xy(OkWindow *win, int *x, int *y) {
+    int rx = 0, ry = 0;
+    Window child = 0;
+    if (win && win->dpy && win->win) {
+        XTranslateCoordinates(win->dpy, win->win, DefaultRootWindow(win->dpy),
+                              0, 0, &rx, &ry, &child);
+    }
+    if (x) *x = rx;
+    if (y) *y = ry;
+}
+
 void ok_window_present(OkWindow *win) {
     if (!win || !win->img) return;
     if (win->use_shm) {
