@@ -582,6 +582,13 @@ struct _GtkWidget {
     guint accel_label_key; GdkModifierType accel_label_mods; gpointer accel_label_widget; gpointer accel_label_closure;
     GtkWidget *focus_child; GList *focus_chain; GtkAdjustment *focus_hadj, *focus_vadj; int resize_mode;
     char *ac_content_type, *ac_heading, *ac_default_text; int ac_show_default, ac_show_fallback, ac_show_other, ac_show_recommended, ac_show_all, ac_show_dialog_item, ac_show_default_item, ac_active_custom; gpointer ac_help_overlay; guint appwin_id; int appwin_show_menubar;
+    gpointer r41_adj; float r41_btn_xalign, r41_btn_yalign; int r41_btn_always_img, r41_btn_use_stock, r41_btn_use_underline, r41_btn_img_pos, r41_focus_click; GtkWidget *r41_btn_image; char *r41_btn_stock;
+    int r41_scale_digits, r41_scale_draw_value, r41_scale_origin, r41_scale_value_pos; char *r41_scale_marks;
+    int r41_fill_level_pct, r41_restrict_fill, r41_show_fill, r41_flippable, r41_inverted, r41_round_digits, r41_slider_fixed, r41_min_slider, r41_lower_sens, r41_upper_sens; double r41_fill_level;
+    int r41_spin_numeric, r41_spin_snap, r41_spin_wrap, r41_spin_policy;
+    int r41_grid_row_homog, r41_grid_col_homog, r41_grid_row_spacing, r41_grid_col_spacing, r41_grid_baseline_row, r41_grid_baseline_pos;
+    int r41_stack_hhomog, r41_stack_vhomog, r41_stack_homog, r41_stack_interp, r41_stack_dur, r41_stack_trans_type, r41_stack_running;
+    int r41_exp_label_fill, r41_exp_spacing, r41_exp_resize_top, r41_exp_use_markup, r41_exp_use_underline; GtkWidget *r41_exp_label_widget;
     GdkPixbuf *img_pixbuf; gpointer img_gicon, img_anim, img_surface, img_icon_set; int img_storage, img_pixel_size2;
     gpointer iv_model; GList *iv_selected; int iv_columns, iv_item_width, iv_spacing, iv_row_spacing, iv_col_spacing, iv_margin, iv_item_padding, iv_text_col, iv_markup_col, iv_pixbuf_col, iv_tooltip_col, iv_sel_mode, iv_orientation, iv_reorderable, iv_single_click, iv_cursor_row, iv_dest_row;
     gpointer rc_manager; GList *rc_filters, *rc_uris; gpointer rc_filter, rc_sort_func, rc_sort_data; char *rc_current_uri; int rc_limit, rc_local_only, rc_select_multiple, rc_show_icons, rc_show_not_found, rc_show_private, rc_show_tips, rc_sort_type, rc_show_numbers, rc_is_menu;

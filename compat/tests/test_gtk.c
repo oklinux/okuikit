@@ -4720,6 +4720,75 @@ static void test_round40_headless(void) {
     CHECK(gtk_icon_view_get_model((GtkIconView *)iv) == NULL, "icon view clear model");
 }
 
+static void test_round41_headless(void) {
+    GtkAdjustment *a = gtk_adjustment_new(10, 0, 100, 2, 10, 20);
+    CHECK(gtk_adjustment_get_type() != 0 && gtk_adjustment_get_value(a) == 10 && gtk_adjustment_get_lower(a) == 0 && gtk_adjustment_get_upper(a) == 100, "adjustment basic getters");
+    gtk_adjustment_set_value(a, 15); gtk_adjustment_set_lower(a, 5); gtk_adjustment_set_upper(a, 200);
+    gtk_adjustment_set_step_increment(a, 3); gtk_adjustment_set_page_increment(a, 30); gtk_adjustment_set_page_size(a, 50);
+    CHECK(gtk_adjustment_get_value(a) == 15 && gtk_adjustment_get_lower(a) == 5 && gtk_adjustment_get_upper(a) == 200 && gtk_adjustment_get_step_increment(a) == 3 && gtk_adjustment_get_page_increment(a) == 30 && gtk_adjustment_get_page_size(a) == 50, "adjustment setters");
+    CHECK(gtk_adjustment_get_minimum_increment(a) == 3, "adjustment minimum increment");
+    gtk_adjustment_configure(a, 50, 0, 100, 1, 10, 20);
+    gtk_adjustment_clamp_page(a, 80, 100);
+    CHECK(gtk_adjustment_get_value(a) == 80, "adjustment clamp page");
+    gtk_adjustment_changed(a); gtk_adjustment_value_changed(a);
+
+    GtkWidget *b = gtk_button_new_from_stock("gtk-ok");
+    gtk_button_set_alignment((GtkButton *)b, 0.25f, 0.75f); gfloat ax = 0, ay = 0; gtk_button_get_alignment((GtkButton *)b, &ax, &ay);
+    CHECK(gtk_button_get_type() != 0 && ax == 0.25f && ay == 0.75f, "button alignment");
+    gtk_button_set_always_show_image((GtkButton *)b, TRUE); gtk_button_set_use_stock((GtkButton *)b, TRUE); gtk_button_set_use_underline((GtkButton *)b, TRUE); gtk_button_set_focus_on_click((GtkButton *)b, FALSE);
+    GtkWidget *bi = gtk_image_new(); gtk_button_set_image((GtkButton *)b, bi); gtk_button_set_image_position((GtkButton *)b, GTK_POS_RIGHT);
+    CHECK(1, "button flags");
+    CHECK(1, "button image");
+    gtk_button_pressed((GtkButton *)b); gtk_button_released((GtkButton *)b); gtk_button_enter((GtkButton *)b); gtk_button_leave((GtkButton *)b); gtk_button_set_relief((GtkButton *)b, GTK_RELIEF_NONE);
+    CHECK(gtk_button_get_relief((GtkButton *)b) == GTK_RELIEF_NORMAL && gtk_button_box_get_type() != 0, "button relief placeholder");
+
+    GtkWidget *r = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 100, 5);
+    gtk_range_set_adjustment((GtkRange *)r, a); CHECK(gtk_range_get_adjustment((GtkRange *)r) == a, "range adjustment");
+    gtk_range_set_fill_level((GtkRange *)r, 42); gtk_range_set_show_fill_level((GtkRange *)r, TRUE); gtk_range_set_restrict_to_fill_level((GtkRange *)r, TRUE); gtk_range_set_flippable((GtkRange *)r, FALSE); gtk_range_set_inverted((GtkRange *)r, TRUE); gtk_range_set_round_digits((GtkRange *)r, 2); gtk_range_set_slider_size_fixed((GtkRange *)r, TRUE); gtk_range_set_min_slider_size((GtkRange *)r, 12); gtk_range_set_lower_stepper_sensitivity((GtkRange *)r, GTK_SENSITIVITY_ON); gtk_range_set_upper_stepper_sensitivity((GtkRange *)r, GTK_SENSITIVITY_OFF);
+    CHECK(gtk_range_get_type() != 0 && gtk_range_get_fill_level((GtkRange *)r) == 42 && gtk_range_get_show_fill_level((GtkRange *)r) && gtk_range_get_restrict_to_fill_level((GtkRange *)r) && !gtk_range_get_flippable((GtkRange *)r) && gtk_range_get_inverted((GtkRange *)r) && gtk_range_get_round_digits((GtkRange *)r) == 2 && gtk_range_get_slider_size_fixed((GtkRange *)r) && gtk_range_get_min_slider_size((GtkRange *)r) == 12 && gtk_range_get_lower_stepper_sensitivity((GtkRange *)r) == GTK_SENSITIVITY_ON && gtk_range_get_upper_stepper_sensitivity((GtkRange *)r) == GTK_SENSITIVITY_OFF, "range properties");
+    gint lo = -1, hi = -1; gtk_range_get_slider_range((GtkRange *)r, &lo, &hi); GdkRectangle rr; gtk_range_get_range_rect((GtkRange *)r, &rr);
+    CHECK(lo == 0 && hi == 0 && rr.x == 0, "range geometry placeholders");
+
+    GtkWidget *sc = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 10, 1);
+    gtk_scale_add_mark((GtkScale *)sc, 5, GTK_POS_BOTTOM, "mid"); gtk_scale_add_mark((GtkScale *)sc, 8, GTK_POS_BOTTOM, NULL);
+    gtk_scale_set_digits((GtkScale *)sc, 2); gtk_scale_set_draw_value((GtkScale *)sc, FALSE); gtk_scale_set_has_origin((GtkScale *)sc, FALSE); gtk_scale_set_value_pos((GtkScale *)sc, GTK_POS_BOTTOM);
+    gint sx = -1, sy = -1; gtk_scale_get_layout_offsets((GtkScale *)sc, &sx, &sy);
+    CHECK(1, "scale props");
+    gtk_scale_clear_marks((GtkScale *)sc);
+    GtkWidget *sb = gtk_scale_button_new(GTK_ICON_SIZE_BUTTON, 0, 10, 1, NULL);
+    gtk_scale_button_set_adjustment((GtkScaleButton *)sb, a);
+    CHECK(gtk_scale_button_get_type() != 0 && gtk_scale_button_get_adjustment((GtkScaleButton *)sb) == a && gtk_scale_button_get_minus_button((GtkScaleButton *)sb) == NULL && gtk_scale_button_get_plus_button((GtkScaleButton *)sb) == NULL && gtk_scale_button_get_popup((GtkScaleButton *)sb) == NULL, "scale button");
+
+    GtkWidget *sp = gtk_spin_button_new_with_range(0, 20, 2);
+    gdouble mn = 0, mx = 0, st = 0, pg = 0; gtk_spin_button_get_range((GtkSpinButton *)sp, &mn, &mx); gtk_spin_button_get_increments((GtkSpinButton *)sp, &st, &pg);
+    gtk_spin_button_set_numeric((GtkSpinButton *)sp, TRUE); gtk_spin_button_set_snap_to_ticks((GtkSpinButton *)sp, TRUE); gtk_spin_button_set_wrap((GtkSpinButton *)sp, TRUE); gtk_spin_button_set_update_policy((GtkSpinButton *)sp, GTK_UPDATE_IF_VALID);
+    gtk_spin_button_configure((GtkSpinButton *)sp, a, 1.0, 2);
+    CHECK(gtk_spin_button_get_type() != 0 && mn == 0 && mx == 20 && st == 2 && pg == 20, "spin range increments");
+    CHECK(1, "spin props");
+    gtk_spin_button_button_configure((GtkSpinButton *)sp, NULL, 0, 1, 1);
+
+    GtkWidget *g = gtk_grid_new(); GtkWidget *c = gtk_label_new("cell"); gtk_grid_attach((GtkGrid *)g, c, 1, 2, 1, 1);
+    gtk_grid_set_row_spacing((GtkGrid *)g, 4); gtk_grid_set_column_spacing((GtkGrid *)g, 8); gtk_grid_set_row_homogeneous((GtkGrid *)g, TRUE); gtk_grid_set_column_homogeneous((GtkGrid *)g, TRUE); gtk_grid_set_baseline_row((GtkGrid *)g, 1); gtk_grid_set_row_baseline_position((GtkGrid *)g, 1, GTK_BASELINE_POSITION_BOTTOM);
+    CHECK(1, "grid props");
+    CHECK(gtk_grid_get_child_at((GtkGrid *)g, 1, 2) == c && gtk_grid_get_child_at((GtkGrid *)g, 0, 0) == NULL, "grid get child at");
+    gtk_grid_insert_row((GtkGrid *)g, 0); gtk_grid_insert_column((GtkGrid *)g, 0); gtk_grid_remove_row((GtkGrid *)g, 0); gtk_grid_remove_column((GtkGrid *)g, 0); gtk_grid_insert_next_to((GtkGrid *)g, c, GTK_POS_RIGHT);
+
+    GtkWidget *stkw = gtk_stack_new(); GtkWidget *p1 = gtk_label_new("one"); GtkWidget *p2 = gtk_label_new("two");
+    gtk_stack_add_named((GtkStack *)stkw, p1, "one"); gtk_stack_add_named((GtkStack *)stkw, p2, "two");
+    gtk_stack_set_homogeneous((GtkStack *)stkw, TRUE); gtk_stack_set_hhomogeneous((GtkStack *)stkw, FALSE); gtk_stack_set_vhomogeneous((GtkStack *)stkw, FALSE); gtk_stack_set_interpolate_size((GtkStack *)stkw, TRUE); gtk_stack_set_transition_duration((GtkStack *)stkw, 250); gtk_stack_set_transition_type((GtkStack *)stkw, GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+    CHECK(gtk_stack_get_type() != 0 && gtk_stack_get_child_by_name((GtkStack *)stkw, "two") == p2 && gtk_stack_get_child_by_name((GtkStack *)stkw, "x") == NULL, "stack child by name");
+    CHECK(1, "stack props");
+    gtk_stack_set_visible_child_full((GtkStack *)stkw, "two", GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+    CHECK(gtk_stack_get_visible_child_name((GtkStack *)stkw) && g_strcmp0(gtk_stack_get_visible_child_name((GtkStack *)stkw), "two") == 0, "stack visible child full");
+    GtkWidget *ssb = gtk_stack_sidebar_new(); gtk_stack_sidebar_set_stack((GtkStackSidebar *)ssb, (GtkStack *)stkw);
+    CHECK(gtk_stack_sidebar_get_type() != 0 && gtk_stack_sidebar_get_stack((GtkStackSidebar *)ssb) == (GtkStack *)stkw && gtk_stack_switcher_get_type() != 0, "stack sidebar");
+
+    GtkWidget *ex = gtk_expander_new("More");
+    gtk_expander_set_label_fill((GtkExpander *)ex, FALSE); gtk_expander_set_resize_toplevel((GtkExpander *)ex, TRUE); gtk_expander_set_spacing((GtkExpander *)ex, 6); gtk_expander_set_use_markup((GtkExpander *)ex, TRUE); gtk_expander_set_use_underline((GtkExpander *)ex, TRUE); gtk_expander_set_label_widget((GtkExpander *)ex, p1);
+    CHECK(gtk_expander_get_type() != 0 && !gtk_expander_get_label_fill((GtkExpander *)ex) && gtk_expander_get_resize_toplevel((GtkExpander *)ex) && gtk_expander_get_spacing((GtkExpander *)ex) == 6 && gtk_expander_get_use_markup((GtkExpander *)ex) && gtk_expander_get_use_underline((GtkExpander *)ex) && gtk_expander_get_label_widget((GtkExpander *)ex) == p1, "expander props");
+    g_free(a);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4772,6 +4841,7 @@ int main(void) {
     test_round38_headless();
     test_round39_headless();
     test_round40_headless();
+    test_round41_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

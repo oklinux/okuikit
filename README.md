@@ -55,6 +55,7 @@ compat/gtk_treemodel_extra.c Round 37 扩展：树模型过滤/排序包装、�
 compat/gtk_treestore_extra.c Round 38 补充：树节点深度、祖先判断、批量设值、交换与移动/重排占位
 compat/gtk_application_extra.c Round 39 扩展：应用窗口管理/动作快捷键/菜单与抑制计数，GtkAppChooser 组件/对话框/按钮
 compat/gtk_image_extra.c Round 40 扩展：GtkImage 存储类型与读取，GtkIconView 模型/布局/选择/坐标/拖放占位
+compat/gtk_props_extra.c Round 41 扩展：Adjustment/Button/Range/Scale/SpinButton/Grid/Stack/Expander 属性与查询接口
 compat/gtk_fontpaper_extra.c Round 31 扩展：字体选择器字体/字号/语言/预览/级别与 GtkPaperSize 尺寸/单位/边距/复制比较
 compat/gtk_internal.h  兼容层内部结构体与原型
 compat/examples/gtk_settings.c  标准 GTK3 API 设置中心示例
@@ -131,7 +132,7 @@ ok_window_destroy(win);
 
 ## GTK3 模拟 API 兼容层
 
-`compat/` 实现常用 GLib / GObject / GTK3 API 子集，控件仍由 okuikit 核心与主题令牌绘制。目标是**源码级兼容**：已按 GTK3 API 编写的 C 程序可只改构建参数直接编译运行，不提供与系统 GTK3 的二进制 ABI 兼容，也不依赖系统 GTK/GLib 库。按 GTK 3.24.41 `gtk.h` 包含的 217 个公开头文件统计，当前声明 3021 / 3681 个公开 `gtk_*` 函数名（约 82.1%）；覆盖率为函数名口径，部分高级接口为轻量实现，行为细节见下方限制。
+`compat/` 实现常用 GLib / GObject / GTK3 API 子集，控件仍由 okuikit 核心与主题令牌绘制。目标是**源码级兼容**：已按 GTK3 API 编写的 C 程序可只改构建参数直接编译运行，不提供与系统 GTK3 的二进制 ABI 兼容，也不依赖系统 GTK/GLib 库。按 GTK 3.24.41 `gtk.h` 包含的 218 个公开头文件统计，当前声明 3158 / 3681 个公开 `gtk_*` 函数名（约 85.8%）；覆盖率为函数名口径，部分高级接口为轻量实现，行为细节见下方限制。
 
 ### 构建与使用
 
