@@ -45,6 +45,7 @@ compat/gtk_entry_extra.c Round 27 扩展：GtkEntryBuffer 文本缓冲与 GtkEnt
 compat/gtk_notebook_extra.c Round 28 扩展：Notebook 页面插入/排序/分离、标签与菜单标签、分组和操作控件
 compat/gtk_scrolled_extra.c Round 29 扩展：滚动窗口策略、内容最小/最大尺寸、调整量、角落放置与滚动属性
 compat/gtk_assistant_extra.c Round 30 扩展：向导页面增删/前后翻页、页面完成/内边距/类型/标题/图片与动作控件
+compat/gtk_fontpaper_extra.c Round 31 扩展：字体选择器（字体/语言/预览/级别/过滤）与纸张尺寸（标准/自定义/单位换算/边距）
 compat/gtk_fontpaper_extra.c Round 31 扩展：字体选择器字体/字号/语言/预览/级别与 GtkPaperSize 尺寸/单位/边距/复制比较
 compat/gtk_internal.h  兼容层内部结构体与原型
 compat/examples/gtk_settings.c  标准 GTK3 API 设置中心示例
