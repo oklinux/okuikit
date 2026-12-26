@@ -3753,6 +3753,58 @@ static void test_round20_headless(void) {
     gtk_menu_shell_set_take_focus(GTK_MENU_SHELL(menu), TRUE);
 }
 
+static gboolean r21_tick(GtkWidget *w, GdkFrameClock *fc, gpointer d) { (void)w; (void)fc; (void)d; return FALSE; }
+static void test_round21_headless(void) {
+    GtkWidget *w = gtk_label_new("widget-extra");
+    CHECK(gtk_accessible_get_type() != 0 && gtk_widget_get_accessible(w) != NULL, "widget accessible");
+    CHECK(gtk_widget_add_tick_callback(w, r21_tick, NULL, NULL) == 1, "widget add tick callback");
+    gtk_widget_remove_tick_callback(w, 1);
+    gtk_widget_add_mnemonic_label(w, w); gtk_widget_remove_mnemonic_label(w, w);
+    CHECK(gtk_widget_list_mnemonic_labels(w) == NULL && gtk_widget_list_accel_closures(w) == NULL, "widget list labels/closures");
+    CHECK(!gtk_widget_remove_accelerator(w, NULL, 0, NULL), "widget remove accelerator");
+    CHECK(gtk_widget_get_action_group(w, "win") == NULL && gtk_widget_list_action_prefixes(w) == NULL, "widget action group stubs");
+    gtk_widget_set_font_options(w, NULL);
+    CHECK(gtk_widget_get_font_options(w) == NULL, "widget font options");
+    GtkRequisition *req = gtk_widget_get_requisition(w);
+    CHECK(gtk_widget_class_get_css_name(NULL) != NULL, "widget css name non-null");
+    CHECK(req != NULL && req->width >= 0 && req->height >= 0, "widget get requisition");
+    CHECK(gtk_widget_get_template_child(w, GTK_TYPE_LABEL, "none") == NULL, "widget template child null");
+    CHECK(gtk_widget_get_valign_with_baseline(w) == w->valign, "widget valign with baseline");
+    gtk_widget_init_template(w);
+    CHECK(gtk_widget_is_sensitive(w), "widget is sensitive");
+    gtk_widget_set_sensitive(w, FALSE);
+    CHECK(!gtk_widget_is_sensitive(w), "widget is sensitive false");
+    GtkWidgetPath *path = gtk_widget_get_path(w);
+    (void)path;
+    gtk_widget_path_free(path);
+    CHECK(gtk_widget_draw(w, NULL) == FALSE && gtk_widget_region_intersect(w, NULL) == NULL, "widget draw/region stubs");
+    gtk_widget_set_hexpand(w, TRUE);
+    CHECK(gtk_widget_compute_expand(w, GTK_ORIENTATION_HORIZONTAL), "widget compute_expand");
+    GtkWidget *parent = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_set_parent(w, parent);
+    CHECK(w->parent == parent, "widget set_parent");
+    gtk_widget_unparent(w);
+    CHECK(w->parent == NULL, "widget unparent");
+    gtk_widget_reparent(w, parent);
+    CHECK(w->parent == parent, "widget reparent");
+    GtkAllocation a = {1, 2, 30, 40};
+    gtk_widget_size_allocate_with_baseline(w, &a, -1);
+    CHECK(gtk_widget_get_allocated_width(w) == 30 && gtk_widget_get_allocated_height(w) == 40, "widget size allocate with baseline");
+    CHECK(g_strcmp0(gtk_widget_class_get_css_name(NULL), "widget") == 0, "widget class css name default");
+    gtk_widget_class_bind_template_callback_full(NULL, "cb", NULL);
+    gtk_widget_class_bind_template_child_full(NULL, "child", FALSE, 0);
+    gtk_widget_class_install_style_property(NULL, NULL);
+    gtk_widget_class_install_style_property_parser(NULL, NULL, NULL);
+    gtk_widget_class_set_accessible_role(NULL, 0);
+    gtk_widget_class_set_accessible_type(NULL, 0);
+    gtk_widget_class_set_connect_func(NULL, NULL, NULL, NULL);
+    gtk_widget_class_set_css_name(NULL, "x");
+    gtk_widget_class_set_template(NULL, NULL);
+    gtk_widget_class_set_template_from_resource(NULL, "/x");
+    guint np = 9; CHECK(gtk_widget_class_list_style_properties(NULL, &np) == NULL && np == 0, "widget class list style props");
+    CHECK(gtk_widget_class_find_style_property(NULL, 0, "x") == NULL && !gtk_widget_device_is_shadowed(w, NULL), "widget class find/device shadowed");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3785,6 +3837,7 @@ int main(void) {
     test_round18_headless();
     test_round19_headless();
     test_round20_headless();
+    test_round21_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
