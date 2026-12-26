@@ -3560,3 +3560,32 @@ void gtk_file_filter_add_mime_type(GtkFileFilter *filter, const gchar *mime_type
 void gtk_file_filter_add_pixbuf_formats(GtkFileFilter *filter);
 GtkFileFilter *gtk_file_filter_new_from_gvariant(gpointer variant);
 gpointer gtk_file_filter_to_gvariant(GtkFileFilter *filter);
+
+/* Round 24: GtkTreeStore */
+GType gtk_tree_store_get_type(void);
+GtkTreeStore *gtk_tree_store_new(gint n_columns, ...);
+GtkTreeStore *gtk_tree_store_newv(gint n_columns, GType *types);
+void gtk_tree_store_set_column_types(GtkTreeStore *tree_store, gint n_columns, GType *types);
+void gtk_tree_store_set_value(GtkTreeStore *tree_store, GtkTreeIter *iter, gint column, GValue *value);
+void gtk_tree_store_set(GtkTreeStore *tree_store, GtkTreeIter *iter, ...);
+GtkTreeIter *gtk_tree_store_append(GtkTreeStore *tree_store, GtkTreeIter *iter, GtkTreeIter *parent);
+GtkTreeIter *gtk_tree_store_prepend(GtkTreeStore *tree_store, GtkTreeIter *iter, GtkTreeIter *parent);
+GtkTreeIter *gtk_tree_store_insert(GtkTreeStore *tree_store, GtkTreeIter *iter, GtkTreeIter *parent, gint position);
+GtkTreeIter *gtk_tree_store_insert_before(GtkTreeStore *tree_store, GtkTreeIter *iter, GtkTreeIter *parent, GtkTreeIter *sibling);
+GtkTreeIter *gtk_tree_store_insert_after(GtkTreeStore *tree_store, GtkTreeIter *iter, GtkTreeIter *parent, GtkTreeIter *sibling);
+GtkTreeIter *gtk_tree_store_insert_with_values(GtkTreeStore *tree_store, GtkTreeIter *iter, GtkTreeIter *parent, gint position, ...);
+GtkTreeIter *gtk_tree_store_insert_with_valuesv(GtkTreeStore *tree_store, GtkTreeIter *iter, GtkTreeIter *parent, gint position, gint *columns, GValue *values, gint n_values);
+gboolean gtk_tree_store_remove(GtkTreeStore *tree_store, GtkTreeIter *iter);
+void gtk_tree_store_clear(GtkTreeStore *tree_store);
+gboolean gtk_tree_store_iter_is_valid(GtkTreeStore *tree_store, GtkTreeIter *iter);
+gboolean ok_tree_store_is(GtkTreeModel *model);
+gboolean ok_ts_get_first(GtkTreeModel *model, GtkTreeIter *iter);
+gboolean ok_ts_iter_next(GtkTreeModel *model, GtkTreeIter *iter);
+gboolean ok_ts_iter_nth(GtkTreeModel *model, GtkTreeIter *iter, GtkTreeIter *parent, gint n);
+gint ok_ts_n_children(GtkTreeModel *model, GtkTreeIter *iter);
+gboolean ok_ts_has_child(GtkTreeModel *model, GtkTreeIter *iter);
+gboolean ok_ts_parent(GtkTreeModel *model, GtkTreeIter *iter, GtkTreeIter *child);
+void ok_ts_get_value(GtkTreeModel *model, GtkTreeIter *iter, gint column, GValue *value);
+gboolean ok_ts_get_iter(GtkTreeModel *model, GtkTreeIter *iter, GtkTreePath *path);
+GtkTreePath *ok_ts_get_path(GtkTreeModel *model, GtkTreeIter *iter);
+gboolean ok_ts_iter_valid(GtkTreeModel *model, GtkTreeIter *iter);

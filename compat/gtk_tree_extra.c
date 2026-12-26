@@ -10,7 +10,7 @@ GType gtk_tree_view_column_get_type(void) { return 0x2213; }
 GtkTreeModelFlags gtk_tree_model_get_flags(GtkTreeModel *m) { (void)m; return 0; }
 gboolean gtk_tree_model_get_iter_from_string(GtkTreeModel *m, GtkTreeIter *iter, const gchar *s) { GtkTreePath *p = gtk_tree_path_new_from_string(s); gboolean ok = gtk_tree_model_get_iter(m, iter, p); gtk_tree_path_free(p); return ok; }
 void gtk_tree_model_get_valist(GtkTreeModel *m, GtkTreeIter *iter, va_list ap) { (void)m; (void)iter; (void)ap; }
-gboolean gtk_tree_model_iter_parent(GtkTreeModel *m, GtkTreeIter *iter, GtkTreeIter *child) { (void)m; (void)iter; (void)child; return FALSE; }
+gboolean gtk_tree_model_iter_parent(GtkTreeModel *m, GtkTreeIter *iter, GtkTreeIter *child) { if (ok_tree_store_is(m)) return ok_ts_parent(m, iter, child); (void)m; (void)iter; (void)child; return FALSE; }
 void gtk_tree_model_ref_node(GtkTreeModel *m, GtkTreeIter *iter) { (void)m; (void)iter; }
 void gtk_tree_model_unref_node(GtkTreeModel *m, GtkTreeIter *iter) { (void)m; (void)iter; }
 void gtk_tree_model_row_changed(GtkTreeModel *m, GtkTreePath *p, GtkTreeIter *i) { (void)m; (void)p; (void)i; }

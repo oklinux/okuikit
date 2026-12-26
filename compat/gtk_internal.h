@@ -168,6 +168,7 @@ struct _GtkListStore {
     OkTreeCell **rows;
     int n_rows, cap_rows;
     int stamp;
+    gpointer store_priv;
 };
 
 struct _GtkCellRenderer {

@@ -6504,6 +6504,7 @@ gint gtk_tree_model_get_n_columns(GtkTreeModel *tree_model) {
     return store ? store->n_columns : 0;
 }
 gboolean gtk_tree_model_get_iter_first(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    if (ok_tree_store_is(tree_model)) return ok_ts_get_first(tree_model, iter);
     GtkListStore *store = tree_model_store(tree_model);
     if (!store || !iter || store->n_rows == 0) return FALSE;
     iter->stamp = store->stamp;
@@ -6511,6 +6512,7 @@ gboolean gtk_tree_model_get_iter_first(GtkTreeModel *tree_model, GtkTreeIter *it
     return TRUE;
 }
 gboolean gtk_tree_model_iter_next(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    if (ok_tree_store_is(tree_model)) return ok_ts_iter_next(tree_model, iter);
     GtkListStore *store = tree_model_store(tree_model);
     if (!list_store_valid_iter(store, iter) || iter->row + 1 >= store->n_rows) return FALSE;
     iter->row++;
@@ -6523,6 +6525,7 @@ gboolean gtk_tree_model_iter_previous(GtkTreeModel *tree_model, GtkTreeIter *ite
     return TRUE;
 }
 gboolean gtk_tree_model_iter_nth_child(GtkTreeModel *tree_model, GtkTreeIter *iter, GtkTreeIter *parent, gint n) {
+    if (ok_tree_store_is(tree_model)) return ok_ts_iter_nth(tree_model, iter, parent, n);
     GtkListStore *store = tree_model_store(tree_model);
     (void)parent;
     if (!store || !iter || n < 0 || n >= store->n_rows) return FALSE;
@@ -6534,16 +6537,18 @@ gboolean gtk_tree_model_iter_children(GtkTreeModel *tree_model, GtkTreeIter *ite
     return gtk_tree_model_iter_nth_child(tree_model, iter, parent, 0);
 }
 gint gtk_tree_model_iter_n_children(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    if (ok_tree_store_is(tree_model)) return ok_ts_n_children(tree_model, iter);
     GtkListStore *store = tree_model_store(tree_model);
     if (!store) return 0;
     if (!iter) return store->n_rows;
     return 0;
 }
 gboolean gtk_tree_model_iter_has_child(GtkTreeModel *tree_model, GtkTreeIter *iter) {
-    (void)tree_model; (void)iter;
+    if (ok_tree_store_is(tree_model)) return ok_ts_has_child(tree_model, iter);
     return FALSE;
 }
 void gtk_tree_model_get_value(GtkTreeModel *tree_model, GtkTreeIter *iter, gint column, GValue *value) {
+    if (ok_tree_store_is(tree_model)) { ok_ts_get_value(tree_model, iter, column, value); return; }
     GtkListStore *store = tree_model_store(tree_model);
     if (!value) return;
     if (!list_store_valid_iter(store, iter) || column < 0 || column >= store->n_columns) return;
@@ -6581,6 +6586,7 @@ void gtk_tree_model_get(GtkTreeModel *tree_model, GtkTreeIter *iter, ...) {
 }
 
 gboolean gtk_tree_model_get_iter(GtkTreeModel *tree_model, GtkTreeIter *iter, GtkTreePath *path) {
+    if (ok_tree_store_is(tree_model)) return ok_ts_get_iter(tree_model, iter, path);
     GtkListStore *store = tree_model_store(tree_model);
     if (!store || !iter || !path || path->row < 0 || path->row >= store->n_rows) return FALSE;
     iter->stamp = store->stamp;
@@ -6594,6 +6600,7 @@ gboolean gtk_list_store_iter_is_valid(GtkListStore *list_store, GtkTreeIter *ite
     return list_store_valid_iter(list_store, iter) ? TRUE : FALSE;
 }
 GtkTreePath *gtk_tree_model_get_path(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    if (ok_tree_store_is(tree_model)) return ok_ts_get_path(tree_model, iter);
     GtkListStore *store = tree_model_store(tree_model);
     if (!list_store_valid_iter(store, iter)) return NULL;
     GtkTreePath *path = g_malloc0(sizeof(GtkTreePath));
@@ -6604,6 +6611,7 @@ GtkTreePath *gtk_list_store_get_path(GtkListStore *list_store, GtkTreeIter *iter
     return gtk_tree_model_get_path((GtkTreeModel *)list_store, iter);
 }
 gchar *gtk_tree_model_get_string_from_iter(GtkTreeModel *tree_model, GtkTreeIter *iter) {
+    if (ok_tree_store_is(tree_model)) { GtkTreePath *p_ = ok_ts_get_path(tree_model, iter); if (!p_) return NULL; gchar *s_ = gtk_tree_path_to_string(p_); gtk_tree_path_free(p_); return s_; }
     GtkListStore *store = tree_model_store(tree_model);
     if (!list_store_valid_iter(store, iter)) return NULL;
     return g_strdup_printf("%d", iter->row);

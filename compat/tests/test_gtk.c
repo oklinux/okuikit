@@ -3940,6 +3940,61 @@ static void test_round23_headless(void) {
     CHECK(gtk_file_chooser_error_quark() != 0 && gtk_file_chooser_widget_get_type() != 0, "file chooser quark/widget type");
 }
 
+static void test_round24_headless(void) {
+    GtkTreeStore *ts = gtk_tree_store_new(2, G_TYPE_STRING, G_TYPE_INT);
+    GtkTreeIter a, b, c, ch, it, got;
+    GtkTreeModel *m = (GtkTreeModel *)ts;
+    CHECK(ts && gtk_tree_store_get_type() != 0 && gtk_tree_model_get_n_columns(m) == 2, "tree store new/type");
+    CHECK(gtk_tree_model_get_column_type(m, 0) == G_TYPE_STRING && gtk_tree_model_get_column_type(m, 1) == G_TYPE_INT, "tree store column types");
+    CHECK(gtk_tree_model_get_iter_first(m, &it) == FALSE, "tree store empty first");
+    gtk_tree_store_append(ts, &a, NULL);
+    gtk_tree_store_append(ts, &b, NULL);
+    CHECK(gtk_tree_model_get_iter_first(m, &it) && it.row == a.row, "tree store root first");
+    CHECK(gtk_tree_model_iter_next(m, &it) && it.row == b.row, "tree store root next");
+    CHECK(!gtk_tree_model_iter_next(m, &it), "tree store root last");
+    CHECK(gtk_tree_model_iter_n_children(m, NULL) == 2, "tree store root count");
+    gtk_tree_store_set(ts, &a, 0, "A", 1, 7, -1);
+    gtk_tree_store_set(ts, &b, 0, "B", 1, 8, -1);
+    GValue v; memset(&v, 0, sizeof(v));
+    gtk_tree_model_get_value(m, &a, 0, &v);
+    CHECK(v.g_type == G_TYPE_STRING && g_strcmp0(g_value_get_string(&v), "A") == 0, "tree store get string");
+    g_value_unset(&v); memset(&v, 0, sizeof(v));
+    gtk_tree_model_get_value(m, &b, 1, &v);
+    CHECK(g_value_get_int(&v) == 8, "tree store get int");
+    g_value_unset(&v);
+    gtk_tree_store_append(ts, &ch, &a);
+    gtk_tree_store_insert(ts, &c, &a, 0);
+    gtk_tree_store_set(ts, &ch, 0, "A1", -1);
+    gtk_tree_store_set(ts, &c, 0, "A0", -1);
+    CHECK(gtk_tree_model_iter_has_child(m, &a) && gtk_tree_model_iter_n_children(m, &a) == 2, "tree store child count");
+    CHECK(!gtk_tree_model_iter_has_child(m, &b), "tree store leaf has no child");
+    CHECK(gtk_tree_model_iter_children(m, &it, &a) && it.row == c.row, "tree store children first");
+    CHECK(gtk_tree_model_iter_next(m, &it) && it.row == ch.row, "tree store child next");
+    CHECK(gtk_tree_model_iter_nth_child(m, &it, &a, 1) && it.row == ch.row, "tree store nth child");
+    CHECK(gtk_tree_model_iter_nth_child(m, &it, NULL, 1) && it.row == b.row, "tree store nth root");
+    CHECK(gtk_tree_model_iter_parent(m, &got, &ch) && got.row == a.row, "tree store iter parent");
+    GtkTreePath *p = gtk_tree_model_get_path(m, &ch);
+    CHECK(p != NULL, "tree store get path");
+    gint *idx = p ? gtk_tree_path_get_indices(p) : NULL;
+    CHECK(p && gtk_tree_path_get_depth(p) == 2 && idx && idx[0] == 0 && idx[1] == 1, "tree store path indices");
+    gchar *ps = p ? gtk_tree_path_to_string(p) : NULL;
+    CHECK(g_strcmp0(ps, "0:1") == 0, "tree store path string");
+    g_free(ps);
+    if (p) gtk_tree_path_free(p);
+    GtkTreePath *p2 = gtk_tree_path_new_from_string("0:0");
+    GtkTreeIter fi;
+    CHECK(gtk_tree_model_get_iter(m, &fi, p2) && fi.row == c.row, "tree store get iter from path");
+    gtk_tree_path_free(p2);
+    gchar *is = gtk_tree_model_get_string_from_iter(m, &ch);
+    CHECK(g_strcmp0(is, "0:1") == 0, "tree store get string from iter");
+    g_free(is);
+    CHECK(gtk_tree_model_iter_next(m, &got) && got.row == b.row, "tree store root next after parent");
+    GtkTreeIter badit = { 0, -1 };
+    CHECK(gtk_tree_store_iter_is_valid(ts, &ch) && !gtk_tree_store_iter_is_valid(ts, &badit), "tree store iter validity");
+    gtk_tree_store_clear(ts);
+    CHECK(!gtk_tree_model_get_iter_first(m, &it) && gtk_tree_model_iter_n_children(m, NULL) == 0, "tree store clear");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3975,6 +4030,7 @@ int main(void) {
     test_round21_headless();
     test_round22_headless();
     test_round23_headless();
+    test_round24_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
