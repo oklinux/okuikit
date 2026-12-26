@@ -248,6 +248,7 @@ union _GdkEvent {
 };
 typedef GdkRectangle GtkAllocation;
 typedef struct _GdkCursor GdkCursor;
+typedef enum { GDK_COLORSPACE_RGB } GdkColorspace;
 typedef struct _GdkPixbuf GdkPixbuf;
 typedef GdkPixbuf GdkPixbufAnimation;
 typedef struct _GdkColor { guint32 pixel; guint16 red, green, blue; } GdkColor;
@@ -1797,6 +1798,150 @@ GCallback gtk_builder_lookup_callback_symbol(GtkBuilder *builder, const gchar *c
 void gtk_builder_set_application(GtkBuilder *builder, GtkApplication *application);
 GtkApplication *gtk_builder_get_application(GtkBuilder *builder);
 guint gtk_builder_extend_with_template(GtkBuilder *builder, GtkWidget *widget, GType template_type, const gchar *buffer, gssize length, GError **error);
+
+
+/* ---- Clipboard / selection / atoms / pixbuf ---- */
+typedef gpointer GdkAtom;
+#define GDK_NONE ((GdkAtom)0)
+#define GDK_ATOM_TO_POINTER(atom) (atom)
+typedef struct _GtkClipboard GtkClipboard;
+typedef struct _GtkTargetList GtkTargetList;
+typedef struct _GtkSelectionData GtkSelectionData;
+typedef struct _GtkTargetEntry {
+    gchar *target;
+    guint flags;
+    guint info;
+} GtkTargetEntry;
+typedef enum {
+    GTK_TARGET_SAME_APP = 1 << 0,
+    GTK_TARGET_SAME_WIDGET = 1 << 1,
+    GTK_TARGET_OTHER_APP = 1 << 2,
+    GTK_TARGET_OTHER_WIDGET = 1 << 3
+} GtkTargetFlags;
+typedef void (*GtkClipboardGetFunc)(GtkClipboard *clipboard, GtkSelectionData *selection_data, guint info, gpointer user_data_or_owner);
+typedef void (*GtkClipboardClearFunc)(GtkClipboard *clipboard, gpointer user_data_or_owner);
+typedef void (*GtkClipboardReceivedFunc)(GtkClipboard *clipboard, GtkSelectionData *selection_data, gpointer data);
+typedef void (*GtkClipboardTextReceivedFunc)(GtkClipboard *clipboard, const gchar *text, gpointer data);
+typedef void (*GtkClipboardRichTextReceivedFunc)(GtkClipboard *clipboard, GdkAtom format, const guint8 *text, gsize length, gpointer data);
+typedef void (*GtkClipboardImageReceivedFunc)(GtkClipboard *clipboard, GdkPixbuf *pixbuf, gpointer data);
+typedef void (*GtkClipboardURIReceivedFunc)(GtkClipboard *clipboard, gchar **uris, gpointer data);
+typedef void (*GtkClipboardTargetsReceivedFunc)(GtkClipboard *clipboard, GdkAtom *atoms, gint n_atoms, gpointer data);
+#define G_TYPE_GTK_CLIPBOARD 2101
+#define G_TYPE_GTK_TARGET_LIST 2102
+#define G_TYPE_GTK_SELECTION_DATA 2103
+#define G_TYPE_GTK_TARGET_ENTRY 2104
+GType gtk_clipboard_get_type(void);
+GType gtk_target_list_get_type(void);
+GType gtk_selection_data_get_type(void);
+GType gtk_target_entry_get_type(void);
+GdkAtom gdk_atom_intern(const gchar *atom_string, gboolean only_if_exists);
+GdkAtom gdk_atom_intern_static_string(const gchar *atom_string);
+gchar *gdk_atom_name(GdkAtom atom);
+#define GDK_SELECTION_PRIMARY (gdk_atom_intern_static_string("PRIMARY"))
+#define GDK_SELECTION_CLIPBOARD (gdk_atom_intern_static_string("CLIPBOARD"))
+#define GDK_TARGET_STRING (gdk_atom_intern_static_string("STRING"))
+#define GDK_TARGET_TEXT (gdk_atom_intern_static_string("TEXT"))
+#define GDK_TARGET_UTF8_STRING (gdk_atom_intern_static_string("UTF8_STRING"))
+#define GDK_TARGET_TEXT_PLAIN (gdk_atom_intern_static_string("text/plain;charset=utf-8"))
+#define GDK_TARGET_TEXT_URI_LIST (gdk_atom_intern_static_string("text/uri-list"))
+#define GDK_TARGET_IMAGE_PNG (gdk_atom_intern_static_string("image/png"))
+/* GdkPixbuf minimal in-memory support */
+GdkPixbuf *gdk_pixbuf_new(GdkColorspace colorspace, gboolean has_alpha, int bits_per_sample, int width, int height);
+GdkPixbuf *gdk_pixbuf_new_from_data(const guchar *data, GdkColorspace colorspace, gboolean has_alpha, int bits_per_sample, int width, int height, int rowstride, GDestroyNotify destroy_fn, gpointer destroy_data);
+GdkPixbuf *gdk_pixbuf_new_from_file(const gchar *filename, GError **error);
+GdkPixbuf *gdk_pixbuf_copy(const GdkPixbuf *pixbuf);
+GdkPixbuf *gdk_pixbuf_ref(GdkPixbuf *pixbuf);
+void gdk_pixbuf_unref(GdkPixbuf *pixbuf);
+int gdk_pixbuf_get_width(const GdkPixbuf *pixbuf);
+int gdk_pixbuf_get_height(const GdkPixbuf *pixbuf);
+int gdk_pixbuf_get_n_channels(const GdkPixbuf *pixbuf);
+int gdk_pixbuf_get_rowstride(const GdkPixbuf *pixbuf);
+int gdk_pixbuf_get_bits_per_sample(const GdkPixbuf *pixbuf);
+gboolean gdk_pixbuf_get_has_alpha(const GdkPixbuf *pixbuf);
+guchar *gdk_pixbuf_get_pixels(const GdkPixbuf *pixbuf);
+gsize gdk_pixbuf_get_byte_length(const GdkPixbuf *pixbuf);
+/* clipboard */
+GtkClipboard *gtk_clipboard_get(GdkAtom selection);
+GtkClipboard *gtk_clipboard_get_for_display(GdkDisplay *display, GdkAtom selection);
+GtkClipboard *gtk_clipboard_get_default(GdkDisplay *display);
+GdkDisplay *gtk_clipboard_get_display(GtkClipboard *clipboard);
+GdkAtom gtk_clipboard_get_selection(GtkClipboard *clipboard);
+gboolean gtk_clipboard_set_with_data(GtkClipboard *clipboard, const GtkTargetEntry *targets, guint n_targets, GtkClipboardGetFunc get_func, GtkClipboardClearFunc clear_func, gpointer user_data);
+gboolean gtk_clipboard_set_with_owner(GtkClipboard *clipboard, const GtkTargetEntry *targets, guint n_targets, GtkClipboardGetFunc get_func, GtkClipboardClearFunc clear_func, GObject *owner);
+GObject *gtk_clipboard_get_owner(GtkClipboard *clipboard);
+void gtk_clipboard_clear(GtkClipboard *clipboard);
+void gtk_clipboard_set_text(GtkClipboard *clipboard, const gchar *text, gint len);
+void gtk_clipboard_set_image(GtkClipboard *clipboard, GdkPixbuf *pixbuf);
+void gtk_clipboard_request_contents(GtkClipboard *clipboard, GdkAtom target, GtkClipboardReceivedFunc callback, gpointer user_data);
+void gtk_clipboard_request_text(GtkClipboard *clipboard, GtkClipboardTextReceivedFunc callback, gpointer user_data);
+void gtk_clipboard_request_rich_text(GtkClipboard *clipboard, GtkTextBuffer *buffer, GtkClipboardRichTextReceivedFunc callback, gpointer user_data);
+void gtk_clipboard_request_image(GtkClipboard *clipboard, GtkClipboardImageReceivedFunc callback, gpointer user_data);
+void gtk_clipboard_request_uris(GtkClipboard *clipboard, GtkClipboardURIReceivedFunc callback, gpointer user_data);
+void gtk_clipboard_request_targets(GtkClipboard *clipboard, GtkClipboardTargetsReceivedFunc callback, gpointer user_data);
+GtkSelectionData *gtk_clipboard_wait_for_contents(GtkClipboard *clipboard, GdkAtom target);
+gchar *gtk_clipboard_wait_for_text(GtkClipboard *clipboard);
+guint8 *gtk_clipboard_wait_for_rich_text(GtkClipboard *clipboard, GtkTextBuffer *buffer, GdkAtom *format, gsize *length);
+GdkPixbuf *gtk_clipboard_wait_for_image(GtkClipboard *clipboard);
+gchar **gtk_clipboard_wait_for_uris(GtkClipboard *clipboard);
+gboolean gtk_clipboard_wait_for_targets(GtkClipboard *clipboard, GdkAtom **targets, gint *n_targets);
+gboolean gtk_clipboard_wait_is_text_available(GtkClipboard *clipboard);
+gboolean gtk_clipboard_wait_is_rich_text_available(GtkClipboard *clipboard, GtkTextBuffer *buffer);
+gboolean gtk_clipboard_wait_is_image_available(GtkClipboard *clipboard);
+gboolean gtk_clipboard_wait_is_uris_available(GtkClipboard *clipboard);
+gboolean gtk_clipboard_wait_is_target_available(GtkClipboard *clipboard, GdkAtom target);
+void gtk_clipboard_set_can_store(GtkClipboard *clipboard, const GtkTargetEntry *targets, gint n_targets);
+void gtk_clipboard_store(GtkClipboard *clipboard);
+/* target list / tables */
+GtkTargetList *gtk_target_list_new(const GtkTargetEntry *targets, guint ntargets);
+GtkTargetList *gtk_target_list_ref(GtkTargetList *list);
+void gtk_target_list_unref(GtkTargetList *list);
+void gtk_target_list_add(GtkTargetList *list, GdkAtom target, guint flags, guint info);
+void gtk_target_list_add_text_targets(GtkTargetList *list, guint info);
+void gtk_target_list_add_rich_text_targets(GtkTargetList *list, guint info, gboolean deserializable, GtkTextBuffer *buffer);
+void gtk_target_list_add_image_targets(GtkTargetList *list, guint info, gboolean writable);
+void gtk_target_list_add_uri_targets(GtkTargetList *list, guint info);
+void gtk_target_list_add_table(GtkTargetList *list, const GtkTargetEntry *targets, guint ntargets);
+void gtk_target_list_remove(GtkTargetList *list, GdkAtom target);
+gboolean gtk_target_list_find(GtkTargetList *list, GdkAtom target, guint *info);
+GtkTargetEntry *gtk_target_table_new_from_list(GtkTargetList *list, gint *n_targets);
+void gtk_target_table_free(GtkTargetEntry *targets, gint n_targets);
+GtkTargetEntry *gtk_target_entry_new(const gchar *target, guint flags, guint info);
+GtkTargetEntry *gtk_target_entry_copy(GtkTargetEntry *data);
+void gtk_target_entry_free(GtkTargetEntry *data);
+gboolean gtk_targets_include_text(GdkAtom *targets, gint n_targets);
+gboolean gtk_targets_include_rich_text(GdkAtom *targets, gint n_targets, GtkTextBuffer *buffer);
+gboolean gtk_targets_include_image(GdkAtom *targets, gint n_targets, gboolean writable);
+gboolean gtk_targets_include_uri(GdkAtom *targets, gint n_targets);
+/* selection */
+gboolean gtk_selection_owner_set(GtkWidget *widget, GdkAtom selection, guint32 time_);
+gboolean gtk_selection_owner_set_for_display(GdkDisplay *display, GtkWidget *widget, GdkAtom selection, guint32 time_);
+void gtk_selection_add_target(GtkWidget *widget, GdkAtom selection, GdkAtom target, guint info);
+void gtk_selection_add_targets(GtkWidget *widget, GdkAtom selection, const GtkTargetEntry *targets, guint ntargets);
+void gtk_selection_clear_targets(GtkWidget *widget, GdkAtom selection);
+gboolean gtk_selection_convert(GtkWidget *widget, GdkAtom selection, GdkAtom target, guint32 time_);
+void gtk_selection_remove_all(GtkWidget *widget);
+GdkAtom gtk_selection_data_get_selection(const GtkSelectionData *selection_data);
+GdkAtom gtk_selection_data_get_target(const GtkSelectionData *selection_data);
+GdkAtom gtk_selection_data_get_data_type(const GtkSelectionData *selection_data);
+gint gtk_selection_data_get_format(const GtkSelectionData *selection_data);
+const guchar *gtk_selection_data_get_data(const GtkSelectionData *selection_data);
+gint gtk_selection_data_get_length(const GtkSelectionData *selection_data);
+const guchar *gtk_selection_data_get_data_with_length(const GtkSelectionData *selection_data, gint *length);
+GdkDisplay *gtk_selection_data_get_display(const GtkSelectionData *selection_data);
+void gtk_selection_data_set(GtkSelectionData *selection_data, GdkAtom type, gint format, const guchar *data, gint length);
+gboolean gtk_selection_data_set_text(GtkSelectionData *selection_data, const gchar *str, gint len);
+guchar *gtk_selection_data_get_text(const GtkSelectionData *selection_data);
+gboolean gtk_selection_data_set_pixbuf(GtkSelectionData *selection_data, GdkPixbuf *pixbuf);
+GdkPixbuf *gtk_selection_data_get_pixbuf(const GtkSelectionData *selection_data);
+gboolean gtk_selection_data_set_uris(GtkSelectionData *selection_data, gchar **uris);
+gchar **gtk_selection_data_get_uris(const GtkSelectionData *selection_data);
+gboolean gtk_selection_data_get_targets(const GtkSelectionData *selection_data, GdkAtom **targets, gint *n_atoms);
+gboolean gtk_selection_data_targets_include_text(const GtkSelectionData *selection_data);
+gboolean gtk_selection_data_targets_include_rich_text(const GtkSelectionData *selection_data, GtkTextBuffer *buffer);
+gboolean gtk_selection_data_targets_include_image(const GtkSelectionData *selection_data, gboolean writable);
+gboolean gtk_selection_data_targets_include_uri(const GtkSelectionData *selection_data);
+GtkSelectionData *gtk_selection_data_copy(const GtkSelectionData *data);
+void gtk_selection_data_free(GtkSelectionData *data);
 
 #ifdef __cplusplus
 }

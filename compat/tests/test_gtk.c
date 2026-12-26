@@ -2074,6 +2074,252 @@ static void test_round7_headless(void) {
     gtk_widget_destroy(extra);
 }
 
+
+static int r8_clear_count = 0, r8_get_count = 0;
+static const char *r8_text = NULL;
+static int r8_req_text_ok = 0, r8_req_targets_ok = 0, r8_req_image_ok = 0;
+
+static void r8_get_func(GtkClipboard *cb, GtkSelectionData *sd, guint info, gpointer ud) {
+    (void)cb; (void)ud;
+    r8_get_count++;
+    if (info == 5) gtk_selection_data_set_text(sd, r8_text, -1);
+    else if (info == 6) {
+        gchar *uris[] = { "file:///tmp/a.txt", "file:///tmp/b.txt", NULL };
+        gtk_selection_data_set_uris(sd, uris);
+    } else if (info == 7) {
+        const char *html = "<b>富文本</b>";
+        gtk_selection_data_set(sd, gdk_atom_intern_static_string("text/html"), 8, (const guchar *)html, (gint)strlen(html));
+    }
+}
+static void r8_clear_func(GtkClipboard *cb, gpointer ud) { (void)cb; (void)ud; r8_clear_count++; }
+static void r8_text_cb(GtkClipboard *cb, const gchar *text, gpointer data) {
+    (void)cb; (void)data;
+    if (text && strcmp(text, "剪贴板文本") == 0) r8_req_text_ok++;
+}
+static void r8_targets_cb(GtkClipboard *cb, GdkAtom *atoms, gint n, gpointer data) {
+    (void)cb; (void)data;
+    if (atoms && n >= 3) {
+        for (gint i = 0; i < n; i++)
+            if (strcmp((const char *)atoms[i], "text/plain;charset=utf-8") == 0) r8_req_targets_ok++;
+    }
+}
+static void r8_image_cb(GtkClipboard *cb, GdkPixbuf *pb, gpointer data) {
+    (void)cb; (void)data;
+    if (pb && gdk_pixbuf_get_width(pb) == 3 && gdk_pixbuf_get_height(pb) == 2) r8_req_image_ok++;
+}
+
+static void test_round8_headless(void) {
+    /* GDK atoms */
+    GdkAtom a1 = gdk_atom_intern("CLIPBOARD", FALSE);
+    GdkAtom a2 = gdk_atom_intern_static_string("CLIPBOARD");
+    CHECK(a1 && a1 == a2, "atom interning returns stable pointer");
+    gchar *an = gdk_atom_name(a1);
+    CHECK(an && strcmp(an, "CLIPBOARD") == 0, "atom name roundtrip");
+    g_free(an);
+    CHECK(gdk_atom_name(GDK_NONE) == NULL, "GDK_NONE atom name is NULL");
+    CHECK(gdk_atom_intern_static_string("UTF8_STRING") == gdk_atom_intern("UTF8_STRING", FALSE), "static atom equals interned atom");
+
+    /* GtkTargetList / table */
+    GtkTargetEntry te[2] = { { "UTF8_STRING", 0, 11 }, { "text/uri-list", 0, 12 } };
+    GtkTargetList *tl = gtk_target_list_new(te, 2);
+    guint info = 0;
+    CHECK(gtk_target_list_find(tl, GDK_TARGET_UTF8_STRING, &info) && info == 11, "target list find UTF8 info");
+    CHECK(gtk_target_list_find(tl, GDK_TARGET_TEXT_URI_LIST, &info) && info == 12, "target list find uri info");
+    gtk_target_list_remove(tl, GDK_TARGET_TEXT_URI_LIST);
+    CHECK(!gtk_target_list_find(tl, GDK_TARGET_TEXT_URI_LIST, &info), "target list remove");
+    gtk_target_list_add_text_targets(tl, 21);
+    CHECK(gtk_target_list_find(tl, GDK_TARGET_STRING, &info) && info == 21, "target list add text targets");
+    gtk_target_list_add_rich_text_targets(tl, 22, TRUE, NULL);
+    CHECK(gtk_target_list_find(tl, gdk_atom_intern_static_string("text/html"), &info) && info == 22, "target list add rich text targets");
+    gtk_target_list_add_image_targets(tl, 23, FALSE);
+    CHECK(gtk_target_list_find(tl, GDK_TARGET_IMAGE_PNG, &info) && info == 23, "target list add image targets");
+    gtk_target_list_add_uri_targets(tl, 24);
+    CHECK(gtk_target_list_find(tl, GDK_TARGET_TEXT_URI_LIST, &info) && info == 24, "target list add uri targets");
+    gint tn = 0;
+    GtkTargetEntry *table = gtk_target_table_new_from_list(tl, &tn);
+    CHECK(table && tn >= 10 && strcmp(table[0].target, "UTF8_STRING") == 0 && table[0].info == 11, "target table from list");
+    gtk_target_table_free(table, tn);
+    CHECK(gtk_targets_include_text(&(GdkAtom){ gdk_atom_intern_static_string("UTF8_STRING") }, 1) == TRUE, "targets_include_text");
+    CHECK(gtk_targets_include_image(&(GdkAtom){ gdk_atom_intern_static_string("image/png") }, 1, FALSE) == TRUE, "targets_include_image");
+    CHECK(gtk_targets_include_uri(&(GdkAtom){ gdk_atom_intern_static_string("text/uri-list") }, 1) == TRUE, "targets_include_uri");
+    CHECK(gtk_targets_include_rich_text(&(GdkAtom){ gdk_atom_intern_static_string("text/html") }, 1, NULL) == TRUE, "targets_include_rich_text");
+    gtk_target_list_unref(tl);
+    GtkTargetEntry *one = gtk_target_entry_new("image/png", 0, 3);
+    GtkTargetEntry *onecp = gtk_target_entry_copy(one);
+    CHECK(strcmp(onecp->target, "image/png") == 0 && onecp->info == 3 && onecp != one, "target entry copy");
+    gtk_target_entry_free(one); gtk_target_entry_free(onecp);
+
+    /* GdkPixbuf minimal */
+    GdkPixbuf *pb = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, 2, 3);
+    CHECK(pb && gdk_pixbuf_get_width(pb) == 2 && gdk_pixbuf_get_height(pb) == 3 &&
+          gdk_pixbuf_get_n_channels(pb) == 4 && gdk_pixbuf_get_rowstride(pb) == 8 &&
+          gdk_pixbuf_get_has_alpha(pb) == TRUE && gdk_pixbuf_get_bits_per_sample(pb) == 8, "pixbuf new dimensions");
+    guchar *px = gdk_pixbuf_get_pixels(pb);
+    CHECK(px && gdk_pixbuf_get_byte_length(pb) == 24, "pixbuf pixel storage");
+    px[0] = 200; px[1] = 10; px[2] = 20; px[3] = 255;
+    GdkPixbuf *pbc = gdk_pixbuf_copy(pb);
+    CHECK(pbc && gdk_pixbuf_get_pixels(pbc)[0] == 200 && gdk_pixbuf_get_pixels(pbc) != px, "pixbuf copy deep copies pixels");
+    gdk_pixbuf_ref(pbc);
+    gdk_pixbuf_unref(pbc);
+    CHECK(gdk_pixbuf_get_width(pbc) == 2, "pixbuf ref keeps object alive");
+    gdk_pixbuf_unref(pbc);
+    GError *pe = NULL;
+    CHECK(gdk_pixbuf_new_from_file("/no/such.png", &pe) == NULL && pe != NULL, "pixbuf file decode reports unsupported error");
+
+    /* clipboard text */
+    GtkClipboard *cb = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    CHECK(cb && gtk_clipboard_get_selection(cb) == GDK_SELECTION_CLIPBOARD, "clipboard get by selection");
+    CHECK(gtk_clipboard_get_default(NULL) == cb, "clipboard default equals clipboard selection");
+    CHECK(gtk_clipboard_get_display(cb) != NULL, "clipboard display nonnull");
+    gtk_clipboard_set_text(cb, "剪贴板文本", -1);
+    gchar *t = gtk_clipboard_wait_for_text(cb);
+    CHECK(t && strcmp(t, "剪贴板文本") == 0, "clipboard set/wait text");
+    g_free(t);
+    CHECK(gtk_clipboard_wait_is_text_available(cb), "clipboard text available");
+    CHECK(gtk_clipboard_wait_is_target_available(cb, GDK_TARGET_UTF8_STRING), "clipboard target available");
+    CHECK(!gtk_clipboard_wait_is_image_available(cb), "clipboard image not available for text");
+    GdkAtom *targets = NULL; gint nt = 0;
+    CHECK(gtk_clipboard_wait_for_targets(cb, &targets, &nt) && nt >= 4, "clipboard wait_for_targets");
+    gboolean has_utf8 = FALSE;
+    for (gint i = 0; i < nt; i++) if (strcmp((const char *)targets[i], "UTF8_STRING") == 0) has_utf8 = TRUE;
+    g_free(targets);
+    CHECK(has_utf8, "clipboard targets include UTF8_STRING");
+    r8_req_text_ok = 0;
+    gtk_clipboard_request_text(cb, r8_text_cb, NULL);
+    CHECK(r8_req_text_ok == 1, "clipboard request_text callback");
+    GtkSelectionData *sd = gtk_clipboard_wait_for_contents(cb, GDK_TARGET_UTF8_STRING);
+    guchar *st = gtk_selection_data_get_text(sd);
+    CHECK(sd && st && strcmp((const char *)st, "剪贴板文本") == 0 &&
+          gtk_selection_data_get_format(sd) == 8 &&
+          gtk_selection_data_get_selection(sd) == GDK_SELECTION_CLIPBOARD &&
+          gtk_selection_data_get_target(sd) == GDK_TARGET_UTF8_STRING, "clipboard selection data text");
+    g_free(st);
+    GtkSelectionData *sdc = gtk_selection_data_copy(sd);
+    guchar *stc = gtk_selection_data_get_text(sdc);
+    CHECK(stc && strcmp((const char *)stc, "剪贴板文本") == 0, "selection data copy preserves text");
+    g_free(stc);
+    gtk_selection_data_free(sdc);
+    gtk_selection_data_free(sd);
+
+    /* PRIMARY selection is independent */
+    GtkClipboard *prim = gtk_clipboard_get(GDK_SELECTION_PRIMARY);
+    CHECK(prim != cb, "primary clipboard is separate object");
+    gtk_clipboard_set_text(prim, "主选区", -1);
+    gchar *pt = gtk_clipboard_wait_for_text(prim);
+    CHECK(pt && strcmp(pt, "主选区") == 0, "primary clipboard text");
+    g_free(pt);
+    t = gtk_clipboard_wait_for_text(cb);
+    CHECK(t && strcmp(t, "剪贴板文本") == 0, "clipboard unaffected by primary");
+    g_free(t);
+
+    /* custom get_func / clear_func / uri / rich text / targets */
+    r8_clear_count = 0; r8_get_count = 0; r8_req_targets_ok = 0;
+    r8_text = "自定义来源";
+    GtkTargetEntry te8[3] = {
+        { "text/plain;charset=utf-8", 0, 5 },
+        { "text/uri-list", 0, 6 },
+        { "text/html", 0, 7 }
+    };
+    CHECK(gtk_clipboard_set_with_data(cb, te8, 3, r8_get_func, r8_clear_func, (gpointer)0x1234), "set_with_data returns TRUE");
+    CHECK(gtk_clipboard_get_owner(cb) == NULL, "set_with_data owner is NULL");
+    CHECK(gtk_clipboard_wait_is_text_available(cb), "custom clipboard text available");
+    t = gtk_clipboard_wait_for_text(cb);
+    CHECK(t && strcmp(t, "自定义来源") == 0 && r8_get_count >= 1, "custom get_func provides text");
+    g_free(t);
+    CHECK(gtk_clipboard_wait_is_uris_available(cb), "custom clipboard uris available");
+    gchar **uris = gtk_clipboard_wait_for_uris(cb);
+    CHECK(uris && uris[0] && strcmp(uris[0], "file:///tmp/a.txt") == 0 &&
+          uris[1] && strcmp(uris[1], "file:///tmp/b.txt") == 0 && uris[2] == NULL, "custom get_func provides uris");
+    if (uris) { for (int i = 0; uris[i]; i++) g_free(uris[i]); g_free(uris); }
+    CHECK(gtk_clipboard_wait_is_rich_text_available(cb, NULL), "custom clipboard rich text available");
+    GdkAtom fmt = GDK_NONE; gsize rlen = 0;
+    guint8 *rich = gtk_clipboard_wait_for_rich_text(cb, NULL, &fmt, &rlen);
+    CHECK(rich && rlen == strlen("<b>富文本</b>") && strcmp((const char *)rich, "<b>富文本</b>") == 0 &&
+          fmt == gdk_atom_intern_static_string("text/html"), "custom get_func provides rich text");
+    g_free(rich);
+    gtk_clipboard_request_targets(cb, r8_targets_cb, NULL);
+    CHECK(r8_req_targets_ok == 1, "request_targets callback sees custom targets");
+    CHECK(!gtk_clipboard_wait_is_image_available(cb), "custom clipboard has no image");
+    CHECK(gtk_clipboard_get_owner(cb) == NULL, "custom clipboard still ownerless");
+
+    /* switch to owned data, old clear_func must run */
+    GtkWidget *owner = gtk_label_new("owner");
+    r8_text = "所有者数据";
+    CHECK(gtk_clipboard_set_with_owner(cb, te8, 3, r8_get_func, r8_clear_func, G_OBJECT(owner)), "set_with_owner returns TRUE");
+    CHECK(r8_clear_count == 1, "replacing clipboard invokes previous clear_func");
+    CHECK(gtk_clipboard_get_owner(cb) == G_OBJECT(owner), "get_owner returns owner");
+    t = gtk_clipboard_wait_for_text(cb);
+    CHECK(t && strcmp(t, "所有者数据") == 0, "owned clipboard get_func text");
+    g_free(t);
+    gtk_clipboard_clear(cb);
+    CHECK(r8_clear_count == 2 && gtk_clipboard_get_owner(cb) == NULL, "clear invokes clear_func and drops owner");
+    CHECK(gtk_clipboard_wait_for_text(cb) == NULL, "cleared clipboard has no text");
+    gtk_widget_destroy(owner);
+
+    /* image clipboard */
+    GdkPixbuf *img = gdk_pixbuf_new(GDK_COLORSPACE_RGB, FALSE, 8, 3, 2);
+    guchar *ip = gdk_pixbuf_get_pixels(img);
+    ip[0] = 10; ip[1] = 20; ip[2] = 30;
+    gtk_clipboard_set_image(cb, img);
+    gdk_pixbuf_unref(img); /* clipboard keeps its own reference */
+    CHECK(gtk_clipboard_wait_is_image_available(cb), "image clipboard available after caller unref");
+    CHECK(gtk_clipboard_wait_is_target_available(cb, GDK_TARGET_IMAGE_PNG), "image target available");
+    GdkPixbuf *got = gtk_clipboard_wait_for_image(cb);
+    CHECK(got && gdk_pixbuf_get_width(got) == 3 && gdk_pixbuf_get_height(got) == 2 &&
+          gdk_pixbuf_get_pixels(got)[0] == 10 && gdk_pixbuf_get_pixels(got)[1] == 20, "wait_for_image returns pixels");
+    r8_req_image_ok = 0;
+    gtk_clipboard_request_image(cb, r8_image_cb, NULL);
+    CHECK(r8_req_image_ok == 1, "request_image callback gets pixbuf");
+    gdk_pixbuf_unref(got);
+    GtkSelectionData *isd = gtk_clipboard_wait_for_contents(cb, GDK_TARGET_IMAGE_PNG);
+    GdkPixbuf *ipb = gtk_selection_data_get_pixbuf(isd);
+    CHECK(ipb && gdk_pixbuf_get_width(ipb) == 3 && gtk_selection_data_targets_include_image(isd, FALSE), "image selection data");
+    if (ipb) gdk_pixbuf_unref(ipb);
+    gtk_selection_data_free(isd);
+    GtkSelectionData *unknown = gtk_clipboard_wait_for_contents(cb, gdk_atom_intern_static_string("application/x-missing"));
+    CHECK(unknown && gtk_selection_data_get_length(unknown) < 0, "unknown target returns negative length");
+    gtk_selection_data_free(unknown);
+
+    /* standalone selection data: uris / set / get */
+    GtkSelectionData *usd = gtk_clipboard_wait_for_contents(cb, GDK_TARGET_TEXT_URI_LIST);
+    /* image clipboard has no uri-list target => negative length */
+    CHECK(usd && gtk_selection_data_get_length(usd) < 0, "uri-list unavailable on image clipboard");
+    gtk_selection_data_free(usd);
+    gchar *u2[] = { "file:///x", "file:///y", NULL };
+    gtk_clipboard_set_text(cb, "again", -1);
+    GtkSelectionData *sd2 = gtk_clipboard_wait_for_contents(cb, GDK_TARGET_UTF8_STRING);
+    gtk_selection_data_set_uris(sd2, u2);
+    gchar **got_uris = gtk_selection_data_get_uris(sd2);
+    CHECK(gtk_selection_data_targets_include_uri(sd2) && got_uris && got_uris[1] &&
+          strcmp(got_uris[1], "file:///y") == 0, "selection data set/get uris");
+    if (got_uris) { for (int i = 0; got_uris[i]; i++) g_free(got_uris[i]); g_free(got_uris); }
+    gtk_selection_data_set(sd2, GDK_TARGET_STRING, 8, (const guchar *)"raw", 3);
+    CHECK(gtk_selection_data_get_length(sd2) == 3 &&
+          memcmp(gtk_selection_data_get_data(sd2), "raw", 3) == 0, "selection data raw set/get");
+    gint rawlen = 0;
+    CHECK(gtk_selection_data_get_data_with_length(sd2, &rawlen) && rawlen == 3, "selection data data_with_length");
+    gtk_selection_data_free(sd2);
+
+    /* legacy selection helpers */
+    GtkWidget *w8 = gtk_label_new("sel");
+    gtk_selection_add_target(w8, GDK_SELECTION_CLIPBOARD, GDK_TARGET_UTF8_STRING, 1);
+    CHECK(gtk_selection_owner_set(w8, GDK_SELECTION_CLIPBOARD, 0), "selection owner set");
+    CHECK(gtk_selection_convert(w8, GDK_SELECTION_CLIPBOARD, GDK_TARGET_UTF8_STRING, 0), "selection convert checks clipboard target");
+    gtk_selection_clear_targets(w8, GDK_SELECTION_CLIPBOARD);
+    gtk_selection_remove_all(w8);
+    gtk_selection_owner_set(NULL, GDK_SELECTION_CLIPBOARD, 0);
+    CHECK(gtk_clipboard_wait_for_text(cb) == NULL, "owner_set(NULL) clears clipboard");
+    gtk_widget_destroy(w8);
+
+    /* legacy gtk_clipboard_store / set_can_store no crash */
+    gtk_clipboard_set_can_store(cb, te, 2);
+    gtk_clipboard_store(cb);
+    CHECK(gtk_clipboard_get_type() == G_TYPE_GTK_CLIPBOARD &&
+          gtk_target_list_get_type() == G_TYPE_GTK_TARGET_LIST &&
+          gtk_selection_data_get_type() == G_TYPE_GTK_SELECTION_DATA &&
+          gtk_target_entry_get_type() == G_TYPE_GTK_TARGET_ENTRY, "clipboard GType tags");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -2093,6 +2339,7 @@ int main(void) {
     test_round5_headless();
     test_round6_headless();
     test_round7_headless();
+    test_round8_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
