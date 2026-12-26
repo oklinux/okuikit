@@ -2149,6 +2149,146 @@ void gtk_widget_pop_composite_child(void);
 gchar *gtk_widget_get_composite_name(GtkWidget *widget);
 void gtk_widget_set_composite_name(GtkWidget *widget, const gchar *name);
 
+
+/* ---- Round 10: GtkStyleContext / GtkWidgetPath / GtkBorder / GtkCssProvider ---- */
+typedef struct _GtkStyleProvider GtkStyleProvider;
+typedef struct _GtkCssProvider GtkCssProvider;
+typedef struct _GtkCssSection GtkCssSection;
+typedef struct _GtkIconSet GtkIconSet;
+typedef struct _GFile GFile;
+typedef struct _GtkBorder { gint left; gint top; gint right; gint bottom; } GtkBorder;
+typedef enum {
+    GTK_REGION_EVEN = 1 << 0, GTK_REGION_ODD = 1 << 1, GTK_REGION_FIRST = 1 << 2,
+    GTK_REGION_LAST = 1 << 3, GTK_REGION_SORTED = 1 << 4
+} GtkRegionFlags;
+typedef enum {
+    GTK_JUNCTION_NONE = 0,
+    GTK_JUNCTION_CORNER_TOPLEFT = 1 << 0, GTK_JUNCTION_CORNER_TOPRIGHT = 1 << 1,
+    GTK_JUNCTION_CORNER_BOTTOMLEFT = 1 << 2, GTK_JUNCTION_CORNER_BOTTOMRIGHT = 1 << 3,
+    GTK_JUNCTION_TOP = (1 << 0) | (1 << 1), GTK_JUNCTION_BOTTOM = (1 << 2) | (1 << 3),
+    GTK_JUNCTION_LEFT = (1 << 0) | (1 << 2), GTK_JUNCTION_RIGHT = (1 << 1) | (1 << 3)
+} GtkJunctionSides;
+typedef enum {
+    GTK_STYLE_CONTEXT_PRINT_NONE = 0, GTK_STYLE_CONTEXT_PRINT_RECURSE = 1 << 0,
+    GTK_STYLE_CONTEXT_PRINT_SHOW_STYLE = 1 << 1, GTK_STYLE_CONTEXT_PRINT_SHOW_CHANGE = 1 << 2
+} GtkStyleContextPrintFlags;
+#define G_TYPE_GTK_STYLE_CONTEXT 2301
+#define G_TYPE_GTK_WIDGET_PATH 2302
+#define G_TYPE_GTK_BORDER 2303
+#define G_TYPE_GTK_CSS_PROVIDER 2304
+#define G_TYPE_GTK_CSS_SECTION 2305
+/* GtkBorder */
+GType gtk_border_get_type(void);
+GtkBorder *gtk_border_new(void);
+GtkBorder *gtk_border_copy(const GtkBorder *border_);
+void gtk_border_free(GtkBorder *border_);
+/* GtkWidgetPath */
+GType gtk_widget_path_get_type(void);
+GtkWidgetPath *gtk_widget_path_new(void);
+GtkWidgetPath *gtk_widget_path_ref(GtkWidgetPath *path);
+void gtk_widget_path_unref(GtkWidgetPath *path);
+GtkWidgetPath *gtk_widget_path_copy(const GtkWidgetPath *path);
+gint gtk_widget_path_length(const GtkWidgetPath *path);
+void gtk_widget_path_prepend_type(GtkWidgetPath *path, GType type);
+gint gtk_widget_path_append_type(GtkWidgetPath *path, GType type);
+gint gtk_widget_path_append_for_widget(GtkWidgetPath *path, GtkWidget *widget);
+gint gtk_widget_path_append_with_siblings(GtkWidgetPath *path, GtkWidgetPath *siblings, guint sibling_index);
+gboolean gtk_widget_path_has_parent(const GtkWidgetPath *path, GType type);
+gboolean gtk_widget_path_is_type(const GtkWidgetPath *path, GType type);
+GType gtk_widget_path_get_object_type(const GtkWidgetPath *path);
+gchar *gtk_widget_path_to_string(const GtkWidgetPath *path);
+gboolean gtk_widget_path_iter_has_name(const GtkWidgetPath *path, gint pos, const gchar *name);
+gboolean gtk_widget_path_iter_has_qname(const GtkWidgetPath *path, gint pos, GQuark qname);
+gboolean gtk_widget_path_iter_has_class(const GtkWidgetPath *path, gint pos, const gchar *name);
+gboolean gtk_widget_path_iter_has_qclass(const GtkWidgetPath *path, gint pos, GQuark qname);
+gboolean gtk_widget_path_iter_has_region(const GtkWidgetPath *path, gint pos, const gchar *name, GtkRegionFlags *flags);
+gboolean gtk_widget_path_iter_has_qregion(const GtkWidgetPath *path, gint pos, GQuark qname, GtkRegionFlags *flags);
+GType gtk_widget_path_iter_get_object_type(const GtkWidgetPath *path, gint pos);
+void gtk_widget_path_iter_set_object_type(GtkWidgetPath *path, gint pos, GType type);
+const gchar *gtk_widget_path_iter_get_object_name(const GtkWidgetPath *path, gint pos);
+void gtk_widget_path_iter_set_object_name(GtkWidgetPath *path, gint pos, const gchar *name);
+const gchar *gtk_widget_path_iter_get_name(const GtkWidgetPath *path, gint pos);
+void gtk_widget_path_iter_set_name(GtkWidgetPath *path, gint pos, const gchar *name);
+GtkStateFlags gtk_widget_path_iter_get_state(const GtkWidgetPath *path, gint pos);
+void gtk_widget_path_iter_set_state(GtkWidgetPath *path, gint pos, GtkStateFlags state);
+guint gtk_widget_path_iter_get_sibling_index(const GtkWidgetPath *path, gint pos);
+const GtkWidgetPath *gtk_widget_path_iter_get_siblings(const GtkWidgetPath *path, gint pos);
+void gtk_widget_path_iter_add_class(GtkWidgetPath *path, gint pos, const gchar *name);
+void gtk_widget_path_iter_remove_class(GtkWidgetPath *path, gint pos, const gchar *name);
+void gtk_widget_path_iter_clear_classes(GtkWidgetPath *path, gint pos);
+GList *gtk_widget_path_iter_list_classes(const GtkWidgetPath *path, gint pos);
+void gtk_widget_path_iter_add_region(GtkWidgetPath *path, gint pos, const gchar *name, GtkRegionFlags flags);
+void gtk_widget_path_iter_remove_region(GtkWidgetPath *path, gint pos, const gchar *name);
+void gtk_widget_path_iter_clear_regions(GtkWidgetPath *path, gint pos);
+GList *gtk_widget_path_iter_list_regions(const GtkWidgetPath *path, gint pos);
+/* GtkStyleContext */
+GType gtk_style_context_get_type(void);
+GtkStyleContext *gtk_style_context_new(void);
+void gtk_style_context_add_provider_for_screen(GdkScreen *screen, GtkStyleProvider *provider, guint priority);
+void gtk_style_context_remove_provider_for_screen(GdkScreen *screen, GtkStyleProvider *provider);
+void gtk_style_context_add_provider(GtkStyleContext *context, GtkStyleProvider *provider, guint priority);
+void gtk_style_context_remove_provider(GtkStyleContext *context, GtkStyleProvider *provider);
+void gtk_style_context_save(GtkStyleContext *context);
+void gtk_style_context_restore(GtkStyleContext *context);
+GtkCssSection *gtk_style_context_get_section(GtkStyleContext *context, const gchar *property);
+void gtk_style_context_get_property(GtkStyleContext *context, const gchar *property, GtkStateFlags state, GValue *value);
+void gtk_style_context_get_valist(GtkStyleContext *context, GtkStateFlags state, va_list args);
+void gtk_style_context_get(GtkStyleContext *context, GtkStateFlags state, ...);
+GtkStateFlags gtk_style_context_get_state(GtkStyleContext *context);
+void gtk_style_context_set_scale(GtkStyleContext *context, gint scale);
+gint gtk_style_context_get_scale(GtkStyleContext *context);
+gboolean gtk_style_context_state_is_running(GtkStyleContext *context, GtkStateType state, gdouble *progress);
+void gtk_style_context_set_path(GtkStyleContext *context, GtkWidgetPath *path);
+const GtkWidgetPath *gtk_style_context_get_path(GtkStyleContext *context);
+void gtk_style_context_set_parent(GtkStyleContext *context, GtkStyleContext *parent);
+GtkStyleContext *gtk_style_context_get_parent(GtkStyleContext *context);
+GList *gtk_style_context_list_classes(GtkStyleContext *context);
+gboolean gtk_style_context_has_class(GtkStyleContext *context, const gchar *class_name);
+GList *gtk_style_context_list_regions(GtkStyleContext *context);
+void gtk_style_context_add_region(GtkStyleContext *context, const gchar *region_name, GtkRegionFlags flags);
+void gtk_style_context_remove_region(GtkStyleContext *context, const gchar *region_name);
+gboolean gtk_style_context_has_region(GtkStyleContext *context, const gchar *region_name, GtkRegionFlags *flags_return);
+void gtk_style_context_get_style_property(GtkStyleContext *context, const gchar *property_name, GValue *value);
+void gtk_style_context_get_style_valist(GtkStyleContext *context, va_list args);
+void gtk_style_context_get_style(GtkStyleContext *context, ...);
+GtkIconSet *gtk_style_context_lookup_icon_set(GtkStyleContext *context, const gchar *stock_id);
+void gtk_style_context_set_screen(GtkStyleContext *context, GdkScreen *screen);
+GdkScreen *gtk_style_context_get_screen(GtkStyleContext *context);
+void gtk_style_context_set_frame_clock(GtkStyleContext *context, GdkFrameClock *frame_clock);
+GdkFrameClock *gtk_style_context_get_frame_clock(GtkStyleContext *context);
+void gtk_style_context_set_direction(GtkStyleContext *context, GtkTextDirection direction);
+GtkTextDirection gtk_style_context_get_direction(GtkStyleContext *context);
+void gtk_style_context_set_junction_sides(GtkStyleContext *context, GtkJunctionSides sides);
+GtkJunctionSides gtk_style_context_get_junction_sides(GtkStyleContext *context);
+gboolean gtk_style_context_lookup_color(GtkStyleContext *context, const gchar *color_name, GdkRGBA *color);
+void gtk_style_context_notify_state_change(GtkStyleContext *context, GdkWindow *window, gpointer region_id, GtkStateType state, gboolean state_value);
+void gtk_style_context_cancel_animations(GtkStyleContext *context, gpointer region_id);
+void gtk_style_context_scroll_animations(GtkStyleContext *context, GdkWindow *window, gint dx, gint dy);
+void gtk_style_context_push_animatable_region(GtkStyleContext *context, gpointer region_id);
+void gtk_style_context_pop_animatable_region(GtkStyleContext *context);
+void gtk_style_context_get_color(GtkStyleContext *context, GtkStateFlags state, GdkRGBA *color);
+void gtk_style_context_get_background_color(GtkStyleContext *context, GtkStateFlags state, GdkRGBA *color);
+void gtk_style_context_get_border_color(GtkStyleContext *context, GtkStateFlags state, GdkRGBA *color);
+PangoFontDescription *gtk_style_context_get_font(GtkStyleContext *context, GtkStateFlags state);
+void gtk_style_context_get_border(GtkStyleContext *context, GtkStateFlags state, GtkBorder *border_);
+void gtk_style_context_get_padding(GtkStyleContext *context, GtkStateFlags state, GtkBorder *padding);
+void gtk_style_context_get_margin(GtkStyleContext *context, GtkStateFlags state, GtkBorder *margin);
+void gtk_style_context_invalidate(GtkStyleContext *context);
+void gtk_style_context_reset_widgets(GdkScreen *screen);
+void gtk_style_context_set_background(GtkStyleContext *context, GdkWindow *window);
+char *gtk_style_context_to_string(GtkStyleContext *context, GtkStyleContextPrintFlags flags);
+/* GtkCssProvider */
+GQuark gtk_css_provider_error_quark(void);
+GType gtk_css_provider_get_type(void);
+GtkCssProvider *gtk_css_provider_new(void);
+char *gtk_css_provider_to_string(GtkCssProvider *provider);
+gboolean gtk_css_provider_load_from_data(GtkCssProvider *css_provider, const gchar *data, gssize length, GError **error);
+gboolean gtk_css_provider_load_from_file(GtkCssProvider *css_provider, GFile *file, GError **error);
+gboolean gtk_css_provider_load_from_path(GtkCssProvider *css_provider, const gchar *path, GError **error);
+void gtk_css_provider_load_from_resource(GtkCssProvider *css_provider, const gchar *resource_path);
+GtkCssProvider *gtk_css_provider_get_default(void);
+GtkCssProvider *gtk_css_provider_get_named(const gchar *name, const gchar *variant);
+
 #ifdef __cplusplus
 }
 #endif

@@ -31,7 +31,19 @@ struct _GObject {
 };
 
 struct _GtkStyleContext {
-    int dummy;
+    GtkWidget *owner_widget;
+    GtkWidgetPath *path;
+    GtkStyleContext *parent;
+    GdkScreen *screen;
+    GdkFrameClock *frame_clock;
+    guint state;
+    gint scale;
+    gint direction;
+    gint junction_sides;
+    GSList *classes;
+    GSList *regions;
+    GSList *providers;
+    GSList *saved;
 };
 
 typedef enum OkGtkKind {

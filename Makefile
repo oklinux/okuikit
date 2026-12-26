@@ -12,7 +12,7 @@ LIB_OBJ := $(LIB_SRC:src/%.c=build/obj/%.o)
 LIB := build/libokuikit.a
 
 # ------------------------------------------------- GTK3 compat layer
-COMPAT_SRC := compat/glib/glib_compat.c compat/gobject/gobject_compat.c compat/gtk_compat.c compat/gtk_builder.c compat/gtk_clipboard.c compat/cairo_compat.c
+COMPAT_SRC := compat/glib/glib_compat.c compat/gobject/gobject_compat.c compat/gtk_compat.c compat/gtk_builder.c compat/gtk_clipboard.c compat/gtk_style.c compat/cairo_compat.c
 COMPAT_OBJ := $(COMPAT_SRC:compat/%.c=build/compat_obj/%.o)
 COMPAT_CFLAGS := -Icompat/gtk -Icompat/glib -Icompat/gobject -Icompat -Iinclude $(PKG_CFLAGS) \
                  -Wno-cast-function-type
@@ -21,7 +21,7 @@ GTK_PC := build/pkgconfig/gtk+-3.0.pc
 OKGTK_PC := build/pkgconfig/okuikit-gtk.pc
 
 all: $(LIB) $(GTK_LIB) $(GTK_PC) $(OKGTK_PC) \
-     build/okuikit-demo build/okde-demo build/formal-demo build/gtk-settings build/gtk-gallery build/gtk-editor build/gtk-containers build/gtk-menus build/gtk-drawing build/gtk-pickers build/gtk-round5 build/gtk-round6 build/gtk-round7 build/gtk-round8 build/gtk-round9
+     build/okuikit-demo build/okde-demo build/formal-demo build/gtk-settings build/gtk-gallery build/gtk-editor build/gtk-containers build/gtk-menus build/gtk-drawing build/gtk-pickers build/gtk-round5 build/gtk-round6 build/gtk-round7 build/gtk-round8 build/gtk-round9 build/gtk-round10
 
 build/obj:
 	@mkdir -p build/obj
@@ -111,6 +111,10 @@ build/gtk-round8: compat/examples/gtk_round8.c $(GTK_LIB)
 build/gtk-round9: compat/examples/gtk_round9.c $(GTK_LIB)
 	$(CC) $(CFLAGS) $(COMPAT_CFLAGS) \
 		compat/examples/gtk_round9.c $(GTK_LIB) -o $@ $(LDLIBS)
+build/gtk-round10: compat/examples/gtk_round10.c $(GTK_LIB)
+	$(CC) $(CFLAGS) $(COMPAT_CFLAGS) \
+		compat/examples/gtk_round10.c $(GTK_LIB) -o $@ $(LDLIBS)
+
 
 build/test_gtk: compat/tests/test_gtk.c $(GTK_LIB)
 	@mkdir -p build

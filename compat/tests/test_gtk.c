@@ -2550,6 +2550,241 @@ static void test_round9_headless(void) {
     gtk_widget_destroy(box); gtk_widget_destroy(pb); gtk_widget_destroy(w); gtk_widget_destroy(tw);
 }
 
+static void test_round10_headless(void) {
+    /* GtkBorder */
+    GtkBorder *b = gtk_border_new();
+    b->left = 1; b->top = 2; b->right = 3; b->bottom = 4;
+    GtkBorder *bcp = gtk_border_copy(b);
+    CHECK(bcp && bcp != b && bcp->left == 1 && bcp->top == 2 && bcp->right == 3 && bcp->bottom == 4, "border new/copy");
+    gtk_border_free(b); gtk_border_free(bcp);
+    CHECK(gtk_border_get_type() == G_TYPE_GTK_BORDER, "border GType");
+
+    /* GtkWidgetPath basic shape */
+    GtkWidgetPath *wp = gtk_widget_path_new();
+    CHECK(gtk_widget_path_length(wp) == 0, "empty path length");
+    int i0 = gtk_widget_path_append_type(wp, GTK_TYPE_WINDOW);
+    int i1 = gtk_widget_path_append_type(wp, GTK_TYPE_BOX);
+    int i2 = gtk_widget_path_append_type(wp, GTK_TYPE_BUTTON);
+    CHECK(i0 == 0 && i1 == 1 && i2 == 2 && gtk_widget_path_length(wp) == 3, "append_type indexes");
+    CHECK(strcmp(gtk_widget_path_iter_get_object_name(wp, -1), "GtkButton") == 0, "iter object name last");
+    CHECK(gtk_widget_path_get_object_type(wp) == GTK_TYPE_BUTTON, "path last object type");
+    CHECK(gtk_widget_path_is_type(wp, GTK_TYPE_BUTTON), "path is_type button");
+    CHECK(!gtk_widget_path_is_type(wp, GTK_TYPE_BOX), "path not is_type box");
+    CHECK(gtk_widget_path_has_parent(wp, GTK_TYPE_WINDOW) && gtk_widget_path_has_parent(wp, GTK_TYPE_BOX), "path has_parent");
+    CHECK(!gtk_widget_path_has_parent(wp, GTK_TYPE_BUTTON), "path has_parent excludes self");
+
+    /* names/classes/regions/state */
+    gtk_widget_path_iter_set_name(wp, 1, "main-box");
+    gtk_widget_path_iter_set_object_name(wp, 1, "box");
+    CHECK(strcmp(gtk_widget_path_iter_get_name(wp, 1), "main-box") == 0, "iter set/get name");
+    CHECK(gtk_widget_path_iter_has_name(wp, 1, "main-box"), "iter has_name");
+    CHECK(!gtk_widget_path_iter_has_name(wp, 1, "other"), "iter has_name false");
+    GQuark qn = g_quark_from_string("main-box");
+    CHECK(gtk_widget_path_iter_has_qname(wp, 1, qn), "iter has_qname");
+    CHECK(strcmp(gtk_widget_path_iter_get_object_name(wp, 1), "box") == 0, "iter set object_name");
+    gtk_widget_path_iter_add_class(wp, 2, "suggested-action");
+    gtk_widget_path_iter_add_class(wp, 2, "flat");
+    gtk_widget_path_iter_add_class(wp, 2, "flat");
+    CHECK(gtk_widget_path_iter_has_class(wp, 2, "flat"), "iter has_class");
+    GQuark qc = g_quark_from_string("suggested-action");
+    CHECK(gtk_widget_path_iter_has_qclass(wp, 2, qc), "iter has_qclass");
+    GList *cl = gtk_widget_path_iter_list_classes(wp, 2);
+    CHECK(g_list_length(cl) == 2, "iter list_classes length");
+    g_list_free(cl);
+    gtk_widget_path_iter_remove_class(wp, 2, "flat");
+    CHECK(!gtk_widget_path_iter_has_class(wp, 2, "flat") && gtk_widget_path_iter_has_class(wp, 2, "suggested-action"), "iter remove_class");
+    gtk_widget_path_iter_clear_classes(wp, 2);
+    CHECK(gtk_widget_path_iter_list_classes(wp, 2) == NULL, "iter clear_classes");
+    gtk_widget_path_iter_add_region(wp, 2, "button", GTK_REGION_FIRST | GTK_REGION_LAST);
+    GtkRegionFlags rf = 0;
+    CHECK(gtk_widget_path_iter_has_region(wp, 2, "button", &rf) && rf == (GTK_REGION_FIRST | GTK_REGION_LAST), "iter has_region flags");
+    GQuark qr = g_quark_from_string("button");
+    CHECK(gtk_widget_path_iter_has_qregion(wp, 2, qr, NULL), "iter has_qregion");
+    GList *rl = gtk_widget_path_iter_list_regions(wp, 2);
+    CHECK(g_list_length(rl) == 1, "iter list_regions");
+    g_list_free(rl);
+    gtk_widget_path_iter_remove_region(wp, 2, "button");
+    CHECK(!gtk_widget_path_iter_has_region(wp, 2, "button", NULL), "iter remove_region");
+    gtk_widget_path_iter_add_region(wp, 2, "entry", 0);
+    gtk_widget_path_iter_clear_regions(wp, 2);
+    CHECK(gtk_widget_path_iter_list_regions(wp, 2) == NULL, "iter clear_regions");
+    gtk_widget_path_iter_set_state(wp, 2, GTK_STATE_FLAG_PRELIGHT | GTK_STATE_FLAG_FOCUSED);
+    CHECK(gtk_widget_path_iter_get_state(wp, 2) == (GTK_STATE_FLAG_PRELIGHT | GTK_STATE_FLAG_FOCUSED), "iter set/get state");
+    gtk_widget_path_iter_set_object_type(wp, 0, GTK_TYPE_DIALOG);
+    CHECK(gtk_widget_path_iter_get_object_type(wp, 0) == GTK_TYPE_DIALOG, "iter set_object_type");
+
+    /* copy / ref / prepend / siblings / string */
+    GtkWidgetPath *wc = gtk_widget_path_copy(wp);
+    CHECK(wc && wc != wp && gtk_widget_path_length(wc) == 3, "path copy length");
+    CHECK(gtk_widget_path_iter_has_name(wc, 1, "main-box"), "path copy deep name");
+    gtk_widget_path_iter_set_name(wc, 1, "changed");
+    CHECK(gtk_widget_path_iter_has_name(wp, 1, "main-box"), "path copy independent");
+    gtk_widget_path_unref(wc);
+    gtk_widget_path_prepend_type(wc = gtk_widget_path_copy(wp), GTK_TYPE_FRAME);
+    CHECK(gtk_widget_path_length(wc) == 4 && strcmp(gtk_widget_path_iter_get_object_name(wc, 0), "GtkFrame") == 0, "prepend_type");
+    gtk_widget_path_unref(wc);
+    GtkWidgetPath *sibs = gtk_widget_path_new();
+    gtk_widget_path_append_type(sibs, GTK_TYPE_BOX);
+    gtk_widget_path_append_type(sibs, GTK_TYPE_BUTTON);
+    gtk_widget_path_iter_set_name(sibs, -1, "sib-btn");
+    GtkWidgetPath *base = gtk_widget_path_new();
+    gtk_widget_path_append_type(base, GTK_TYPE_WINDOW);
+    int si = gtk_widget_path_append_with_siblings(base, sibs, 0);
+    CHECK(si == 1 && gtk_widget_path_iter_get_sibling_index(base, 1) == 0, "append_with_siblings index");
+    CHECK(gtk_widget_path_iter_get_siblings(base, 1) == sibs, "append_with_siblings pointer");
+    CHECK(strcmp(gtk_widget_path_iter_get_object_name(base, 1), "GtkButton") == 0 && gtk_widget_path_iter_has_name(base, 1, "sib-btn"), "append_with_siblings copies node");
+    gchar *wps = gtk_widget_path_to_string(base);
+    CHECK(wps && strstr(wps, "GtkWindow") && strstr(wps, "sib-btn"), "path to_string");
+    g_free(wps);
+    gtk_widget_path_unref(base);
+    gtk_widget_path_iter_set_state(sibs, -1, GTK_STATE_FLAG_ACTIVE);
+    gtk_widget_path_unref(sibs);
+
+    /* append_for_widget */
+    GtkWidget *btn = gtk_button_new_with_label("Style");
+    GtkStyleContext *sc = gtk_widget_get_style_context(btn);
+    gtk_style_context_add_class(sc, "suggested-action");
+    GtkWidgetPath *fwp = gtk_widget_path_new();
+    int fi = gtk_widget_path_append_for_widget(fwp, btn);
+    CHECK(fi == 0 && gtk_widget_path_iter_get_object_type(fwp, 0) == GTK_TYPE_BUTTON, "append_for_widget type");
+    CHECK(gtk_widget_path_iter_has_class(fwp, 0, "suggested-action"), "append_for_widget copies class");
+    gtk_widget_path_unref(fwp);
+
+    /* GtkStyleContext on widget */
+    CHECK(sc->owner_widget == btn, "widget style context owner");
+    CHECK(gtk_style_context_get_type() == G_TYPE_GTK_STYLE_CONTEXT, "style context GType");
+    CHECK(gtk_style_context_has_class(sc, "suggested-action"), "style has_class");
+    GList *scl = gtk_style_context_list_classes(sc);
+    CHECK(g_list_length(scl) == 1, "style list_classes");
+    g_list_free(scl);
+    gtk_style_context_add_class(sc, "flat");
+    gtk_style_context_add_class(sc, "flat");
+    CHECK(gtk_style_context_has_class(sc, "flat"), "style add_class dedup");
+    gtk_style_context_remove_class(sc, "flat");
+    CHECK(!gtk_style_context_has_class(sc, "flat"), "style remove_class");
+    gtk_style_context_add_region(sc, "button", GTK_REGION_FIRST);
+    GtkRegionFlags srf = 0;
+    CHECK(gtk_style_context_has_region(sc, "button", &srf) && srf == GTK_REGION_FIRST, "style add/has_region");
+    GList *srl = gtk_style_context_list_regions(sc);
+    CHECK(g_list_length(srl) == 1, "style list_regions");
+    g_list_free(srl);
+    gtk_style_context_remove_region(sc, "button");
+    CHECK(!gtk_style_context_has_region(sc, "button", NULL), "style remove_region");
+    gtk_style_context_set_state(sc, GTK_STATE_FLAG_PRELIGHT);
+    CHECK((gtk_style_context_get_state(sc) & GTK_STATE_FLAG_PRELIGHT) != 0, "style get_state includes set flag");
+    gtk_style_context_set_scale(sc, 2);
+    CHECK(gtk_style_context_get_scale(sc) == 2, "style set/get scale");
+    gtk_style_context_set_direction(sc, GTK_TEXT_DIR_RTL);
+    CHECK(gtk_style_context_get_direction(sc) == GTK_TEXT_DIR_RTL, "style set/get direction");
+    gtk_style_context_set_junction_sides(sc, GTK_JUNCTION_TOP);
+    CHECK(gtk_style_context_get_junction_sides(sc) == GTK_JUNCTION_TOP, "style set/get junction");
+    gtk_style_context_set_screen(sc, (GdkScreen *)0x1234);
+    CHECK(gtk_style_context_get_screen(sc) == (GdkScreen *)0x1234, "style set/get screen");
+    gtk_style_context_set_frame_clock(sc, (GdkFrameClock *)0x5678);
+    CHECK(gtk_style_context_get_frame_clock(sc) == (GdkFrameClock *)0x5678, "style set/get frame clock");
+
+    /* save/restore */
+    gtk_style_context_save(sc);
+    gtk_style_context_set_state(sc, GTK_STATE_FLAG_INSENSITIVE);
+    gtk_style_context_add_class(sc, "saved-temp");
+    gtk_style_context_remove_class(sc, "suggested-action");
+    gtk_style_context_set_scale(sc, 3);
+    gtk_style_context_restore(sc);
+    CHECK(gtk_style_context_get_scale(sc) == 2, "style restore scale");
+    CHECK(gtk_style_context_has_class(sc, "suggested-action") && !gtk_style_context_has_class(sc, "saved-temp"), "style restore classes");
+    CHECK((gtk_style_context_get_state(sc) & GTK_STATE_FLAG_PRELIGHT) != 0 && !(gtk_style_context_get_state(sc) & GTK_STATE_FLAG_INSENSITIVE), "style restore state");
+
+    /* colors and borders */
+    GdkRGBA c;
+    gtk_style_context_get_color(sc, GTK_STATE_FLAG_NORMAL, &c);
+    CHECK(fabs(c.red - 0.12) < 0.001 && c.alpha == 1.0, "style normal fg color");
+    gtk_style_context_get_color(sc, GTK_STATE_FLAG_INSENSITIVE, &c);
+    CHECK(fabs(c.red - 0.55) < 0.001, "style insensitive fg color");
+    gtk_style_context_get_background_color(sc, GTK_STATE_FLAG_SELECTED, &c);
+    CHECK(fabs(c.blue - 0.75) < 0.001, "style selected bg color");
+    gtk_style_context_get_border_color(sc, GTK_STATE_FLAG_FOCUSED, &c);
+    CHECK(fabs(c.blue - 0.75) < 0.001, "style focused border color");
+    GdkRGBA lc;
+    CHECK(gtk_style_context_lookup_color(sc, "#336699", &lc) && fabs(lc.red - 0x33 / 255.0) < 0.001 && fabs(lc.blue - 0x99 / 255.0) < 0.001, "lookup hex color");
+    CHECK(gtk_style_context_lookup_color(sc, "theme_selected_bg_color", &lc), "lookup named theme color");
+    CHECK(gtk_style_context_lookup_color(sc, "red", &lc) && lc.red == 1 && lc.green == 0, "lookup basic name color");
+    CHECK(!gtk_style_context_lookup_color(sc, "no-such-color", &lc), "lookup unknown color false");
+    GtkBorder pb;
+    gtk_style_context_get_border(sc, 0, &pb);
+    CHECK(pb.left == 1 && pb.top == 1 && pb.right == 1 && pb.bottom == 1, "default border");
+    gtk_style_context_get_padding(sc, 0, &pb);
+    CHECK(pb.left == 6 && pb.top == 4 && pb.right == 6 && pb.bottom == 4, "default padding");
+    gtk_style_context_get_margin(sc, 0, &pb);
+    CHECK(pb.left == 0 && pb.bottom == 0, "default margin");
+    GValue v = {0};
+    gtk_style_context_get_property(sc, "color", GTK_STATE_FLAG_NORMAL, &v);
+    CHECK(v.g_type == G_TYPE_STRING && v.data.v_pointer && strstr((char *)v.data.v_pointer, "rgb("), "get_property color");
+    g_free(v.data.v_pointer);
+    v.g_type = 0; v.data.v_pointer = NULL;
+    gtk_style_context_get_property(sc, "background-color", GTK_STATE_FLAG_NORMAL, &v);
+    CHECK(v.data.v_pointer && strstr((char *)v.data.v_pointer, "rgb("), "get_property background-color");
+    g_free(v.data.v_pointer);
+    char *ss = gtk_style_context_to_string(sc, GTK_STYLE_CONTEXT_PRINT_NONE);
+    CHECK(ss && strstr(ss, "suggested-action") && strstr(ss, "scale=2"), "style to_string");
+    g_free(ss);
+    gdouble progress = 0;
+    CHECK(!gtk_style_context_state_is_running(sc, GTK_STATE_PRELIGHT, &progress) && progress == 1.0, "state_is_running sync false");
+
+    /* explicit style context + path */
+    GtkStyleContext *nsc = gtk_style_context_new();
+    CHECK(nsc && gtk_style_context_get_path(nsc) != NULL && gtk_widget_path_length(gtk_style_context_get_path(nsc)) == 0, "new style context has empty path");
+    GtkWidgetPath *np = gtk_widget_path_new();
+    gtk_widget_path_append_type(np, GTK_TYPE_LABEL);
+    gtk_style_context_set_path(nsc, np);
+    CHECK(gtk_style_context_get_path(nsc) == np, "set_path stores path");
+    gtk_widget_path_unref(np);
+    CHECK(gtk_widget_path_length(gtk_style_context_get_path(nsc)) == 1, "set_path holds reference");
+    gtk_style_context_set_parent(nsc, sc);
+    CHECK(gtk_style_context_get_parent(nsc) == sc, "set/get parent");
+    /* providers are recorded but not applied yet */
+    GtkCssProvider *cp = gtk_css_provider_new();
+    gtk_style_context_add_provider(nsc, (GtkStyleProvider *)cp, 800);
+    gtk_style_context_add_provider_for_screen((GdkScreen *)0x1234, (GtkStyleProvider *)cp, 600);
+    char *nss = gtk_style_context_to_string(nsc, GTK_STYLE_CONTEXT_PRINT_NONE);
+    CHECK(nss && strstr(nss, "providers=1"), "provider recorded on context");
+    g_free(nss);
+    gtk_style_context_remove_provider(nsc, (GtkStyleProvider *)cp);
+    gtk_style_context_remove_provider_for_screen((GdkScreen *)0x1234, (GtkStyleProvider *)cp);
+    nss = gtk_style_context_to_string(nsc, GTK_STYLE_CONTEXT_PRINT_NONE);
+    CHECK(nss && strstr(nss, "providers=0"), "provider removed from context");
+    g_free(nss);
+
+    /* GtkCssProvider */
+    CHECK(gtk_css_provider_get_type() == G_TYPE_GTK_CSS_PROVIDER && gtk_css_provider_error_quark() != 0, "css provider GType/quark");
+    CHECK(gtk_css_provider_load_from_data(cp, "button { color: #336699; }", -1, NULL), "css load_from_data");
+    char *cs = gtk_css_provider_to_string(cp);
+    CHECK(cs && strstr(cs, "#336699"), "css to_string");
+    g_free(cs);
+    CHECK(gtk_css_provider_get_default() != NULL && gtk_css_provider_get_named("theme", NULL) != NULL, "css get_default/get_named");
+    const char *cssfile = "/tmp/okuikit_round10_test.css";
+    FILE *cf = fopen(cssfile, "w");
+    if (cf) { fputs("label { padding: 3px; }\n", cf); fclose(cf); }
+    CHECK(gtk_css_provider_load_from_path(cp, cssfile, NULL), "css load_from_path file");
+    cs = gtk_css_provider_to_string(cp);
+    CHECK(cs && strstr(cs, "padding"), "css file content loaded");
+    g_free(cs);
+    remove(cssfile);
+    CHECK(!gtk_css_provider_load_from_path(cp, "/tmp/okuikit_no_such_css_path_xyz", NULL), "css load_from_path missing returns false");
+    gtk_css_provider_load_from_resource(cp, "/org/okuikit/theme/missing.css");
+    CHECK(strcmp(gtk_css_provider_to_string(cp), "") == 0, "css load_from_resource missing clears");
+    gtk_style_context_invalidate(sc);
+    gtk_style_context_reset_widgets(NULL);
+    gtk_style_context_push_animatable_region(sc, NULL);
+    gtk_style_context_pop_animatable_region(sc);
+    gtk_style_context_cancel_animations(sc, NULL);
+    gtk_style_context_scroll_animations(sc, NULL, 0, 0);
+    gtk_style_context_notify_state_change(sc, NULL, NULL, GTK_STATE_PRELIGHT, TRUE);
+    gtk_style_context_set_background(sc, NULL);
+    CHECK(gtk_style_context_lookup_icon_set(sc, "gtk-ok") == NULL, "lookup_icon_set null");
+    CHECK(gtk_style_context_get_section(sc, "color") == NULL, "get_section null");
+    CHECK(gtk_style_context_get_font(sc, 0) == NULL, "get_font null");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -2571,6 +2806,7 @@ int main(void) {
     test_round7_headless();
     test_round8_headless();
     test_round9_headless();
+    test_round10_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

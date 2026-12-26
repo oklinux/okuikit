@@ -4514,12 +4514,6 @@ void gtk_widget_set_name(GtkWidget *widget, const gchar *name) {
     set_string(&widget->widget_name, name);
     okgtk_request_redraw(widget);
 }
-GtkStyleContext *gtk_widget_get_style_context(GtkWidget *widget) {
-    return widget ? &widget->style : NULL;
-}
-void gtk_style_context_add_class(GtkStyleContext *context, const gchar *class_name) { (void)context; (void)class_name; }
-void gtk_style_context_remove_class(GtkStyleContext *context, const gchar *class_name) { (void)context; (void)class_name; }
-void gtk_style_context_set_state(GtkStyleContext *context, guint flags) { (void)context; (void)flags; }
 GtkWidget *gtk_widget_get_toplevel(GtkWidget *widget) { return okgtk_window_of(widget); }
 GtkWidget *gtk_widget_get_parent(GtkWidget *widget) { return widget ? widget->parent : NULL; }
 void gtk_widget_queue_draw(GtkWidget *widget) { okgtk_request_redraw(widget); }
