@@ -28,6 +28,7 @@ static int g_up_captured;
 static int g_key_down;
 static DWORD g_key_state;
 static int g_char_seen;
+static int g_child_key;
 static HWND g_main, g_child;
 static Display *g_dpy;
 static Window g_main_xwin;
@@ -53,6 +54,8 @@ static LRESULT child_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         g_child_paints++;
         return 0;
     }
+    if (msg == MSG_KEYDOWN && LOWORD(wp) == SCANCODE_A)
+        g_child_key++;
     return DefaultControlProc(h, msg, wp, lp);
 }
 
@@ -458,6 +461,28 @@ int main(void)
     assert(g_key_down >= 2);
     assert((g_key_state & KS_CTRL) == KS_CTRL);
     assert((g_key_state & KS_SHIFT) == KS_SHIFT);
+
+    /* child keyboard focus: X focus stays on top-level, keys go to child */
+    {
+        int before = g_key_down;
+        XKeyEvent ev;
+        KeyCode kc = XKeysymToKeycode(g_dpy, XK_a);
+        SetFocus(g_child);
+        pump_until(&g_main_paints, g_main_paints, 20);
+        memset(&ev, 0, sizeof(ev));
+        ev.type = KeyPress;
+        ev.display = g_dpy;
+        ev.window = g_main_xwin;
+        ev.root = RootWindow(g_dpy, DefaultScreen(g_dpy));
+        ev.time = CurrentTime;
+        ev.keycode = kc;
+        ev.same_screen = True;
+        XSendEvent(g_dpy, g_main_xwin, False, KeyPressMask, (XEvent *)&ev);
+        XFlush(g_dpy);
+        pump_until(&g_child_key, 1, 1000);
+        assert(g_child_key >= 1);
+        assert(g_key_down == before);
+    }
 
     /* timer */
     assert(SetTimer(g_main, 7, 20));

@@ -668,8 +668,16 @@ static void handle_key(struct MgWindow *w, XKeyEvent *ev)
     KeySym ks = NoSymbol;
     int n;
     MSG m;
+    HWND target = g_focus;
     if (!sc)
         return;
+    /* X input focus stays on the top-level window; MiniGUI keyboard focus
+     * may live on a child, so route keys to g_focus within this subtree. */
+    if (target && target != w->handle && is_descendant(target, w->handle)) {
+        struct MgWindow *fw = mg_find_window(target);
+        if (fw && !fw->dead)
+            w = fw;
+    }
     n = XLookupString(ev, buf, (int)sizeof(buf), &ks, NULL);
     queue_msg_fields(w->handle, ev->type == KeyPress ? MSG_KEYDOWN : MSG_KEYUP,
                      (WPARAM)sc, (LPARAM)state, &m);
