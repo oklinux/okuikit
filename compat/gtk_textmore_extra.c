@@ -34,7 +34,6 @@ void gtk_text_tag_table_remove(GtkTextTagTable *table, GtkTextTag *tag) { if (!t
 GtkTextTag *gtk_text_tag_table_lookup(GtkTextTagTable *table, const gchar *name) { if (!table || !name) return NULL; for (GList *l = table->tags; l; l = l->next) { GtkTextTag *t = l->data; if (t && g_strcmp0(t->name, name) == 0) return t; } return NULL; }
 void gtk_text_tag_table_foreach(GtkTextTagTable *table, GtkTextTagTableForeach fn, gpointer data) { if (!table || !fn) return; for (GList *l = table->tags; l; l = l->next) fn(l->data, data); }
 gint gtk_text_tag_table_get_size(GtkTextTagTable *table) { return table ? (gint)g_list_length(table->tags) : 0; }
-gboolean gtk_text_iter_starts_tag(const GtkTextIter *iter, GtkTextTag *tag) { (void)iter; (void)tag; return FALSE; }
 
 GdkAtom gtk_text_buffer_register_serialize_format(GtkTextBuffer *b, const gchar *mime, gpointer fn, gpointer data, gpointer destroy) { (void)b; (void)fn; (void)data; (void)destroy; return gdk_atom_intern(mime ? mime : "text/plain", TRUE); }
 GdkAtom gtk_text_buffer_register_deserialize_format(GtkTextBuffer *b, const gchar *mime, gpointer fn, gpointer data, gpointer destroy) { (void)b; (void)fn; (void)data; (void)destroy; return gdk_atom_intern(mime ? mime : "text/plain", TRUE); }

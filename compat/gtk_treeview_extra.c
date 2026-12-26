@@ -61,13 +61,15 @@ void gtk_tree_view_convert_tree_to_bin_window_coords(GtkTreeView *v, gint tx, gi
 void gtk_tree_view_convert_bin_window_to_tree_coords(GtkTreeView *v, gint bx, gint by, gint *tx, gint *ty) { (void)v; if (tx) *tx = bx; if (ty) *ty = by; }
 void gtk_tree_view_scroll_to_point(GtkTreeView *v, gint x, gint y) { (void)x; (void)y; GtkWidget *w = tw(v); if (w) okgtk_request_redraw(w); }
 void gtk_tree_view_row_activated(GtkTreeView *v, GtkTreePath *p, GtkTreeViewColumn *c) { (void)v; (void)p; (void)c; }
-gboolean gtk_tree_view_expand_row(GtkTreeView *v, GtkTreePath *p, gboolean open_all) { (void)v; (void)p; (void)open_all; return TRUE; }
-gboolean gtk_tree_view_collapse_row(GtkTreeView *v, GtkTreePath *p) { (void)v; (void)p; return TRUE; }
+static GList *tv_find_key(GList *l, const char *k) { for (; l; l = l->next) if (strcmp((char *)l->data, k) == 0) return l; return NULL; }
+static char *tv_path_key(GtkTreePath *p) { char *s = p ? gtk_tree_path_to_string(p) : NULL; return s ? s : g_strdup(""); }
+gboolean gtk_tree_view_expand_row(GtkTreeView *v, GtkTreePath *p, gboolean open_all) { GtkWidget *w = tw(v); if (!w || !p) return FALSE; char *k = tv_path_key(p); if (!tv_find_key(w->r55_expanded, k)) w->r55_expanded = g_list_append(w->r55_expanded, g_strdup(k)); g_free(k); (void)open_all; return TRUE; }
+gboolean gtk_tree_view_collapse_row(GtkTreeView *v, GtkTreePath *p) { GtkWidget *w = tw(v); if (!w || !p) return FALSE; char *k = tv_path_key(p); if (w->r55_expanded) { GList *l = w->r55_expanded; while (l) { GList *nx = l->next; if (strcmp((char *)l->data, k) == 0) { g_free(l->data); w->r55_expanded = g_list_delete_link(w->r55_expanded, l); } l = nx; } } g_free(k); return TRUE; }
 void gtk_tree_view_expand_all(GtkTreeView *v) { GtkWidget *w = tw(v); if (w) w->tv_expand_all = 1; }
-void gtk_tree_view_collapse_all(GtkTreeView *v) { GtkWidget *w = tw(v); if (w) w->tv_expand_all = 0; }
-void gtk_tree_view_expand_to_path(GtkTreeView *v, GtkTreePath *p) { (void)v; (void)p; }
-gboolean gtk_tree_view_row_expanded(GtkTreeView *v, GtkTreePath *p) { (void)v; (void)p; return FALSE; }
-void gtk_tree_view_map_expanded_rows(GtkTreeView *v, GtkTreeViewMappingFunc fn, gpointer data) { (void)v; (void)fn; (void)data; }
+void gtk_tree_view_collapse_all(GtkTreeView *v) { GtkWidget *w = tw(v); if (w) { w->tv_expand_all = 0; GList *l = w->r55_expanded; while (l) { g_free(l->data); l = l->next; } w->r55_expanded = NULL; } }
+void gtk_tree_view_expand_to_path(GtkTreeView *v, GtkTreePath *p) { if (p) gtk_tree_view_expand_row(v, p, FALSE); }
+gboolean gtk_tree_view_row_expanded(GtkTreeView *v, GtkTreePath *p) { GtkWidget *w = tw(v); if (!w || !p) return FALSE; char *k = tv_path_key(p); gboolean ok = w->r55_expanded && tv_find_key(w->r55_expanded, k); g_free(k); return ok; }
+void gtk_tree_view_map_expanded_rows(GtkTreeView *v, GtkTreeViewMappingFunc fn, gpointer data) { GtkWidget *w = tw(v); if (!w || !fn) return; for (GList *l = w->r55_expanded; l; l = l->next) { GtkTreePath *p = gtk_tree_path_new_from_string((char *)l->data); if (p) { fn(v, p, data); gtk_tree_path_free(p); } } }
 gint gtk_tree_view_insert_column_with_data_func(GtkTreeView *v, gint pos, const gchar *title, GtkCellRenderer *cell, GtkTreeCellDataFunc fn, gpointer data, gpointer notify) { (void)fn; (void)data; (void)notify; GtkTreeViewColumn *c = gtk_tree_view_column_new_with_attributes(title, cell, NULL); return gtk_tree_view_insert_column(v, c, pos); }
 void gtk_tree_view_move_column_after(GtkTreeView *v, GtkTreeViewColumn *c, GtkTreeViewColumn *base) { (void)v; (void)c; (void)base; }
 void gtk_tree_view_set_cursor_on_cell(GtkTreeView *v, GtkTreePath *p, GtkTreeViewColumn *c, GtkCellRenderer *r, gboolean edit) { (void)c; (void)r; (void)edit; GtkWidget *w = tw(v); if (w && p && gtk_tree_path_get_depth(p) > 0) { gint *ix = gtk_tree_path_get_indices(p); if (ix) w->sel_row = ix[0]; } }

@@ -26,22 +26,22 @@ void gtk_box_reorder_child(GtkBox *b, GtkWidget *child, gint pos) { GtkWidget *w
 /* Dialog */
 GType gtk_dialog_get_type(void) { return 0x5102; }
 void gtk_dialog_add_buttons(GtkDialog *d, const gchar *first, ...) { va_list ap; va_start(ap, first); const char *label = first; while (label) { int id = va_arg(ap, int); gtk_dialog_add_button(d, label, id); label = va_arg(ap, const gchar *); } va_end(ap); }
-void gtk_dialog_set_response_sensitive(GtkDialog *d, gint id, gboolean s) { (void)d; (void)id; (void)s; }
-void gtk_dialog_set_alternative_button_order(GtkDialog *d, gint first, ...) { (void)d; (void)first; }
-GtkWidget *gtk_dialog_get_widget_for_response(GtkDialog *d, gint id) { (void)d; (void)id; return NULL; }
-gint gtk_dialog_get_response_for_widget(GtkDialog *d, GtkWidget *w) { (void)d; (void)w; return -1; }
+void gtk_dialog_set_response_sensitive(GtkDialog *d, gint id, gboolean s) { GtkWidget *w = gtk_dialog_get_widget_for_response(d, id); if (w) gtk_widget_set_sensitive(w, s); }
+void gtk_dialog_set_alternative_button_order(GtkDialog *d, gint first, ...) { GtkWidget *w = W(d); if (!w) return; g_free(w->r55_alt_order); w->r55_alt_order = NULL; w->r55_dialog_alt_n = 0; int cap = 4; w->r55_alt_order = g_new0(gint, cap); va_list ap; va_start(ap, first); gint id = first; while (id != -1) { if (w->r55_dialog_alt_n == cap) { cap *= 2; w->r55_alt_order = g_renew(gint, w->r55_alt_order, cap); } w->r55_alt_order[w->r55_dialog_alt_n++] = id; id = va_arg(ap, gint); } va_end(ap); }
+GtkWidget *gtk_dialog_get_widget_for_response(GtkDialog *d, gint id) { GtkWidget *w = W(d); if (!w || !w->dialog_action) return NULL; for (int i = 0; i < w->dialog_action->n_children; i++) { GtkWidget *c = w->dialog_action->children[i]; if (c && c->response_id == id) return c; } return NULL; }
+gint gtk_dialog_get_response_for_widget(GtkDialog *d, GtkWidget *w) { GtkWidget *dlg = W(d); if (!dlg || !w || !dlg->dialog_action) return -1; for (int i = 0; i < dlg->dialog_action->n_children; i++) if (dlg->dialog_action->children[i] == w) return w->response_id; return -1; }
 GtkWidget *gtk_dialog_get_header_bar(GtkDialog *d) { GtkWidget *w = W(d); return w ? (GtkWidget *)w->r51_dialog_header : NULL; }
 /* Frame */
 GType gtk_frame_get_type(void) { return 0x5103; }
 void gtk_frame_get_label_align(GtkFrame *f, gfloat *x, gfloat *y) { GtkWidget *w = W(f); if (x) *x = w ? w->r51_frame_xa : 0.5f; if (y) *y = w ? w->r51_frame_ya : 0.5f; }
 GtkShadowType gtk_frame_get_shadow_type(GtkFrame *f) { GtkWidget *w = W(f); return w ? (GtkShadowType)w->r51_frame_shadow : GTK_SHADOW_ETCHED_IN; }
-GtkWidget *gtk_frame_get_label_widget(GtkFrame *f) { (void)f; return NULL; }
-void gtk_frame_set_label_widget(GtkFrame *f, GtkWidget *l) { (void)f; (void)l; }
+GtkWidget *gtk_frame_get_label_widget(GtkFrame *f) { GtkWidget *w = W(f); return w ? (GtkWidget *)w->r55_frame_label : NULL; }
+void gtk_frame_set_label_widget(GtkFrame *f, GtkWidget *l) { GtkWidget *w = W(f); if (w) { w->r55_frame_label = l; if (l) gtk_widget_set_parent(l, w); } }
 /* Toggle button */
 GType gtk_toggle_button_get_type(void) { return 0x5104; }
 gboolean gtk_toggle_button_get_inconsistent(GtkToggleButton *t) { GtkWidget *w = W(t); return w && w->r51_toggle_inconsistent; }
 void gtk_toggle_button_set_inconsistent(GtkToggleButton *t, gboolean v) { GtkWidget *w = W(t); if (w) w->r51_toggle_inconsistent = v ? 1 : 0; }
-gboolean gtk_toggle_button_get_mode(GtkToggleButton *t) { (void)t; return TRUE; }
+gboolean gtk_toggle_button_get_mode(GtkToggleButton *t) { GtkWidget *w = W(t); return w ? (w->r51_toggle_mode ? FALSE : TRUE) : TRUE; }
 /* Revealer */
 GType gtk_revealer_get_type(void) { return 0x5105; }
 gboolean gtk_revealer_get_child_revealed(GtkRevealer *r) { GtkWidget *w = W(r); return w && w->reveal_child; }

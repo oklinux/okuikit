@@ -406,15 +406,6 @@ GList *gtk_text_iter_get_marks(const GtkTextIter *iter) {
     }
     return out;
 }
-GList *gtk_text_iter_get_tags(const GtkTextIter *iter) { (void)iter; return NULL; }
-GList *gtk_text_iter_get_toggled_tags(const GtkTextIter *iter, gboolean on) { (void)iter; (void)on; return NULL; }
-gboolean gtk_text_iter_has_tag(const GtkTextIter *iter, gpointer tag) { (void)iter; (void)tag; return FALSE; }
-gboolean gtk_text_iter_toggles_tag(const GtkTextIter *iter, gpointer tag) { (void)iter; (void)tag; return FALSE; }
-gboolean gtk_text_iter_begins_tag(const GtkTextIter *iter, gpointer tag) { (void)iter; (void)tag; return FALSE; }
-gboolean gtk_text_iter_ends_tag(const GtkTextIter *iter, gpointer tag) { (void)iter; (void)tag; return FALSE; }
-gboolean gtk_text_iter_forward_to_tag_toggle(GtkTextIter *iter, gpointer tag) { (void)iter; (void)tag; return FALSE; }
-gboolean gtk_text_iter_backward_to_tag_toggle(GtkTextIter *iter, gpointer tag) { (void)iter; (void)tag; return FALSE; }
-GtkTextAttributes *gtk_text_iter_get_attributes(const GtkTextIter *iter) { (void)iter; return NULL; }
 PangoLanguage *gtk_text_iter_get_language(const GtkTextIter *iter) { (void)iter; return NULL; }
 GdkPixbuf *gtk_text_iter_get_pixbuf(const GtkTextIter *iter) { (void)iter; return NULL; }
 GtkTextChildAnchor *gtk_text_iter_get_child_anchor(const GtkTextIter *iter) { (void)iter; return NULL; }
@@ -464,11 +455,6 @@ void gtk_text_buffer_move_mark_by_name(GtkTextBuffer *b, const gchar *name, cons
     GtkTextMark *m = gtk_text_buffer_get_mark(b, name);
     if (m) gtk_text_buffer_move_mark(b, m, where);
 }
-GtkTextTag *gtk_text_buffer_create_tag(GtkTextBuffer *b, const gchar *tag_name, const gchar *first_property_name, ...) {
-    (void)b; (void)tag_name; (void)first_property_name;
-    return g_malloc0(8);
-}
-GtkTextTagTable *gtk_text_buffer_get_tag_table(GtkTextBuffer *b) { (void)b; return NULL; }
 gchar *gtk_text_buffer_get_slice(GtkTextBuffer *b, const GtkTextIter *start, const GtkTextIter *end, gboolean include_hidden_chars) {
     return gtk_text_buffer_get_text(b, start, end, include_hidden_chars);
 }
@@ -508,14 +494,6 @@ void gtk_text_buffer_begin_user_action(GtkTextBuffer *b) { (void)b; }
 void gtk_text_buffer_end_user_action(GtkTextBuffer *b) { (void)b; }
 GtkTargetList *gtk_text_buffer_get_copy_target_list(GtkTextBuffer *b) { (void)b; return NULL; }
 GtkTargetList *gtk_text_buffer_get_paste_target_list(GtkTextBuffer *b) { (void)b; return NULL; }
-void gtk_text_buffer_insert_with_tags(GtkTextBuffer *b, GtkTextIter *iter, const gchar *text, gint len, gpointer first_tag, ...) {
-    (void)first_tag;
-    gtk_text_buffer_insert(b, iter, text, len);
-}
-void gtk_text_buffer_insert_with_tags_by_name(GtkTextBuffer *b, GtkTextIter *iter, const gchar *text, gint len, const gchar *first_tag_name, ...) {
-    (void)first_tag_name;
-    gtk_text_buffer_insert(b, iter, text, len);
-}
 void gtk_text_buffer_insert_range(GtkTextBuffer *b, GtkTextIter *iter, const GtkTextIter *start, const GtkTextIter *end) {
     if (!b || !iter || !start || !end) return;
     char *t = te_substr(start, end);
@@ -560,8 +538,4 @@ void gtk_text_buffer_get_iter_at_child_anchor(GtkTextBuffer *b, GtkTextIter *ite
     (void)anchor;
     gtk_text_buffer_get_start_iter(b, iter);
 }
-void gtk_text_buffer_apply_tag(GtkTextBuffer *b, gpointer tag, const GtkTextIter *s, const GtkTextIter *e) { (void)b; (void)tag; (void)s; (void)e; }
-void gtk_text_buffer_remove_tag(GtkTextBuffer *b, gpointer tag, const GtkTextIter *s, const GtkTextIter *e) { (void)b; (void)tag; (void)s; (void)e; }
-void gtk_text_buffer_apply_tag_by_name(GtkTextBuffer *b, const gchar *name, const GtkTextIter *s, const GtkTextIter *e) { (void)b; (void)name; (void)s; (void)e; }
-void gtk_text_buffer_remove_tag_by_name(GtkTextBuffer *b, const gchar *name, const GtkTextIter *s, const GtkTextIter *e) { (void)b; (void)name; (void)s; (void)e; }
 void gtk_text_buffer_remove_all_tags(GtkTextBuffer *b, const GtkTextIter *s, const GtkTextIter *e) { (void)b; (void)s; (void)e; }

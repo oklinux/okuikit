@@ -68,6 +68,7 @@ compat/gtk_widgetstate_extra.c Round 51 替换占位：WindowGroup、Box 打包/
 compat/gtk_render_extra.c Round 52 替换占位：基于 cairo 的背景/边框/焦点/勾选/箭头/滑块/手柄/活动条等渲染原语
 compat/gtk_morestate_extra.c Round 53 替换占位：原生对话框/布局/锁按钮/离屏窗口/手柄控制器/无障碍/抓取/菜单/覆盖层/窗口/颜色与尺寸辅助
 compat/gtk_bindingrc_extra.c Round 54 替换占位：按键绑定集合及 RC 属性解析器；自动占位文件已清空移除，剩余轻量占位为 0
+compat/gtk_texttag_extra.c Round 55：文本框标签表、标签区间增删、标签迭代查询与标签写入；TreeView 展开状态记录与映射回调；对话框响应按钮查找与按钮顺序；Frame 标签控件和 ToggleButton 模式状态
 compat/gtk_fontpaper_extra.c Round 31 扩展：字体选择器字体/字号/语言/预览/级别与 GtkPaperSize 尺寸/单位/边距/复制比较
 compat/gtk_internal.h  兼容层内部结构体与原型
 compat/examples/gtk_settings.c  标准 GTK3 API 设置中心示例

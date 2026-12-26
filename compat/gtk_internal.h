@@ -243,6 +243,8 @@ struct _GtkTextBuffer {
     GtkTextMark *selection_mark;
     int modified;
     int deser_can_tags;
+    struct _GtkTextTagTable *tag_table;
+    GList *tag_ranges;
 };
 
 struct _GtkTextTagTable {
@@ -584,6 +586,7 @@ struct _GtkWidget {
     char *ac_content_type, *ac_heading, *ac_default_text; int ac_show_default, ac_show_fallback, ac_show_other, ac_show_recommended, ac_show_all, ac_show_dialog_item, ac_show_default_item, ac_active_custom; gpointer ac_help_overlay; guint appwin_id; int appwin_show_menubar;
     char *r42_editable_text; int r42_edit_cursor, r42_sel_start, r42_sel_end, r42_editable; char *r42_places_loc; guint r42_p_flags; int r42_p_local, r42_p_connect, r42_p_desktop, r42_p_enter, r42_p_other, r42_p_recent, r42_p_starred, r42_p_trash; GList *r42_p_shortcuts; char *r42_ab_logo_icon; gpointer r42_ab_logo; int r42_ab_license_type; char **r42_ab_artists, **r42_ab_authors, **r42_ab_doc, **r42_ab_trans;
     gpointer r53_lhadj, r53_lvadj, r53_lock_perm, r53_accessible_widget, r53_pad_actions; GList *r53_pass_list, *r53_pad_list; int r53_take_focus, r53_indent, r53_edit_ok, r53_overlay_ortho;
+    GList *r55_expanded; gpointer r55_frame_label; GtkWidget *r55_dialog_alt; char *r55_last_uri; int r55_dialog_alt_n; gint *r55_alt_order;
     int r51_box_base, r51_frame_shadow, r51_toggle_inconsistent, r51_toggle_mode, r51_rev_type, r51_rev_dur, r51_size_ignore, r51_cal_rows, r51_cal_cols, r51_level_inv, r51_pop_trans, r51_hdr_show_close, r51_hdr_subtitle_show, r51_hdr_take_focus; float r51_frame_xa, r51_frame_ya; char *r51_hdr_decoration; GList *r51_responses; gpointer r51_hdr_custom, r51_pop_default, r51_pop_model, r51_dialog_header; double r51_pulse;
     int r49_mlen;
     char *r48_action_name; gpointer r48_target, r48_vadj, r48_vhadj; gpointer r47_hadj, r47_vadj; int r47_hpol, r47_vpol, r47_color_set, r47_use_alpha, r47_pb_inv, r47_pb_ellipsize; double r47_cr, r47_cg, r47_cb, r47_ca;

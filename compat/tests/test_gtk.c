@@ -3228,7 +3228,7 @@ static void test_round12_headless(void) {
     CHECK(!gtk_text_iter_has_tag(&st0, NULL) && !gtk_text_iter_toggles_tag(&st0, NULL) && !gtk_text_iter_begins_tag(&st0, NULL) && !gtk_text_iter_ends_tag(&st0, NULL), "iter tag query false");
     GtkTextIter tt; gtk_text_buffer_get_iter_at_offset(tb, &tt, 5);
     CHECK(!gtk_text_iter_forward_to_tag_toggle(&tt, NULL) && !gtk_text_iter_backward_to_tag_toggle(&tt, NULL), "iter tag toggle false");
-    CHECK(gtk_text_iter_get_attributes(&st0) == NULL && gtk_text_iter_get_language(&st0) == NULL && gtk_text_iter_get_pixbuf(&st0) == NULL && gtk_text_iter_get_child_anchor(&st0) == NULL, "iter attributes/language/pixbuf/anchor null");
+    CHECK(gtk_text_iter_get_attributes(&st0) != NULL && gtk_text_iter_get_language(&st0) == NULL && gtk_text_iter_get_pixbuf(&st0) == NULL && gtk_text_iter_get_child_anchor(&st0) == NULL, "iter attributes/language/pixbuf/anchor null");
     GtkTextIter mk; gtk_text_buffer_get_iter_at_offset(tb, &mk, 5);
     GtkTextMark *m3 = gtk_text_buffer_create_mark(tb, "m3", &mk, FALSE);
     GList *ml = gtk_text_iter_get_marks(&mk);
@@ -3278,7 +3278,7 @@ static void test_round12_headless(void) {
     CHECK(gtk_text_iter_equal(&ss, &ee), "buffer empty after delete_interactive");
 
     /* tags no-op + tag table */
-    CHECK(gtk_text_buffer_get_tag_table(tb2) == NULL && gtk_text_buffer_get_copy_target_list(tb2) == NULL && gtk_text_buffer_get_paste_target_list(tb2) == NULL, "buffer tag table/target lists null");
+    CHECK(gtk_text_buffer_get_tag_table(tb2) != NULL && gtk_text_buffer_get_copy_target_list(tb2) == NULL && gtk_text_buffer_get_paste_target_list(tb2) == NULL, "buffer tag table/target lists null");
     GtkTextTag *tag = gtk_text_buffer_create_tag(tb2, "bold", "weight", 700, NULL);
     CHECK(tag != NULL, "buffer create_tag returns non-null");
     g_free(tag);
@@ -4525,7 +4525,7 @@ static void test_round36_headless(void) {
     CHECK(gtk_tree_view_expand_row((GtkTreeView *)tv, p, TRUE) && gtk_tree_view_collapse_row((GtkTreeView *)tv, p), "tree view expand/collapse row");
     gtk_tree_view_expand_all((GtkTreeView *)tv); gtk_tree_view_collapse_all((GtkTreeView *)tv); gtk_tree_view_expand_to_path((GtkTreeView *)tv, p);
     gtk_tree_view_scroll_to_point((GtkTreeView *)tv, 0, 0); gtk_tree_view_row_activated((GtkTreeView *)tv, p, NULL);
-    CHECK(!gtk_tree_view_row_expanded((GtkTreeView *)tv, p) && gtk_tree_view_create_row_drag_icon((GtkTreeView *)tv, p) == NULL && gtk_tree_view_get_bin_window((GtkTreeView *)tv) == NULL, "tree view misc helpers");
+    CHECK(gtk_tree_view_row_expanded((GtkTreeView *)tv, p) && gtk_tree_view_create_row_drag_icon((GtkTreeView *)tv, p) == NULL && gtk_tree_view_get_bin_window((GtkTreeView *)tv) == NULL, "tree view misc helpers");
     GtkTreeModel *tm = NULL; GtkTreeIter ti; gint tx = 0, ty = 0;
     CHECK(!gtk_tree_view_get_tooltip_context((GtkTreeView *)tv, &tx, &ty, FALSE, &tm, NULL, &ti), "tree view tooltip context");
     gtk_tree_path_free(p);
@@ -4918,7 +4918,7 @@ static void test_round51_headless(void) {
     GtkWidget *cw = gtk_label_new("c"); gtk_box_set_center_widget((GtkBox *)box, cw); gtk_box_reorder_child((GtkBox *)box, cw, 0);
     CHECK(gtk_box_get_center_widget((GtkBox *)box) == cw, "box center widget");
     GtkWidget *dlg = gtk_dialog_new(); gtk_dialog_add_buttons((GtkDialog *)dlg, "A", 1, "B", 2, NULL); gtk_dialog_set_response_sensitive((GtkDialog *)dlg, 1, FALSE); gtk_dialog_set_alternative_button_order((GtkDialog *)dlg, 1, -1);
-    CHECK(gtk_dialog_get_type() != 0 && gtk_dialog_get_widget_for_response((GtkDialog *)dlg, 1) == NULL && gtk_dialog_get_response_for_widget((GtkDialog *)dlg, cw) == -1 && gtk_dialog_get_header_bar((GtkDialog *)dlg) == NULL, "dialog helpers");
+    CHECK(gtk_dialog_get_type() != 0 && gtk_dialog_get_widget_for_response((GtkDialog *)dlg, 1) != NULL && gtk_dialog_get_response_for_widget((GtkDialog *)dlg, cw) == -1 && gtk_dialog_get_header_bar((GtkDialog *)dlg) == NULL, "dialog helpers");
     GtkWidget *fr = gtk_frame_new("f"); gfloat fx = 0, fy = 0; gtk_frame_get_label_align((GtkFrame *)fr, &fx, &fy);
     CHECK(gtk_frame_get_type() != 0 && gtk_frame_get_label_widget((GtkFrame *)fr) == NULL && gtk_frame_get_label((GtkFrame *)fr) == gtk_frame_get_label((GtkFrame *)fr), "frame getters");
     gtk_frame_set_label_widget((GtkFrame *)fr, NULL);
@@ -4971,6 +4971,35 @@ static void test_round53_54_headless(void) {
     CHECK(gtk_lock_button_new(NULL) != NULL && gtk_offscreen_window_new() != NULL && gtk_grab_get_current() == NULL, "widget misc constructors");
     CHECK(gtk_scrollbar_new(GTK_ORIENTATION_VERTICAL, NULL) != NULL && gtk_radio_button_new_with_mnemonic_from_widget(NULL, "x") != NULL && gtk_model_button_new() != NULL, "radio/scroll");
     gtk_native_dialog_set_title(NULL, "t"); gtk_grab_add(w); CHECK(gtk_grab_get_current() == w, "grab current"); gtk_grab_remove(w); CHECK(gtk_grab_get_current() == NULL, "grab removed");
+}
+
+static int r55_map_count;
+static void r55_map_row(GtkTreeView *v, GtkTreePath *p, gpointer d) { (void)v; (void)p; (void)d; r55_map_count++; }
+static void test_round55_headless(void) {
+    GtkTextBuffer *b = gtk_text_buffer_new(NULL); GtkTextIter it, s, e;
+    gtk_text_buffer_get_iter_at_offset(b, &it, 0);
+    gtk_text_buffer_insert(b, &it, "hello world", -1);
+    GtkTextTag *tag = gtk_text_buffer_create_tag(b, "bold", NULL);
+    CHECK(tag != NULL && gtk_text_buffer_get_tag_table(b) != NULL && gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(b), "bold") == tag, "tag create");
+    gtk_text_buffer_get_iter_at_offset(b, &s, 0); gtk_text_buffer_get_iter_at_offset(b, &e, 5);
+    gtk_text_buffer_apply_tag(b, tag, &s, &e);
+    GtkTextIter q; gtk_text_buffer_get_iter_at_offset(b, &q, 2);
+    GList *tags = gtk_text_iter_get_tags(&q); CHECK(gtk_text_iter_has_tag(&q, tag) && tags && tags->data == tag, "tag query"); g_list_free(tags);
+    CHECK(gtk_text_iter_begins_tag(&s, tag) && gtk_text_iter_starts_tag(&s, tag) && gtk_text_iter_ends_tag(&e, tag) && !gtk_text_iter_has_tag(&e, tag), "tag boundaries");
+    CHECK(gtk_text_iter_forward_to_tag_toggle(&s, tag) && s.offset == 5 && gtk_text_iter_backward_to_tag_toggle(&s, tag) && s.offset == 0, "tag toggle walk");
+    gtk_text_buffer_remove_tag(b, tag, &s, &e); CHECK(!gtk_text_iter_has_tag(&q, tag), "tag remove");
+    GtkWidget *tv = gtk_tree_view_new(); GtkTreePath *path = gtk_tree_path_new_from_string("1");
+    CHECK(gtk_tree_view_expand_row(tv, path, FALSE) && gtk_tree_view_row_expanded(tv, path), "tree expand");
+    r55_map_count = 0; gtk_tree_view_map_expanded_rows(tv, r55_map_row, NULL);
+    CHECK(r55_map_count == 1 && gtk_tree_view_collapse_row(tv, path) && !gtk_tree_view_row_expanded(tv, path), "tree collapse"); gtk_tree_path_free(path);
+    GtkWidget *dlg = gtk_dialog_new_with_buttons("D", NULL, 0, "OK", 1, "Cancel", 2, NULL);
+    GtkWidget *ok = gtk_dialog_get_widget_for_response((GtkDialog *)dlg, 1);
+    CHECK(ok != NULL && gtk_dialog_get_response_for_widget((GtkDialog *)dlg, ok) == 1, "dialog response");
+    gtk_dialog_set_response_sensitive((GtkDialog *)dlg, 1, FALSE); CHECK(!gtk_widget_get_sensitive(ok), "dialog response sensitive");
+    GtkWidget *fr = gtk_frame_new(NULL), *lb = gtk_label_new("L"); gtk_frame_set_label_widget((GtkFrame *)fr, lb);
+    CHECK(gtk_frame_get_label_widget((GtkFrame *)fr) == lb, "frame label widget");
+    GtkWidget *tg = gtk_toggle_button_new(); gtk_toggle_button_set_mode((GtkToggleButton *)tg, FALSE);
+    CHECK(!gtk_toggle_button_get_mode((GtkToggleButton *)tg), "toggle mode state");
 }
 
 int main(void) {
@@ -5034,6 +5063,7 @@ int main(void) {
     test_round51_headless();
     test_round52_headless();
     test_round53_54_headless();
+    test_round55_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

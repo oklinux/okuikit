@@ -4933,7 +4933,7 @@ void gtk_toggle_button_toggled(GtkToggleButton *toggle_button) {
     if (!w) return;
     gtk_toggle_button_set_active(toggle_button, !w->active_flag);
 }
-void gtk_toggle_button_set_mode(GtkToggleButton *toggle_button, gboolean draw_indicator) { (void)toggle_button; (void)draw_indicator; }
+void gtk_toggle_button_set_mode(GtkToggleButton *toggle_button, gboolean draw_indicator) { GtkWidget *w = (GtkWidget *)toggle_button; if (w) w->r51_toggle_mode = draw_indicator ? 0 : 1; }
 
 GtkWidget *gtk_check_button_new(void) { return button_alloc(OKGTK_KIND_CHECK_BUTTON, "", 0); }
 GtkWidget *gtk_check_button_new_with_label(const gchar *label) { return button_alloc(OKGTK_KIND_CHECK_BUTTON, label ? label : "", 0); }
@@ -5530,9 +5530,7 @@ void gtk_dialog_set_default_response(GtkDialog *dialog, gint response_id) {
     GtkWidget *dlg = (GtkWidget *)dialog;
     if (dlg) dlg->dialog_default_response = response_id;
 }
-void gtk_dialog_set_alternative_button_order_from_array(GtkDialog *dialog, gint n_params, gint *new_order) {
-    (void)dialog; (void)n_params; (void)new_order;
-}
+void gtk_dialog_set_alternative_button_order_from_array(GtkDialog *dialog, gint n_params, gint *new_order) { GtkWidget *w = (GtkWidget *)dialog; if (!w) return; g_free(w->r55_alt_order); w->r55_alt_order = NULL; w->r55_dialog_alt_n = 0; if (!new_order || n_params <= 0) return; w->r55_alt_order = g_new0(gint, n_params); for (int i = 0; i < n_params; i++) w->r55_alt_order[i] = new_order[i]; w->r55_dialog_alt_n = n_params; }
 gint gtk_dialog_run(GtkDialog *dialog) {
     GtkWidget *dlg = (GtkWidget *)dialog;
     if (!dlg || dlg->kind != OKGTK_KIND_DIALOG) return GTK_RESPONSE_NONE;
