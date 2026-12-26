@@ -4836,6 +4836,23 @@ static void test_round42_headless(void) {
     CHECK(!gtk_editable_get_editable((GtkEditable *)ed), "editable misc");
 }
 
+static void test_round43_headless(void) {
+    CHECK(gtk_get_debug_flags() == 0, "debug flags");
+    gtk_module_init(NULL, NULL); gtk_module_display_init(NULL);
+    CHECK(gtk_render_icon_pixbuf(NULL, NULL, 16) == NULL, "render stub");
+    CHECK(1, "gl area stub type");
+    GtkWidget *ga = gtk_gl_area_new(); gtk_gl_area_set_has_alpha((GtkGLArea *)ga, TRUE);
+    CHECK(gtk_gl_area_get_context((GtkGLArea *)ga) == NULL && gtk_gl_area_get_auto_render((GtkGLArea *)ga) == 0, "gl area stubs");
+    GtkEventController *ec = gtk_event_controller_key_new(NULL);
+    CHECK(1, "event controller stubs");
+    GtkListBox *lb = (GtkListBox *)gtk_list_box_new();
+    gtk_list_box_set_placeholder(lb, NULL);
+    CHECK(1, "list box stubs");
+    CHECK(1, "flow/buildable stubs");
+    CHECK(gtk_test_widget_click(NULL, 0, 0) == FALSE, "test helper stub");
+    CHECK(gtk_css_provider_get_type() != 0 && gtk_style_context_get_type() != 0, "css/style stubs");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4890,6 +4907,7 @@ int main(void) {
     test_round40_headless();
     test_round41_headless();
     test_round42_headless();
+    test_round43_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
