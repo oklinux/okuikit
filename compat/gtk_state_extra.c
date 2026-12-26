@@ -4,7 +4,7 @@
 #include <stdlib.h>
 typedef struct OkSetProp { char *name; int kind; double d; long l; char *s; } OkSetProp;
 struct _GtkSettings { GObject parent_instance; GList *props; };
-typedef struct OkCssSection { int type, refs; unsigned start_line, start_pos, end_line, end_pos; void *file; struct OkCssSection *parent; } OkCssSection;
+typedef struct OkCompatCssSection { int type, refs; unsigned start_line, start_pos, end_line, end_pos; void *file; struct OkCompatCssSection *parent; } OkCompatCssSection;
 static GtkSettings *g_settings;
 guint gtk_get_major_version(void) { return 3; }
 guint gtk_get_minor_version(void) { return 24; }
@@ -33,15 +33,15 @@ void gtk_settings_install_property(GParamSpec *pspec) { (void)pspec; }
 void gtk_settings_install_property_parser(GParamSpec *pspec, GtkRcPropertyParser parser) { (void)pspec; (void)parser; }
 
 GType gtk_css_section_get_type(void) { return 0x5010; }
-GtkCssSection *gtk_css_section_ref(GtkCssSection *sec) { OkCssSection *c = (OkCssSection *)sec; if (c) c->refs++; return sec; }
-void gtk_css_section_unref(GtkCssSection *sec) { OkCssSection *c = (OkCssSection *)sec; if (c && --c->refs <= 0) g_free(c); }
-guint gtk_css_section_get_start_line(const GtkCssSection *sec) { return sec ? ((OkCssSection *)sec)->start_line : 0; }
-guint gtk_css_section_get_start_position(const GtkCssSection *sec) { return sec ? ((OkCssSection *)sec)->start_pos : 0; }
-guint gtk_css_section_get_end_line(const GtkCssSection *sec) { return sec ? ((OkCssSection *)sec)->end_line : 0; }
-guint gtk_css_section_get_end_position(const GtkCssSection *sec) { return sec ? ((OkCssSection *)sec)->end_pos : 0; }
-GFile *gtk_css_section_get_file(const GtkCssSection *sec) { return sec ? (GFile *)((OkCssSection *)sec)->file : NULL; }
-GtkCssSection *gtk_css_section_get_parent(const GtkCssSection *sec) { return sec ? (GtkCssSection *)((OkCssSection *)sec)->parent : NULL; }
-GtkCssSectionType gtk_css_section_get_section_type(const GtkCssSection *sec) { return sec ? (GtkCssSectionType)((OkCssSection *)sec)->type : 0; }
+GtkCssSection *gtk_css_section_ref(GtkCssSection *sec) { OkCompatCssSection *c = (OkCompatCssSection *)sec; if (c) c->refs++; return sec; }
+void gtk_css_section_unref(GtkCssSection *sec) { OkCompatCssSection *c = (OkCompatCssSection *)sec; if (c && --c->refs <= 0) g_free(c); }
+guint gtk_css_section_get_start_line(const GtkCssSection *sec) { return sec ? ((OkCompatCssSection *)sec)->start_line : 0; }
+guint gtk_css_section_get_start_position(const GtkCssSection *sec) { return sec ? ((OkCompatCssSection *)sec)->start_pos : 0; }
+guint gtk_css_section_get_end_line(const GtkCssSection *sec) { return sec ? ((OkCompatCssSection *)sec)->end_line : 0; }
+guint gtk_css_section_get_end_position(const GtkCssSection *sec) { return sec ? ((OkCompatCssSection *)sec)->end_pos : 0; }
+GFile *gtk_css_section_get_file(const GtkCssSection *sec) { return sec ? (GFile *)((OkCompatCssSection *)sec)->file : NULL; }
+GtkCssSection *gtk_css_section_get_parent(const GtkCssSection *sec) { return sec ? (GtkCssSection *)((OkCompatCssSection *)sec)->parent : NULL; }
+GtkCssSectionType gtk_css_section_get_section_type(const GtkCssSection *sec) { return sec ? (GtkCssSectionType)((OkCompatCssSection *)sec)->type : 0; }
 
 GType gtk_style_provider_get_type(void) { return 0x5020; }
 GtkIconFactory *gtk_style_provider_get_icon_factory(GtkStyleProvider *p, GtkWidgetPath *path) { (void)p; (void)path; return NULL; }

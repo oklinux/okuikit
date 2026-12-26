@@ -1,11 +1,12 @@
 # okuikit 轻量化图形库（正式实现）
 
-okuikit 是一个面向 ok-de 风格的最小 C 图形库：不依赖 GTK/Qt，只使用 X11 + MIT-SHM、FreeType 和 libm；控件由主题令牌驱动、纯 C 绘制，同时保留第一版实验的 `.okui` 图集 9-slice 皮肤通道。公共 API 在 `include/okuikit.h`。`compat/` 下提供 GTK3 模拟 API 兼容层，使标准 GTK3 C 源码可通过 `pkg-config gtk+-3.0` 直接编译运行。
+okuikit 是一个面向 ok-de 风格的最小 C 图形库：不依赖 GTK/Qt，只使用 X11 + MIT-SHM、FreeType 和 libm；控件由主题令牌驱动、纯 C 绘制，同时保留第一版实验的 `.okui` 图集 9-slice 皮肤通道。公共 API 在 `include/okuikit.h`，并在 `include/okuikit_std.h` 提供约 2000 个 `ok_*` 标准 API（GTK 形状，零外部依赖）。`compat/` 下提供 GTK3 模拟 API 兼容层，使标准 GTK3 C 源码可通过 `pkg-config gtk+-3.0` 直接编译运行。
 
 ## 目录结构
 
 ```
 include/okuikit.h      公共 API（Surface / Asset / Font / Theme / Widget / Layout / Window）
+include/okuikit_std.h  标准 ok_* API（2000 个 GTK 形状函数 + GLib 基础类型/常量/6 个释放辅助）
 src/internal.h         模块间共享的内部 helper
 src/surface.c          像素缓冲、填充、边框、渐变、圆角、圆、颜色混合、矩形工具
 src/asset.c            .okui 图集加载与 9-slice 绘制（保留给皮肤素材）
@@ -99,12 +100,15 @@ compat/examples/gtk_round10.c    标准 GTK3 API 样式上下文示例（状态/
 compat/examples/gtk_round11.c    标准 GTK3 API 标签/输入框/下拉/窗口属性示例
 compat/examples/gtk_round9.c     标准 GTK3 API GtkWidget 状态/可见性/尺寸协商示例
 compat/tests/test_gtk.c         兼容层 headless 单元测试
+compat/ok_std.c                 标准 ok_* API 薄包装实现（由 tools/gen_std_api.py 生成）
+tools/gen_std_api.py            从 GTK3 兼容头生成标准 ok_* API 头与包装的脚本
+tests/test_std.c                标准 ok_* API 回归测试（32 checks）
 compat/pkgconfig/      gtk+-3.0.pc.in / okuikit-gtk.pc.in 模板
 assets/                第一版 AI 皮肤图集与原始 PNG
 tools/build_assets.py  PNG -> .okui 打包脚本
 ```
 
-构建产物在 `build/`：`libokuikit.a`、`libokuikit-gtk.a`、`pkgconfig/gtk+-3.0.pc`、`pkgconfig/okuikit-gtk.pc`、`formal-demo`、`okuikit-demo`、`okde-demo`、`gtk-settings`、`gtk-gallery`、`gtk-editor`、`gtk-containers`、`gtk-menus`、`gtk-drawing`、`gtk-round7`、`gtk-round8`、`gtk-round9`、`test_core`、`test_gtk`。
+构建产物在 `build/`：`libokuikit.a`、`libokuikit-gtk.a`、`pkgconfig/gtk+-3.0.pc`、`pkgconfig/okuikit-gtk.pc`、`formal-demo`、`okuikit-demo`、`okde-demo`、`gtk-settings`、`gtk-gallery`、`gtk-editor`、`gtk-containers`、`gtk-menus`、`gtk-drawing`、`gtk-round7`、`gtk-round8`、`gtk-round9`、`test_core`、`test_std`、`test_gtk`、`test_legacy1`、`test_legacy2`。
 
 ## 构建与测试
 
@@ -112,7 +116,7 @@ tools/build_assets.py  PNG -> .okui 打包脚本
 
 ```sh
 make            # 编译 libokuikit.a、libokuikit-gtk.a、pkg-config 文件与全部 demo
-make test       # 运行 test_core（169 项断言）与 test_gtk（1485 项断言），不需要 DISPLAY
+make test       # 运行 test_core/test_std/test_gtk/test_legacy1/test_legacy2，不需要 DISPLAY
 DISPLAY=:99 ./build/formal-demo
 DISPLAY=:99 ./build/gtk-settings
 DISPLAY=:99 ./build/gtk-gallery
@@ -154,6 +158,26 @@ ok_window_destroy(win);
 ```
 
 窗口缩放后调用 `ok_ui_resize()` 并触发 `ctx.on_resize`，在回调里重新计算控件矩形（参见 `formal_demo.c` 的 `layout_demo`）。
+
+## ok_* 标准 API 层
+
+`include/okuikit.h` 末尾会包含 `include/okuikit_std.h`；也可以单独包含 `include/okuikit_std.h`。这一层提供 **2000 个 `ok_*` 函数**（从 `compat/gtk/gtk/gtk.h` 的 GTK3 兼容面按同样语义生成，覆盖初始化、主循环、窗口、容器、按钮/标签/输入框/开关/滑块/进度条、Notebook/Grid/Frame、ComboBox、TreeView/ListStore、TextBuffer/TextView、CellRenderer 等，直到 `ok_cell_renderer_get_visible`），另加 `ok_g_free` / `ok_g_strdup` / `ok_g_list_free` / `ok_g_slist_free` / `ok_g_strfreev` / `ok_g_error_free` 六个 GLib 基础辅助。
+
+- **类型映射**：`GtkWidget`/各控件类型映射为 `OkWidget` 与 `OkButton`/`OkLabel`/`OkEntry` 等 `typedef`（`GtkWindow` 也归到 `OkWidget`，避免与核心原生窗口 `OkWindow` 冲突）；`Gdk*` → `OkGdk*`，`Pango*` → `OkPango*`，`cairo_*` → `OkCairo*`，`G*` → `OkG*`；`GtkAlign` 因与核心 `OkAlign` 冲突，使用 `OkGtkAlign` 与 `OK_GTK_ALIGN_FILL/START/END/CENTER/BASELINE`。
+- **常量/宏**：GTK 常量改为 `OK_*`，GDK 常量改为 `OK_GDK_*`，Pango 常量改为 `OK_PANGO_*`；常用类型标签提供 `OK_TYPE_INT/STRING/BOOLEAN/...`。
+- **实现复用**：`compat/ok_std.c` 为每个 `ok_*` 函数做薄包装并转发到同语义 `gtk_*` 兼容实现，因此不引入 GTK/GLib/Pango/Cairo 外部库依赖；`libokuikit.a` 与 `libokuikit-gtk.a` 都已包含该层，直接 `-lokuikit` 即可使用。
+- **重新生成**：修改 GTK3 兼容头后可运行 `python3 tools/gen_std_api.py` 重新生成头与包装；测试为 `make test` 中的 `test_std`。
+
+```c
+#include "okuikit.h"   /* 同时引入 ok_* 标准 API */
+ok_init_check(NULL, NULL);
+OkWidget *win = ok_window_new(OK_WINDOW_TOPLEVEL);
+ok_window_set_title(win, "demo");
+OkWidget *box = ok_box_new(OK_ORIENTATION_VERTICAL, 4);
+ok_box_pack_start((OkBox *)box, ok_button_new_with_label("OK"), 0, 0, 0);
+ok_container_add((OkContainer *)win, box);
+ok_widget_show_all(win);
+```
 
 ## GTK3 模拟 API 兼容层
 

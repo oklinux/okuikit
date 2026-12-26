@@ -5,17 +5,17 @@
 #include <math.h>
 static GtkWidget *W(gpointer p) { return (GtkWidget *)p; }
 /* Native dialog */
-typedef struct OkNativeDialog { GtkWindow *transient; char *title; int modal, visible, refs; gpointer screen; } OkNativeDialog;
-void gtk_native_dialog_destroy(GtkNativeDialog *d) { OkNativeDialog *o = (OkNativeDialog *)d; if (o) { if (--o->refs <= 0) { g_free(o->title); g_free(o); } } }
-void gtk_native_dialog_set_modal(GtkNativeDialog *d, gboolean m) { OkNativeDialog *o = (OkNativeDialog *)d; if (o) o->modal = m ? 1 : 0; }
-gboolean gtk_native_dialog_get_modal(GtkNativeDialog *d) { OkNativeDialog *o = (OkNativeDialog *)d; return o && o->modal; }
-void gtk_native_dialog_set_title(GtkNativeDialog *d, const char *t) { OkNativeDialog *o = (OkNativeDialog *)d; if (o) { g_free(o->title); o->title = g_strdup(t); } }
-const char *gtk_native_dialog_get_title(GtkNativeDialog *d) { OkNativeDialog *o = (OkNativeDialog *)d; return o ? o->title : NULL; }
-void gtk_native_dialog_set_transient_for(GtkNativeDialog *d, GtkWindow *p) { OkNativeDialog *o = (OkNativeDialog *)d; if (o) o->transient = p; }
-GtkWindow *gtk_native_dialog_get_transient_for(GtkNativeDialog *d) { OkNativeDialog *o = (OkNativeDialog *)d; return o ? o->transient : NULL; }
-void gtk_native_dialog_show(GtkNativeDialog *d) { OkNativeDialog *o = (OkNativeDialog *)d; if (o) o->visible = 1; }
-void gtk_native_dialog_hide(GtkNativeDialog *d) { OkNativeDialog *o = (OkNativeDialog *)d; if (o) o->visible = 0; }
-gboolean gtk_native_dialog_get_visible(GtkNativeDialog *d) { OkNativeDialog *o = (OkNativeDialog *)d; return o && o->visible; }
+typedef struct OkCompatNativeDialog { GtkWindow *transient; char *title; int modal, visible, refs; gpointer screen; } OkCompatNativeDialog;
+void gtk_native_dialog_destroy(GtkNativeDialog *d) { OkCompatNativeDialog *o = (OkCompatNativeDialog *)d; if (o) { if (--o->refs <= 0) { g_free(o->title); g_free(o); } } }
+void gtk_native_dialog_set_modal(GtkNativeDialog *d, gboolean m) { OkCompatNativeDialog *o = (OkCompatNativeDialog *)d; if (o) o->modal = m ? 1 : 0; }
+gboolean gtk_native_dialog_get_modal(GtkNativeDialog *d) { OkCompatNativeDialog *o = (OkCompatNativeDialog *)d; return o && o->modal; }
+void gtk_native_dialog_set_title(GtkNativeDialog *d, const char *t) { OkCompatNativeDialog *o = (OkCompatNativeDialog *)d; if (o) { g_free(o->title); o->title = g_strdup(t); } }
+const char *gtk_native_dialog_get_title(GtkNativeDialog *d) { OkCompatNativeDialog *o = (OkCompatNativeDialog *)d; return o ? o->title : NULL; }
+void gtk_native_dialog_set_transient_for(GtkNativeDialog *d, GtkWindow *p) { OkCompatNativeDialog *o = (OkCompatNativeDialog *)d; if (o) o->transient = p; }
+GtkWindow *gtk_native_dialog_get_transient_for(GtkNativeDialog *d) { OkCompatNativeDialog *o = (OkCompatNativeDialog *)d; return o ? o->transient : NULL; }
+void gtk_native_dialog_show(GtkNativeDialog *d) { OkCompatNativeDialog *o = (OkCompatNativeDialog *)d; if (o) o->visible = 1; }
+void gtk_native_dialog_hide(GtkNativeDialog *d) { OkCompatNativeDialog *o = (OkCompatNativeDialog *)d; if (o) o->visible = 0; }
+gboolean gtk_native_dialog_get_visible(GtkNativeDialog *d) { OkCompatNativeDialog *o = (OkCompatNativeDialog *)d; return o && o->visible; }
 gint gtk_native_dialog_run(GtkNativeDialog *d) { gtk_native_dialog_show(d); return 0; }
 /* Layout */
 GType gtk_layout_get_type(void) { return 0x5301; }

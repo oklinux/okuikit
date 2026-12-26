@@ -3,7 +3,7 @@
 #include <stdarg.h>
 #include <string.h>
 
-typedef void (*OkCallback)(GtkWidget *, gpointer);
+typedef void (*OkCompatCallback)(GtkWidget *, gpointer);
 GType gtk_container_get_type(void) { return 0x2401; }
 void gtk_container_add_with_properties(GtkContainer *container, GtkWidget *widget, const gchar *first_prop_name, ...) { if (!container || !widget) return; va_list ap; va_start(ap, first_prop_name); for (const gchar *n = first_prop_name; n; n = va_arg(ap, const gchar *)) { if (strcmp(n, "expand") == 0) widget->hexpand = widget->vexpand = va_arg(ap, int) != 0; else if (strcmp(n, "hexpand") == 0) widget->hexpand = va_arg(ap, int) != 0; else if (strcmp(n, "vexpand") == 0) widget->vexpand = va_arg(ap, int) != 0; else (void)va_arg(ap, gpointer); } va_end(ap); gtk_container_add(container, widget); }
 GtkWidget *gtk_container_get_focus_child(GtkContainer *c) { return c ? ((GtkWidget *)c)->focus_child : NULL; }
@@ -20,7 +20,7 @@ void gtk_container_set_resize_mode(GtkContainer *c, GtkResizeMode m) { if (c) ((
 void gtk_container_set_reallocate_redraws(GtkContainer *c, gboolean redraws) { (void)c; (void)redraws; }
 void gtk_container_resize_children(GtkContainer *c) { (void)c; }
 GtkWidgetPath *gtk_container_get_path_for_child(GtkContainer *c, GtkWidget *child) { (void)c; (void)child; return NULL; }
-void gtk_container_forall(GtkContainer *c, OkCallback cb, gpointer data) { GtkWidget *w = (GtkWidget *)c; if (!w || !cb) return; for (int i = 0; i < w->n_children; i++) cb(w->children[i], data); }
+void gtk_container_forall(GtkContainer *c, OkCompatCallback cb, gpointer data) { GtkWidget *w = (GtkWidget *)c; if (!w || !cb) return; for (int i = 0; i < w->n_children; i++) cb(w->children[i], data); }
 gboolean gtk_container_propagate_draw(GtkContainer *c, GtkWidget *child, gpointer cr) { (void)c; (void)child; (void)cr; return FALSE; }
 GType gtk_container_child_type(GtkContainer *c) { (void)c; return 0; }
 GList *gtk_container_class_list_child_properties(gpointer klass, guint *n) { (void)klass; if (n) *n = 0; return NULL; }

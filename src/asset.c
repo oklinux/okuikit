@@ -5,21 +5,21 @@
 #include <string.h>
 #include <math.h>
 
-typedef struct OkEntry {
+typedef struct OkAssetEntry {
     char name[32];
     uint32_t x, y, w, h;
     int32_t sl, st, sr, sb;
     int32_t pl, pt, pr, pb;
     uint32_t flags;
-} OkEntry;
+} OkAssetEntry;
 
 struct OkAssetPack {
     int w, h, count;
-    OkEntry *entries;
+    OkAssetEntry *entries;
     uint8_t *atlas; /* RGBA8 */
 };
 
-static const OkEntry *find_entry(const OkAssetPack *p, const char *name) {
+static const OkAssetEntry *find_entry(const OkAssetPack *p, const char *name) {
     if (!p) return NULL;
     for (int i = 0; i < p->count; i++)
         if (strcmp(p->entries[i].name, name) == 0) return &p->entries[i];
@@ -44,10 +44,10 @@ OkAssetPack *ok_asset_pack_load(const char *path) {
     p->w = (int)w;
     p->h = (int)h;
     p->count = (int)count;
-    p->entries = calloc(count, sizeof(OkEntry));
+    p->entries = calloc(count, sizeof(OkAssetEntry));
     if (!p->entries) goto fail;
     for (uint32_t i = 0; i < count; i++) {
-        OkEntry *e = &p->entries[i];
+        OkAssetEntry *e = &p->entries[i];
         if (fread(e->name, 1, 32, f) != 32) goto fail;
         e->name[31] = 0;
         uint32_t ints[4];
@@ -140,7 +140,7 @@ static void blit_rect(OkSurface *s, const OkAssetPack *p,
 
 void ok_asset_draw_9slice(OkSurface *s, OkAssetPack *pack, const char *name,
                           int dx, int dy, int dw, int dh, OkColor tint) {
-    const OkEntry *e = find_entry(pack, name);
+    const OkAssetEntry *e = find_entry(pack, name);
     if (!e || dw <= 0 || dh <= 0) return;
     int sx = (int)e->x, sy = (int)e->y, sw = (int)e->w, sh = (int)e->h;
     if (!(e->flags & 1)) {

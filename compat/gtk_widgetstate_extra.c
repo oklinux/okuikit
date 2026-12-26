@@ -4,13 +4,13 @@
 #include <stdarg.h>
 static GtkWidget *W(gpointer p) { return (GtkWidget *)p; }
 /* Window group */
-typedef struct OkWindowGroup { GList *wins; gpointer grab_widget; gpointer grab_dev; } OkWindowGroup;
+typedef struct OkCompatWindowGroup { GList *wins; gpointer grab_widget; gpointer grab_dev; } OkCompatWindowGroup;
 GType gtk_window_group_get_type(void) { return 0x5100; }
-GtkWindowGroup *gtk_window_group_new(void) { return (GtkWindowGroup *)g_new0(OkWindowGroup, 1); }
-void gtk_window_group_add_window(GtkWindowGroup *g, GtkWindow *w) { OkWindowGroup *o = (OkWindowGroup *)g; if (o && w && !g_list_find(o->wins, w)) o->wins = g_list_append(o->wins, w); }
-void gtk_window_group_remove_window(GtkWindowGroup *g, GtkWindow *w) { OkWindowGroup *o = (OkWindowGroup *)g; if (o) o->wins = g_list_remove(o->wins, w); }
-GList *gtk_window_group_list_windows(GtkWindowGroup *g) { OkWindowGroup *o = (OkWindowGroup *)g; return o ? g_list_copy(o->wins) : NULL; }
-GtkWidget *gtk_window_group_get_current_grab(GtkWindowGroup *g) { OkWindowGroup *o = (OkWindowGroup *)g; return o ? (GtkWidget *)o->grab_widget : NULL; }
+GtkWindowGroup *gtk_window_group_new(void) { return (GtkWindowGroup *)g_new0(OkCompatWindowGroup, 1); }
+void gtk_window_group_add_window(GtkWindowGroup *g, GtkWindow *w) { OkCompatWindowGroup *o = (OkCompatWindowGroup *)g; if (o && w && !g_list_find(o->wins, w)) o->wins = g_list_append(o->wins, w); }
+void gtk_window_group_remove_window(GtkWindowGroup *g, GtkWindow *w) { OkCompatWindowGroup *o = (OkCompatWindowGroup *)g; if (o) o->wins = g_list_remove(o->wins, w); }
+GList *gtk_window_group_list_windows(GtkWindowGroup *g) { OkCompatWindowGroup *o = (OkCompatWindowGroup *)g; return o ? g_list_copy(o->wins) : NULL; }
+GtkWidget *gtk_window_group_get_current_grab(GtkWindowGroup *g) { OkCompatWindowGroup *o = (OkCompatWindowGroup *)g; return o ? (GtkWidget *)o->grab_widget : NULL; }
 GtkWidget *gtk_window_group_get_current_device_grab(GtkWindowGroup *g, GdkDevice *d) { (void)d; return gtk_window_group_get_current_grab(g); }
 /* Box */
 GType gtk_box_get_type(void) { return 0x5101; }
@@ -52,10 +52,10 @@ GType gtk_orientable_get_type(void) { return 0x5106; }
 GtkOrientation gtk_orientable_get_orientation(GtkOrientable *o) { GtkWidget *w = W(o); return w ? w->orientation : GTK_ORIENTATION_HORIZONTAL; }
 void gtk_orientable_set_orientation(GtkOrientable *o, GtkOrientation ori) { GtkWidget *w = W(o); if (w) w->orientation = ori; }
 /* Size group */
-typedef struct OkSizeGroup { int ignore_hidden; GList *widgets; } OkSizeGroup;
+typedef struct OkCompatSizeGroup { int ignore_hidden; GList *widgets; } OkCompatSizeGroup;
 GType gtk_size_group_get_type(void) { return 0x5107; }
-void gtk_size_group_set_ignore_hidden(GtkSizeGroup *g, gboolean v) { OkSizeGroup *s = (OkSizeGroup *)g; if (s) s->ignore_hidden = v ? 1 : 0; }
-gboolean gtk_size_group_get_ignore_hidden(GtkSizeGroup *g) { OkSizeGroup *s = (OkSizeGroup *)g; return s && s->ignore_hidden; }
+void gtk_size_group_set_ignore_hidden(GtkSizeGroup *g, gboolean v) { OkCompatSizeGroup *s = (OkCompatSizeGroup *)g; if (s) s->ignore_hidden = v ? 1 : 0; }
+gboolean gtk_size_group_get_ignore_hidden(GtkSizeGroup *g) { OkCompatSizeGroup *s = (OkCompatSizeGroup *)g; return s && s->ignore_hidden; }
 /* Calendar */
 GType gtk_calendar_get_type(void) { return 0x5108; }
 gint gtk_calendar_get_detail_height_rows(GtkCalendar *c) { GtkWidget *w = W(c); return w ? w->r51_cal_rows : 0; }
@@ -86,7 +86,7 @@ void gtk_header_bar_set_has_subtitle(GtkHeaderBar *b, gboolean v) { GtkWidget *w
 const gchar *gtk_header_bar_get_decoration_layout(GtkHeaderBar *b) { GtkWidget *w = W(b); return w ? w->r51_hdr_decoration : NULL; }
 GtkWidget *gtk_header_bar_get_custom_title(GtkHeaderBar *b) { GtkWidget *w = W(b); return w ? (GtkWidget *)w->r51_hdr_custom : NULL; }
 /* Shortcut label */
-typedef struct OkShortcutLabel { char *accel, *disabled; } OkShortcutLabel;
+typedef struct OkCompatShortcutLabel { char *accel, *disabled; } OkCompatShortcutLabel;
 GType gtk_shortcut_label_get_type(void) { return 0x5114; }
 GtkWidget *gtk_shortcut_label_new(const gchar *accel) { GtkWidget *w = gtk_label_new(accel ? accel : ""); if (w) w->r49_mlen = 1; return w; }
 void gtk_shortcut_label_set_accelerator(GtkShortcutLabel *s, const gchar *a) { GtkWidget *w = W(s); if (w) { g_free(w->text); w->text = g_strdup(a); } }

@@ -10,6 +10,7 @@ LIB_SRC := src/surface.c src/asset.c src/font.c src/theme.c src/layout.c \
            src/widget.c src/window_x11.c
 LIB_OBJ := $(LIB_SRC:src/%.c=build/obj/%.o)
 LIB := build/libokuikit.a
+STD_OBJ := build/std_obj/ok_std.o
 
 # ------------------------------------------------- GTK3 compat layer
 COMPAT_SRC := compat/glib/glib_compat.c compat/gobject/gobject_compat.c compat/gtk_compat.c compat/gtk_builder.c compat/gtk_clipboard.c compat/gtk_style.c compat/gtk_extra.c compat/gtk_text_extra.c compat/gtk_textview_extra.c compat/gtk_icon_extra.c compat/gtk_print_extra.c compat/gtk_recent_extra.c compat/gtk_gesture_extra.c compat/gtk_cell_extra.c compat/gtk_tool_extra.c compat/gtk_menu_extra.c compat/gtk_widget_extra.c compat/gtk_tree_extra.c compat/gtk_file_extra.c compat/gtk_treestore_extra.c compat/gtk_accel_extra.c compat/gtk_container_extra.c compat/gtk_entry_extra.c compat/gtk_notebook_extra.c compat/gtk_scrolled_extra.c compat/gtk_assistant_extra.c compat/gtk_fontpaper_extra.c compat/gtk_drag_extra.c compat/gtk_cellview_extra.c compat/gtk_recentchooser_extra.c compat/gtk_textmore_extra.c compat/gtk_treeview_extra.c compat/gtk_treemodel_extra.c compat/gtk_application_extra.c compat/gtk_image_extra.c compat/gtk_props_extra.c compat/gtk_misc_extra.c compat/gtk_event_extra.c compat/gtk_gltest_extra.c compat/gtk_listflow_extra.c compat/gtk_interfaces_extra.c compat/gtk_more_extra.c compat/gtk_state_extra.c compat/gtk_widgetstate_extra.c compat/gtk_render_extra.c compat/gtk_morestate_extra.c compat/gtk_bindingrc_extra.c compat/gtk_legacy_extra.c \
@@ -37,16 +38,21 @@ build/obj/%.o: src/%.c include/okuikit.h src/internal.h | build/obj
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(LIB): $(LIB_OBJ)
-	ar rcs $@ $(LIB_OBJ)
+build/std_obj/%.o: compat/%.c compat/gtk_internal.h compat/gtk/gtk/gtk.h \
+                     compat/glib/glib.h compat/gobject/glib-object.h include/okuikit.h include/okuikit_std.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(COMPAT_CFLAGS) -c $< -o $@
+
+$(LIB): $(LIB_OBJ) $(COMPAT_OBJ) $(STD_OBJ)
+	ar rcs $@ $(STD_OBJ) $(LIB_OBJ) $(COMPAT_OBJ)
 
 build/compat_obj/%.o: compat/%.c compat/gtk_internal.h compat/gtk/gtk/gtk.h \
                        compat/glib/glib.h compat/gobject/glib-object.h include/okuikit.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(COMPAT_CFLAGS) -c $< -o $@
 
-$(GTK_LIB): $(LIB_OBJ) $(COMPAT_OBJ)
-	ar rcs $@ $(LIB_OBJ) $(COMPAT_OBJ)
+$(GTK_LIB): $(LIB_OBJ) $(COMPAT_OBJ) $(STD_OBJ)
+	ar rcs $@ $(STD_OBJ) $(LIB_OBJ) $(COMPAT_OBJ)
 
 $(GTK_PC): compat/pkgconfig/gtk+-3.0.pc.in
 	@mkdir -p build/pkgconfig
@@ -141,8 +147,13 @@ build/test_legacy2: compat/tests/test_legacy2.c $(GTK_LIB)
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(COMPAT_CFLAGS) -Icompat/gtk -Icompat/glib -Icompat/gobject -Icompat compat/tests/test_legacy2.c $(GTK_LIB) -o $@ $(LDLIBS)
 
-test: build/test_core build/test_gtk build/test_legacy1 build/test_legacy2
+build/test_std: tests/test_std.c $(LIB)
+	@mkdir -p build
+	$(CC) $(CFLAGS) tests/test_std.c $(LIB) -o $@ $(LDLIBS)
+
+test: build/test_core build/test_std build/test_gtk build/test_legacy1 build/test_legacy2
 	./build/test_core
+	./build/test_std
 	./build/test_gtk
 	./build/test_legacy1
 	./build/test_legacy2

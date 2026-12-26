@@ -2,31 +2,31 @@
 #include "gtk_internal.h"
 #include <string.h>
 #include <stdlib.h>
-typedef struct OkPageSetup { GtkPaperSize *paper; double top, bottom, left, right; int orient; } OkPageSetup;
+typedef struct OkCompatPageSetup { GtkPaperSize *paper; double top, bottom, left, right; int orient; } OkCompatPageSetup;
 static void add_str(char ***arr, const char *s) { if (!s) return; int n = 0; if (*arr) while ((*arr)[n]) n++; char **na = g_new0(char *, (gsize)n + 2); for (int i = 0; i < n; i++) na[i] = g_strdup((*arr)[i]); na[n] = g_strdup(s); if (*arr) { for (int i = 0; i < n; i++) g_free((*arr)[i]); g_free(*arr); } *arr = na; }
 static void set_strv(char ***dst, const gchar * const *src) { if (*dst) { for (int i = 0; (*dst)[i]; i++) g_free((*dst)[i]); g_free(*dst); } *dst = NULL; if (src) for (int i = 0; src[i]; i++) add_str(dst, src[i]); }
 /* Page setup */
-GtkPageSetup *gtk_page_setup_new(void) { OkPageSetup *p = g_new0(OkPageSetup, 1); p->paper = gtk_paper_size_new("iso_a4"); p->orient = GTK_PAGE_ORIENTATION_PORTRAIT; return (GtkPageSetup *)p; }
-GtkPageSetup *gtk_page_setup_copy(GtkPageSetup *other) { if (!other) return NULL; OkPageSetup *o = (OkPageSetup *)other, *p = g_new0(OkPageSetup, 1); *p = *o; if (o->paper) p->paper = gtk_paper_size_copy(o->paper); return (GtkPageSetup *)p; }
-GtkPageOrientation gtk_page_setup_get_orientation(GtkPageSetup *s) { return s ? (GtkPageOrientation)((OkPageSetup *)s)->orient : GTK_PAGE_ORIENTATION_PORTRAIT; }
-void gtk_page_setup_set_orientation(GtkPageSetup *s, GtkPageOrientation o) { if (s) ((OkPageSetup *)s)->orient = o; }
-GtkPaperSize *gtk_page_setup_get_paper_size(GtkPageSetup *s) { return s ? ((OkPageSetup *)s)->paper : NULL; }
-void gtk_page_setup_set_paper_size(GtkPageSetup *s, GtkPaperSize *p) { if (s) ((OkPageSetup *)s)->paper = p; }
-void gtk_page_setup_set_paper_size_and_default_margins(GtkPageSetup *s, GtkPaperSize *p) { if (!s) return; OkPageSetup *o = (OkPageSetup *)s; o->paper = p; o->top = o->bottom = o->left = o->right = 10; }
-gdouble gtk_page_setup_get_top_margin(GtkPageSetup *s, GtkUnit u) { (void)u; return s ? ((OkPageSetup *)s)->top : 0; }
-void gtk_page_setup_set_top_margin(GtkPageSetup *s, gdouble m, GtkUnit u) { (void)u; if (s) ((OkPageSetup *)s)->top = m; }
-gdouble gtk_page_setup_get_bottom_margin(GtkPageSetup *s, GtkUnit u) { (void)u; return s ? ((OkPageSetup *)s)->bottom : 0; }
-void gtk_page_setup_set_bottom_margin(GtkPageSetup *s, gdouble m, GtkUnit u) { (void)u; if (s) ((OkPageSetup *)s)->bottom = m; }
-gdouble gtk_page_setup_get_left_margin(GtkPageSetup *s, GtkUnit u) { (void)u; return s ? ((OkPageSetup *)s)->left : 0; }
-void gtk_page_setup_set_left_margin(GtkPageSetup *s, gdouble m, GtkUnit u) { (void)u; if (s) ((OkPageSetup *)s)->left = m; }
-gdouble gtk_page_setup_get_right_margin(GtkPageSetup *s, GtkUnit u) { (void)u; return s ? ((OkPageSetup *)s)->right : 0; }
-void gtk_page_setup_set_right_margin(GtkPageSetup *s, gdouble m, GtkUnit u) { (void)u; if (s) ((OkPageSetup *)s)->right = m; }
-static double ps_w(OkPageSetup *o) { return o->paper ? gtk_paper_size_get_width(o->paper, GTK_UNIT_MM) : 210.0; }
-static double ps_h(OkPageSetup *o) { return o->paper ? gtk_paper_size_get_height(o->paper, GTK_UNIT_MM) : 297.0; }
-gdouble gtk_page_setup_get_paper_width(GtkPageSetup *s, GtkUnit u) { (void)u; OkPageSetup *o = (OkPageSetup *)s; if (!o) return 0; return o->orient == GTK_PAGE_ORIENTATION_LANDSCAPE || o->orient == GTK_PAGE_ORIENTATION_REVERSE_LANDSCAPE ? ps_h(o) : ps_w(o); }
-gdouble gtk_page_setup_get_paper_height(GtkPageSetup *s, GtkUnit u) { (void)u; OkPageSetup *o = (OkPageSetup *)s; if (!o) return 0; return o->orient == GTK_PAGE_ORIENTATION_LANDSCAPE || o->orient == GTK_PAGE_ORIENTATION_REVERSE_LANDSCAPE ? ps_w(o) : ps_h(o); }
-gdouble gtk_page_setup_get_page_width(GtkPageSetup *s, GtkUnit u) { OkPageSetup *o = (OkPageSetup *)s; if (!o) return 0; return gtk_page_setup_get_paper_width(s, u) - o->left - o->right; }
-gdouble gtk_page_setup_get_page_height(GtkPageSetup *s, GtkUnit u) { OkPageSetup *o = (OkPageSetup *)s; if (!o) return 0; return gtk_page_setup_get_paper_height(s, u) - o->top - o->bottom; }
+GtkPageSetup *gtk_page_setup_new(void) { OkCompatPageSetup *p = g_new0(OkCompatPageSetup, 1); p->paper = gtk_paper_size_new("iso_a4"); p->orient = GTK_PAGE_ORIENTATION_PORTRAIT; return (GtkPageSetup *)p; }
+GtkPageSetup *gtk_page_setup_copy(GtkPageSetup *other) { if (!other) return NULL; OkCompatPageSetup *o = (OkCompatPageSetup *)other, *p = g_new0(OkCompatPageSetup, 1); *p = *o; if (o->paper) p->paper = gtk_paper_size_copy(o->paper); return (GtkPageSetup *)p; }
+GtkPageOrientation gtk_page_setup_get_orientation(GtkPageSetup *s) { return s ? (GtkPageOrientation)((OkCompatPageSetup *)s)->orient : GTK_PAGE_ORIENTATION_PORTRAIT; }
+void gtk_page_setup_set_orientation(GtkPageSetup *s, GtkPageOrientation o) { if (s) ((OkCompatPageSetup *)s)->orient = o; }
+GtkPaperSize *gtk_page_setup_get_paper_size(GtkPageSetup *s) { return s ? ((OkCompatPageSetup *)s)->paper : NULL; }
+void gtk_page_setup_set_paper_size(GtkPageSetup *s, GtkPaperSize *p) { if (s) ((OkCompatPageSetup *)s)->paper = p; }
+void gtk_page_setup_set_paper_size_and_default_margins(GtkPageSetup *s, GtkPaperSize *p) { if (!s) return; OkCompatPageSetup *o = (OkCompatPageSetup *)s; o->paper = p; o->top = o->bottom = o->left = o->right = 10; }
+gdouble gtk_page_setup_get_top_margin(GtkPageSetup *s, GtkUnit u) { (void)u; return s ? ((OkCompatPageSetup *)s)->top : 0; }
+void gtk_page_setup_set_top_margin(GtkPageSetup *s, gdouble m, GtkUnit u) { (void)u; if (s) ((OkCompatPageSetup *)s)->top = m; }
+gdouble gtk_page_setup_get_bottom_margin(GtkPageSetup *s, GtkUnit u) { (void)u; return s ? ((OkCompatPageSetup *)s)->bottom : 0; }
+void gtk_page_setup_set_bottom_margin(GtkPageSetup *s, gdouble m, GtkUnit u) { (void)u; if (s) ((OkCompatPageSetup *)s)->bottom = m; }
+gdouble gtk_page_setup_get_left_margin(GtkPageSetup *s, GtkUnit u) { (void)u; return s ? ((OkCompatPageSetup *)s)->left : 0; }
+void gtk_page_setup_set_left_margin(GtkPageSetup *s, gdouble m, GtkUnit u) { (void)u; if (s) ((OkCompatPageSetup *)s)->left = m; }
+gdouble gtk_page_setup_get_right_margin(GtkPageSetup *s, GtkUnit u) { (void)u; return s ? ((OkCompatPageSetup *)s)->right : 0; }
+void gtk_page_setup_set_right_margin(GtkPageSetup *s, gdouble m, GtkUnit u) { (void)u; if (s) ((OkCompatPageSetup *)s)->right = m; }
+static double ps_w(OkCompatPageSetup *o) { return o->paper ? gtk_paper_size_get_width(o->paper, GTK_UNIT_MM) : 210.0; }
+static double ps_h(OkCompatPageSetup *o) { return o->paper ? gtk_paper_size_get_height(o->paper, GTK_UNIT_MM) : 297.0; }
+gdouble gtk_page_setup_get_paper_width(GtkPageSetup *s, GtkUnit u) { (void)u; OkCompatPageSetup *o = (OkCompatPageSetup *)s; if (!o) return 0; return o->orient == GTK_PAGE_ORIENTATION_LANDSCAPE || o->orient == GTK_PAGE_ORIENTATION_REVERSE_LANDSCAPE ? ps_h(o) : ps_w(o); }
+gdouble gtk_page_setup_get_paper_height(GtkPageSetup *s, GtkUnit u) { (void)u; OkCompatPageSetup *o = (OkCompatPageSetup *)s; if (!o) return 0; return o->orient == GTK_PAGE_ORIENTATION_LANDSCAPE || o->orient == GTK_PAGE_ORIENTATION_REVERSE_LANDSCAPE ? ps_w(o) : ps_h(o); }
+gdouble gtk_page_setup_get_page_width(GtkPageSetup *s, GtkUnit u) { OkCompatPageSetup *o = (OkCompatPageSetup *)s; if (!o) return 0; return gtk_page_setup_get_paper_width(s, u) - o->left - o->right; }
+gdouble gtk_page_setup_get_page_height(GtkPageSetup *s, GtkUnit u) { OkCompatPageSetup *o = (OkCompatPageSetup *)s; if (!o) return 0; return gtk_page_setup_get_paper_height(s, u) - o->top - o->bottom; }
 gboolean gtk_page_setup_load_file(GtkPageSetup *s, const gchar *f, GError **e) { (void)s; (void)f; if (e) *e = NULL; return FALSE; }
 gboolean gtk_page_setup_to_file(GtkPageSetup *s, const gchar *f, GError **e) { (void)s; (void)f; if (e) *e = NULL; return FALSE; }
 GtkPageSetup *gtk_page_setup_new_from_file(const gchar *f, GError **e) { (void)f; if (e) *e = NULL; return NULL; }
@@ -55,13 +55,13 @@ gpointer gtk_places_sidebar_list_shortcuts(GtkPlacesSidebar *s) { GtkWidget *w =
 void gtk_places_sidebar_set_drop_targets_visible(GtkPlacesSidebar *s, gboolean v, gpointer ctx) { (void)s; (void)v; (void)ctx; }
 
 /* IM context */
-typedef struct OkIMContext { int simple, use_preedit, cursor_x, cursor_y; char *surrounding; int surr_len, surr_pos; GtkWidget *widget; gpointer client_window; GList *tables; } OkIMContext;
+typedef struct OkCompatIMContext { int simple, use_preedit, cursor_x, cursor_y; char *surrounding; int surr_len, surr_pos; GtkWidget *widget; gpointer client_window; GList *tables; } OkCompatIMContext;
 GType gtk_im_context_get_type(void) { return 0x4210; }
 GType gtk_im_context_simple_get_type(void) { return 0x4211; }
 GType gtk_im_multicontext_get_type(void) { return 0x4212; }
-GtkIMContext *gtk_im_context_simple_new(void) { OkIMContext *c = g_new0(OkIMContext, 1); c->simple = 1; c->use_preedit = 1; return (GtkIMContext *)c; }
-GtkIMContext *gtk_im_multicontext_new(void) { OkIMContext *c = g_new0(OkIMContext, 1); c->use_preedit = 1; return (GtkIMContext *)c; }
-static OkIMContext *imc(gpointer p) { return (OkIMContext *)p; }
+GtkIMContext *gtk_im_context_simple_new(void) { OkCompatIMContext *c = g_new0(OkCompatIMContext, 1); c->simple = 1; c->use_preedit = 1; return (GtkIMContext *)c; }
+GtkIMContext *gtk_im_multicontext_new(void) { OkCompatIMContext *c = g_new0(OkCompatIMContext, 1); c->use_preedit = 1; return (GtkIMContext *)c; }
+static OkCompatIMContext *imc(gpointer p) { return (OkCompatIMContext *)p; }
 void gtk_im_context_set_client_window(GtkIMContext *c, gpointer w) { if (c) imc(c)->client_window = w; }
 void gtk_im_context_get_preedit_string(GtkIMContext *c, gchar **str, gpointer attrs, gint *cursor) { (void)c; (void)attrs; if (str) *str = g_strdup(""); if (cursor) *cursor = 0; }
 gboolean gtk_im_context_filter_keypress(GtkIMContext *c, gpointer ev) { (void)c; (void)ev; return FALSE; }
