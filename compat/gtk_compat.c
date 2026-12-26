@@ -106,6 +106,10 @@ static int is_container_only(OkGtkKind k) {
         case OKGTK_KIND_FIXED:
         case OKGTK_KIND_OVERLAY:
         case OKGTK_KIND_SCROLLED_WINDOW:
+        case OKGTK_KIND_REVEALER:
+        case OKGTK_KIND_STACK:
+        case OKGTK_KIND_STACK_SWITCHER:
+        case OKGTK_KIND_SPIN_BUTTON:
         case OKGTK_KIND_APPLICATION:
             return 1;
         default:
@@ -506,6 +510,184 @@ static void draw_image_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
     (void)gw;
 }
 
+static void draw_expander_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow->user_data;
+    OkRect r = ow->rect;
+    if (r.w <= 0 || r.h <= 0) return;
+    ok_surface_fill(s, r.x, r.y, r.w, r.h, t->window_bg);
+    ok_surface_hline(s, r.x, r.y + r.h - 1, r.w, ok_color_mix(t->window_bg, t->panel_border, 0.55f));
+    int cy = r.y + r.h / 2;
+    int ax = r.x + 13;
+    int expanded = gw ? gw->expanded : 0;
+    if (expanded) {
+        ok_surface_hline(s, ax - 1, cy - 1, 7, t->panel_text);
+        ok_surface_hline(s, ax, cy, 5, t->panel_text);
+        ok_surface_hline(s, ax + 1, cy + 1, 3, t->panel_text);
+        ok_surface_hline(s, ax + 2, cy + 2, 1, t->panel_text);
+    } else {
+        ok_surface_vline(s, ax + 2, cy - 3, 7, t->panel_text);
+        ok_surface_vline(s, ax + 3, cy - 2, 5, t->panel_text);
+        ok_surface_vline(s, ax + 4, cy - 1, 3, t->panel_text);
+        ok_surface_vline(s, ax + 5, cy, 1, t->panel_text);
+    }
+    OkRect tr = { r.x + 26, r.y, r.w - 30, r.h };
+    draw_text_in(s, ctx, tr, ow->text, t->panel_text, OK_ALIGN_LEFT, 0);
+}
+
+static void draw_headerbar_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow->user_data;
+    OkRect r = ow->rect;
+    if (r.w <= 0 || r.h <= 0) return;
+    ok_surface_fill(s, r.x, r.y, r.w, r.h, t->window_bg);
+    ok_surface_hline(s, r.x, r.y + r.h - 1, r.w, t->panel_border);
+    const char *title = (gw && gw->text) ? gw->text : "";
+    const char *subtitle = (gw && gw->subtitle) ? gw->subtitle : "";
+    OkFont *f = ctx->font;
+    if (!f) return;
+    int fh = ok_font_px(f);
+    int cx = r.x + r.w / 2;
+    if (title[0]) {
+        int tw = ok_font_text_width(f, title);
+        int ty = subtitle[0] ? r.y + 9 : r.y + (r.h - fh) / 2 + fh;
+        ok__font_draw_clipped(s, f, cx - tw / 2, ty, title, t->panel_text,
+                              r.x + 2, r.y + 1, r.w - 4, r.h - 2);
+    }
+    if (subtitle[0]) {
+        int sw = ok_font_text_width(f, subtitle);
+        ok__font_draw_clipped(s, f, cx - sw / 2, r.y + 9 + fh + 5, subtitle, t->text_muted,
+                              r.x + 2, r.y + 1, r.w - 4, r.h - 2);
+    }
+}
+
+static void on_expander_click_cb(OkWidget *ow) {
+    GtkWidget *gw = ow->user_data;
+    if (!gw) return;
+    gw->expanded = !gw->expanded;
+    okgtk_request_redraw(gw);
+    okgtk_emit_void((GObject *)gw, "activate");
+    okgtk_emit_notify((GObject *)gw, "expanded");
+}
+
+static void spin_format_value(GtkWidget *spin, char *buf, size_t bufsz) {
+    int digits = spin->digits;
+    if (digits < 0) digits = 0;
+    if (digits > 6) digits = 6;
+    g_snprintf(buf, bufsz, "%.*f", digits, spin->range_value);
+}
+
+static void spin_sync_text(GtkWidget *spin) {
+    if (!spin || spin->kind != OKGTK_KIND_SPIN_BUTTON || spin->n_children < 1) return;
+    GtkWidget *entry = spin->children[0];
+    if (!entry) return;
+    char buf[64];
+    spin_format_value(spin, buf, sizeof(buf));
+    gtk_entry_set_text(GTK_ENTRY(entry), buf);
+}
+
+static void spin_normalize(GtkWidget *spin) {
+    if (!spin) return;
+    double v = spin->range_value;
+    if (v < spin->range_min) v = spin->range_min;
+    if (v > spin->range_max) v = spin->range_max;
+    double step = spin->range_step;
+    if (step > 0) {
+        double k = floor((v - spin->range_min) / step + 0.5);
+        v = spin->range_min + k * step;
+        if (v > spin->range_max) v = spin->range_max;
+    }
+    spin->range_value = v;
+}
+
+static void on_spin_step(GtkWidget *spin, double delta) {
+    if (!spin || spin->kind != OKGTK_KIND_SPIN_BUTTON) return;
+    double old = spin->range_value;
+    spin->range_value += delta;
+    spin_normalize(spin);
+    if (spin->range_value != old) {
+        spin_sync_text(spin);
+        okgtk_emit_void((GObject *)spin, "value-changed");
+        okgtk_request_redraw(spin);
+    } else {
+        spin_sync_text(spin);
+    }
+}
+
+static void on_spin_up_clicked(GtkButton *btn, gpointer user_data) {
+    (void)btn;
+    GtkWidget *spin = user_data;
+    on_spin_step(spin, spin->range_step);
+}
+
+static void on_spin_down_clicked(GtkButton *btn, gpointer user_data) {
+    (void)btn;
+    GtkWidget *spin = user_data;
+    on_spin_step(spin, -spin->range_step);
+}
+
+static void on_spin_entry_activate(GtkEntry *entry, gpointer user_data) {
+    GtkWidget *spin = user_data;
+    if (!spin || spin->kind != OKGTK_KIND_SPIN_BUTTON) return;
+    const char *txt = gtk_entry_get_text(entry);
+    double old = spin->range_value;
+    char *end = NULL;
+    double v = txt && txt[0] ? g_ascii_strtod(txt, &end) : old;
+    if (!txt || !txt[0] || (end && end == txt)) v = old;
+    spin->range_value = v;
+    spin_normalize(spin);
+    spin_sync_text(spin);
+    if (spin->range_value != old)
+        okgtk_emit_void((GObject *)spin, "value-changed");
+    okgtk_emit_void((GObject *)spin, "activate");
+    okgtk_request_redraw(spin);
+}
+
+static void stack_switcher_rebuild(GtkWidget *sw, int force);
+
+static void on_stack_switcher_btn_clicked(GtkButton *btn, gpointer user_data) {
+    GtkWidget *sw = user_data;
+    GtkWidget *stack = sw ? sw->target : NULL;
+    if (!sw || !stack) return;
+    int idx = -1;
+    for (int i = 0; i < sw->n_children; i++) {
+        if (sw->children[i] == (GtkWidget *)btn) { idx = i; break; }
+    }
+    if (idx < 0 || idx >= stack->n_pages) return;
+    if (stack->nb_current != idx) {
+        stack->nb_current = idx;
+        okgtk_emit_notify((GObject *)stack, "visible-child");
+        okgtk_emit_notify((GObject *)stack, "visible-child-name");
+    }
+    okgtk_request_redraw(sw);
+}
+
+static void stack_switcher_rebuild(GtkWidget *sw, int force) {
+    if (!sw || sw->kind != OKGTK_KIND_STACK_SWITCHER) return;
+    GtkWidget *stack = sw->target;
+    if (!force && stack && stack->kind == OKGTK_KIND_STACK && sw->n_children == stack->n_pages)
+        return;
+    while (sw->n_children > 0) {
+        GtkWidget *old = sw->children[sw->n_children - 1];
+        okgtk_remove_child(sw, old);
+        gtk_widget_destroy(old);
+    }
+    if (!stack || stack->kind != OKGTK_KIND_STACK) return;
+    for (int i = 0; i < stack->n_pages; i++) {
+        const char *title = stack->pages[i].title && stack->pages[i].title[0]
+                                ? stack->pages[i].title
+                                : (stack->pages[i].id ? stack->pages[i].id : "");
+        GtkWidget *btn = gtk_toggle_button_new_with_label(title);
+        okgtk_append_child(sw, btn);
+        g_signal_connect(btn, "clicked", G_CALLBACK(on_stack_switcher_btn_clicked), sw);
+    }
+    GtkWidget *top = okgtk_window_of(sw);
+    if (top && top->shown && top->uictx) {
+        for (int i = 0; i < sw->n_children; i++) okgtk_realize_tree(sw->children[i], top->uictx);
+    }
+    okgtk_request_redraw(sw);
+}
+
 /* ------------------------------------------------------------------ */
 /* Realization                                                         */
 /* ------------------------------------------------------------------ */
@@ -522,6 +704,7 @@ static void on_toggle_btn_cb(OkWidget *ow) {
         gw->active_flag = ow->checked ? 1 : 0;
     okgtk_emit_void((GObject *)gw, "toggled");
     okgtk_emit_notify((GObject *)gw, "active");
+    okgtk_emit_void((GObject *)gw, "clicked");
 }
 static void on_radio_cb(OkWidget *ow) {
     GtkWidget *gw = ow->user_data;
@@ -540,6 +723,7 @@ static void on_radio_cb(OkWidget *ow) {
     }
     okgtk_emit_void((GObject *)gw, "toggled");
     okgtk_emit_notify((GObject *)gw, "active");
+    okgtk_emit_void((GObject *)gw, "clicked");
 }
 static void on_entry_changed_cb(OkWidget *ow) {
     GtkWidget *gw = ow->user_data;
@@ -607,6 +791,8 @@ static OkWidgetType okw_type_for(OkGtkKind kind) {
         case OKGTK_KIND_NOTEBOOK: return OK_WIDGET_NOTEBOOK;
         case OKGTK_KIND_COMBO_BOX_TEXT: return OK_WIDGET_COMBO;
         case OKGTK_KIND_IMAGE: return OK_WIDGET_PANEL;
+        case OKGTK_KIND_EXPANDER: return OK_WIDGET_BUTTON;
+        case OKGTK_KIND_HEADERBAR: return OK_WIDGET_PANEL;
         default: return OK_WIDGET_PANEL;
     }
 }
@@ -696,6 +882,14 @@ static void realize_widget_self(GtkWidget *w, OkUiContext *ctx) {
             case OKGTK_KIND_IMAGE:
                 ow->draw = draw_image_custom;
                 break;
+            case OKGTK_KIND_EXPANDER:
+                ok_ui_set_text(ow, w->text ? w->text : "");
+                ow->draw = draw_expander_custom;
+                ow->on_click = on_expander_click_cb;
+                break;
+            case OKGTK_KIND_HEADERBAR:
+                ow->draw = draw_headerbar_custom;
+                break;
             default:
                 break;
         }
@@ -708,6 +902,7 @@ void okgtk_realize_tree(GtkWidget *w, OkUiContext *ctx) {
     realize_widget_self(w, ctx);
     switch (w->kind) {
         case OKGTK_KIND_WINDOW:
+            if (w->titlebar) okgtk_realize_tree(w->titlebar, ctx);
             if (w->child) okgtk_realize_tree(w->child, ctx);
             break;
         case OKGTK_KIND_DIALOG:
@@ -719,11 +914,22 @@ void okgtk_realize_tree(GtkWidget *w, OkUiContext *ctx) {
             break;
         case OKGTK_KIND_FRAME:
         case OKGTK_KIND_SCROLLED_WINDOW:
+        case OKGTK_KIND_REVEALER:
+        case OKGTK_KIND_EXPANDER:
             if (w->child) okgtk_realize_tree(w->child, ctx);
             break;
         case OKGTK_KIND_NOTEBOOK:
             for (int i = 0; i < w->n_pages; i++) okgtk_realize_tree(w->pages[i].child, ctx);
             break;
+        case OKGTK_KIND_STACK:
+            for (int i = 0; i < w->n_pages; i++) okgtk_realize_tree(w->pages[i].child, ctx);
+            break;
+        case OKGTK_KIND_STACK_SWITCHER:
+            stack_switcher_rebuild(w, 0);
+            for (int i = 0; i < w->n_children; i++) okgtk_realize_tree(w->children[i], ctx);
+            break;
+        case OKGTK_KIND_HEADERBAR:
+        case OKGTK_KIND_SPIN_BUTTON:
         case OKGTK_KIND_BOX:
         case OKGTK_KIND_OVERLAY:
         case OKGTK_KIND_FIXED:
@@ -811,6 +1017,7 @@ void okgtk_measure(GtkWidget *w) {
     int fh = font_px();
     switch (w->kind) {
         case OKGTK_KIND_WINDOW:
+            if (w->titlebar) okgtk_measure(w->titlebar);
             if (w->child) okgtk_measure(w->child);
             nw = w->default_w;
             nh = w->default_h;
@@ -961,6 +1168,80 @@ void okgtk_measure(GtkWidget *w) {
         case OKGTK_KIND_IMAGE:
             nw = nh = w->pixel_size > 0 ? w->pixel_size : 24;
             break;
+        case OKGTK_KIND_EXPANDER: {
+            int cw = 0, ch = 0;
+            if (w->child) { okgtk_measure(w->child); cw = w->child->natural_w; ch = w->child->natural_h; }
+            int hw = text_width(w->text ? w->text : "") + 32;
+            nw = hw > cw ? hw : cw;
+            if (nw < 120) nw = 120;
+            nh = 26 + (w->expanded && w->child ? ch : 0);
+            break;
+        }
+        case OKGTK_KIND_REVEALER: {
+            if (w->child) {
+                okgtk_measure(w->child);
+                if (w->reveal_child) { nw = w->child->natural_w; nh = w->child->natural_h; }
+            }
+            break;
+        }
+        case OKGTK_KIND_STACK: {
+            int mw = 0, mh = 0;
+            for (int i = 0; i < w->n_pages; i++) {
+                GtkWidget *c = w->pages[i].child;
+                if (!child_visible_size_known(c)) continue;
+                okgtk_measure(c);
+                if (c->natural_w > mw) mw = c->natural_w;
+                if (c->natural_h > mh) mh = c->natural_h;
+            }
+            nw = mw; nh = mh;
+            if (nw < 80) nw = 80;
+            if (nh < 40) nh = 40;
+            break;
+        }
+        case OKGTK_KIND_STACK_SWITCHER: {
+            int total = 0, mh = 0;
+            for (int i = 0; i < w->n_children; i++) {
+                GtkWidget *c = w->children[i];
+                if (!child_visible_size_known(c)) continue;
+                okgtk_measure(c);
+                total += c->natural_w;
+                if (c->natural_h > mh) mh = c->natural_h;
+            }
+            if (w->n_children > 1) total += 4 * (w->n_children - 1);
+            nw = total > 0 ? total : 80;
+            nh = mh > 0 ? mh : 30;
+            break;
+        }
+        case OKGTK_KIND_HEADERBAR: {
+            int cw = 0, mh = 0;
+            for (int i = 0; i < w->n_children; i++) {
+                GtkWidget *c = w->children[i];
+                if (!child_visible_size_known(c)) continue;
+                okgtk_measure(c);
+                cw += c->natural_w + 6;
+                if (c->natural_h > mh) mh = c->natural_h;
+            }
+            int tw = text_width(w->text ? w->text : "");
+            int sw = text_width(w->subtitle ? w->subtitle : "");
+            if (sw > tw) tw = sw;
+            nw = cw + tw + 48;
+            if (nw < 180) nw = 180;
+            nh = 48;
+            if (mh + 12 > nh) nh = mh + 12;
+            break;
+        }
+        case OKGTK_KIND_SPIN_BUTTON: {
+            GtkWidget *entry = w->n_children > 0 ? w->children[0] : NULL;
+            int ew = 160, eh = 28;
+            if (entry) {
+                okgtk_measure(entry);
+                ew = entry->natural_w;
+                eh = entry->natural_h;
+            }
+            nw = ew + 26;
+            nh = eh > 30 ? eh : 30;
+            break;
+        }
         default:
             nw = 0; nh = 0;
             break;
@@ -1171,6 +1452,91 @@ static void layout_dialog(GtkWidget *w, int ix, int iy, int iw, int ih) {
     }
 }
 
+static void layout_expander(GtkWidget *w, int ix, int iy, int iw, int ih) {
+    int hh = 26;
+    if (hh > ih) hh = ih;
+    if (w->okw) {
+        w->okw->rect.x = ix;
+        w->okw->rect.y = iy;
+        w->okw->rect.w = iw;
+        w->okw->rect.h = hh;
+    }
+    if (w->child) {
+        if (w->expanded) okgtk_layout_tree(w->child, ix, iy + hh, iw, ih > hh ? ih - hh : 0);
+        else okgtk_layout_tree(w->child, 0, 0, 0, 0);
+    }
+}
+
+static void layout_stack(GtkWidget *w, int ix, int iy, int iw, int ih) {
+    int cur = w->nb_current;
+    if (cur < 0 || cur >= w->n_pages) cur = 0;
+    for (int i = 0; i < w->n_pages; i++) {
+        GtkWidget *c = w->pages[i].child;
+        if (!c) continue;
+        if (i == cur) okgtk_layout_tree(c, ix, iy, iw, ih);
+        else okgtk_layout_tree(c, 0, 0, 0, 0);
+    }
+}
+
+static void layout_stack_switcher(GtkWidget *w, int ix, int iy, int iw, int ih) {
+    int n = 0;
+    for (int i = 0; i < w->n_children; i++)
+        if (child_visible_size_known(w->children[i])) n++;
+    if (n <= 0) return;
+    int k = 0;
+    int x = ix;
+    for (int i = 0; i < w->n_children; i++) {
+        GtkWidget *c = w->children[i];
+        if (!child_visible_size_known(c)) continue;
+        int cw = (iw - k) / (n - k);
+        if (k == n - 1) cw = ix + iw - x;
+        if (cw < 0) cw = 0;
+        okgtk_layout_tree(c, x, iy, cw, ih);
+        x += cw;
+        k++;
+    }
+}
+
+static void layout_headerbar(GtkWidget *w, int ix, int iy, int iw, int ih) {
+    int ch_h = 30;
+    int y = iy + (ih - ch_h) / 2;
+    if (y < iy) y = iy;
+    int x = ix + 8;
+    for (int i = 0; i < w->n_children; i++) {
+        GtkWidget *c = w->children[i];
+        if (!c || c->header_end || !child_visible_size_known(c)) continue;
+        int cw = c->natural_w;
+        if (x + cw > ix + iw - 8) cw = ix + iw - 8 - x;
+        if (cw < 0) cw = 0;
+        okgtk_layout_tree(c, x, y, cw, ch_h);
+        x += cw + 6;
+    }
+    int right = ix + iw - 8;
+    for (int i = 0; i < w->n_children; i++) {
+        GtkWidget *c = w->children[i];
+        if (!c || !c->header_end || !child_visible_size_known(c)) continue;
+        int cw = c->natural_w;
+        if (cw > right - (ix + 8)) cw = right - (ix + 8);
+        if (cw < 0) cw = 0;
+        int cx = right - cw;
+        okgtk_layout_tree(c, cx, y, cw, ch_h);
+        right = cx - 6;
+    }
+}
+
+static void layout_spin_button(GtkWidget *w, int ix, int iy, int iw, int ih) {
+    int bw = 24;
+    if (bw > iw) bw = iw;
+    int ew = iw - bw;
+    if (w->n_children > 0 && w->children[0])
+        okgtk_layout_tree(w->children[0], ix, iy, ew, ih);
+    int uh = ih / 2;
+    if (w->n_children > 1 && w->children[1])
+        okgtk_layout_tree(w->children[1], ix + ew, iy, bw, uh);
+    if (w->n_children > 2 && w->children[2])
+        okgtk_layout_tree(w->children[2], ix + ew, iy + uh, bw, ih - uh);
+}
+
 void okgtk_layout_tree(GtkWidget *w, int x, int y, int width, int height) {
     if (!w) return;
     if (w->closed) { width = 0; height = 0; }
@@ -1182,9 +1548,19 @@ void okgtk_layout_tree(GtkWidget *w, int x, int y, int width, int height) {
     if (iw < 0) iw = 0;
     if (ih < 0) ih = 0;
     switch (w->kind) {
-        case OKGTK_KIND_WINDOW:
-            if (w->child) okgtk_layout_tree(w->child, ix, iy, iw, ih);
+        case OKGTK_KIND_WINDOW: {
+            int top = 0;
+            if (w->titlebar) {
+                okgtk_measure(w->titlebar);
+                int th = w->titlebar->natural_h;
+                if (th > ih) th = ih;
+                if (th < 0) th = 0;
+                okgtk_layout_tree(w->titlebar, ix, iy, iw, th);
+                top = th;
+            }
+            if (w->child) okgtk_layout_tree(w->child, ix, iy + top, iw, ih - top);
             break;
+        }
         case OKGTK_KIND_DIALOG:
             layout_dialog(w, ix, iy, iw, ih);
             break;
@@ -1229,6 +1605,27 @@ void okgtk_layout_tree(GtkWidget *w, int x, int y, int width, int height) {
         case OKGTK_KIND_NOTEBOOK:
             layout_notebook(w, ix, iy, iw, ih);
             break;
+        case OKGTK_KIND_EXPANDER:
+            layout_expander(w, ix, iy, iw, ih);
+            break;
+        case OKGTK_KIND_REVEALER:
+            if (w->child) {
+                if (w->reveal_child) okgtk_layout_tree(w->child, ix, iy, iw, ih);
+                else okgtk_layout_tree(w->child, 0, 0, 0, 0);
+            }
+            break;
+        case OKGTK_KIND_STACK:
+            layout_stack(w, ix, iy, iw, ih);
+            break;
+        case OKGTK_KIND_STACK_SWITCHER:
+            layout_stack_switcher(w, ix, iy, iw, ih);
+            break;
+        case OKGTK_KIND_HEADERBAR:
+            layout_headerbar(w, ix, iy, iw, ih);
+            break;
+        case OKGTK_KIND_SPIN_BUTTON:
+            layout_spin_button(w, ix, iy, iw, ih);
+            break;
         default:
             break;
     }
@@ -1243,6 +1640,7 @@ static void sync_visibility_rec(GtkWidget *w, int parent_visible) {
     if (w->okw) w->okw->visible = vis;
     switch (w->kind) {
         case OKGTK_KIND_WINDOW:
+            if (w->titlebar) sync_visibility_rec(w->titlebar, vis);
             if (w->child) sync_visibility_rec(w->child, vis);
             break;
         case OKGTK_KIND_DIALOG:
@@ -1256,6 +1654,19 @@ static void sync_visibility_rec(GtkWidget *w, int parent_visible) {
         case OKGTK_KIND_SCROLLED_WINDOW:
             if (w->child) sync_visibility_rec(w->child, vis);
             break;
+        case OKGTK_KIND_REVEALER:
+            if (w->child) sync_visibility_rec(w->child, vis && w->reveal_child);
+            break;
+        case OKGTK_KIND_EXPANDER:
+            if (w->child) sync_visibility_rec(w->child, vis && w->expanded);
+            break;
+        case OKGTK_KIND_STACK: {
+            int cur = w->nb_current;
+            if (cur < 0 || cur >= w->n_pages) cur = 0;
+            for (int i = 0; i < w->n_pages; i++)
+                sync_visibility_rec(w->pages[i].child, vis && (i == cur));
+            break;
+        }
         case OKGTK_KIND_NOTEBOOK: {
             int cur = w->okw ? w->okw->active : w->nb_current;
             if (cur < 0 || cur >= w->n_pages) cur = 0;
@@ -1336,6 +1747,11 @@ static void sync_fields_rec(GtkWidget *w, int parent_sensitive) {
                 if (strncmp(ow->text, t, sizeof(ow->text)) != 0) ok_ui_set_text(ow, t);
                 break;
             }
+            case OKGTK_KIND_EXPANDER: {
+                const char *t = w->text ? w->text : "";
+                if (strncmp(ow->text, t, sizeof(ow->text)) != 0) ok_ui_set_text(ow, t);
+                break;
+            }
             case OKGTK_KIND_NOTEBOOK: {
                 int changed = 0;
                 if (ow->option_count != w->n_pages) changed = 1;
@@ -1378,6 +1794,7 @@ static void sync_fields_rec(GtkWidget *w, int parent_sensitive) {
     }
     switch (w->kind) {
         case OKGTK_KIND_WINDOW:
+            if (w->titlebar) sync_fields_rec(w->titlebar, sens);
             if (w->child) sync_fields_rec(w->child, sens);
             break;
         case OKGTK_KIND_DIALOG:
@@ -1389,11 +1806,27 @@ static void sync_fields_rec(GtkWidget *w, int parent_sensitive) {
             break;
         case OKGTK_KIND_FRAME:
         case OKGTK_KIND_SCROLLED_WINDOW:
+        case OKGTK_KIND_REVEALER:
+        case OKGTK_KIND_EXPANDER:
             if (w->child) sync_fields_rec(w->child, sens);
             break;
         case OKGTK_KIND_NOTEBOOK:
+        case OKGTK_KIND_STACK:
             for (int i = 0; i < w->n_pages; i++) sync_fields_rec(w->pages[i].child, sens);
             break;
+        case OKGTK_KIND_STACK_SWITCHER: {
+            GtkWidget *stack = w->target;
+            stack_switcher_rebuild(w, 0);
+            for (int i = 0; i < w->n_children; i++) {
+                GtkWidget *c = w->children[i];
+                int active = (stack && stack->kind == OKGTK_KIND_STACK && i == stack->nb_current);
+                if (stack && stack->kind == OKGTK_KIND_STACK && (i < stack->n_pages))
+                    c->active_flag = active;
+                if (c->okw) c->okw->checked = active;
+                sync_fields_rec(c, sens);
+            }
+            break;
+        }
         default:
             for (int i = 0; i < w->n_children; i++) sync_fields_rec(w->children[i], sens);
             break;
@@ -1664,6 +2097,27 @@ void gtk_window_set_default_size(GtkWindow *window, gint width, gint height) {
     if (width > 0) w->default_w = width;
     if (height > 0) w->default_h = height;
 }
+
+void gtk_window_set_titlebar(GtkWindow *window, GtkWidget *titlebar) {
+    GtkWidget *w = (GtkWidget *)window;
+    if (!w) return;
+    if (w->titlebar && w->titlebar != titlebar) {
+        w->titlebar->parent = NULL;
+        gtk_widget_destroy(w->titlebar);
+    }
+    w->titlebar = titlebar;
+    if (titlebar) titlebar->parent = w;
+    GtkWidget *top = okgtk_window_of(w);
+    if (top && top->shown && top->uictx) {
+        if (titlebar) okgtk_realize_tree(titlebar, top->uictx);
+        okgtk_request_redraw(w);
+    }
+}
+
+GtkWidget *gtk_window_get_titlebar(GtkWindow *window) {
+    GtkWidget *w = (GtkWidget *)window;
+    return w ? w->titlebar : NULL;
+}
 void gtk_window_set_position(GtkWindow *window, GtkWindowPosition position) { (void)window; (void)position; }
 void gtk_window_set_resizable(GtkWindow *window, gboolean resizable) {
     GtkWidget *w = (GtkWidget *)window;
@@ -1734,6 +2188,7 @@ void gtk_widget_show_all(GtkWidget *widget) {
     widget->visible = 1;
     for (int i = 0; i < widget->n_children; i++) gtk_widget_show_all(widget->children[i]);
     for (int i = 0; i < widget->n_grid; i++) gtk_widget_show_all(widget->grid[i].child);
+    if (widget->titlebar) gtk_widget_show_all(widget->titlebar);
     if (widget->child) gtk_widget_show_all(widget->child);
     for (int i = 0; i < widget->n_pages; i++) gtk_widget_show_all(widget->pages[i].child);
     if (widget->kind == OKGTK_KIND_DIALOG) {
@@ -1916,7 +2371,8 @@ void gtk_container_add(GtkContainer *container, GtkWidget *widget) {
         return;
     }
     if (c->kind == OKGTK_KIND_WINDOW || c->kind == OKGTK_KIND_FRAME ||
-        c->kind == OKGTK_KIND_SCROLLED_WINDOW) {
+        c->kind == OKGTK_KIND_SCROLLED_WINDOW || c->kind == OKGTK_KIND_EXPANDER ||
+        c->kind == OKGTK_KIND_REVEALER) {
         if (c->child) okgtk_remove_child(c, c->child);
         c->child = widget;
         widget->parent = c;
@@ -3189,3 +3645,331 @@ void okgtk_object_get(GObject *obj, const char *first_name, va_list ap) {
     }
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Expander, Revealer, Stack, HeaderBar, SpinButton                    */
+/* ------------------------------------------------------------------ */
+/* GtkExpander */
+GtkWidget *gtk_expander_new(const gchar *label) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_EXPANDER);
+    w->text = g_strdup(label ? label : "");
+    return w;
+}
+GtkWidget *gtk_expander_new_with_mnemonic(const gchar *label) {
+    return gtk_expander_new(label);
+}
+void gtk_expander_set_expanded(GtkExpander *expander, gboolean expanded) {
+    GtkWidget *w = (GtkWidget *)expander;
+    if (!w) return;
+    if (w->expanded != (expanded ? 1 : 0)) {
+        w->expanded = expanded ? 1 : 0;
+        okgtk_emit_notify((GObject *)w, "expanded");
+    }
+    okgtk_request_redraw(w);
+}
+gboolean gtk_expander_get_expanded(GtkExpander *expander) {
+    GtkWidget *w = (GtkWidget *)expander;
+    return (w && w->expanded) ? TRUE : FALSE;
+}
+void gtk_expander_set_label(GtkExpander *expander, const gchar *label) {
+    GtkWidget *w = (GtkWidget *)expander;
+    if (!w) return;
+    set_string(&w->text, label);
+    okgtk_request_redraw(w);
+}
+const gchar *gtk_expander_get_label(GtkExpander *expander) {
+    GtkWidget *w = (GtkWidget *)expander;
+    return w && w->text ? w->text : "";
+}
+
+/* GtkRevealer */
+GtkWidget *gtk_revealer_new(void) {
+    return gw_alloc(OKGTK_KIND_REVEALER);
+}
+void gtk_revealer_set_reveal_child(GtkRevealer *revealer, gboolean reveal_child) {
+    GtkWidget *w = (GtkWidget *)revealer;
+    if (!w) return;
+    int v = reveal_child ? 1 : 0;
+    if (w->reveal_child != v) {
+        w->reveal_child = v;
+        okgtk_emit_notify((GObject *)w, "reveal-child");
+    }
+    okgtk_request_redraw(w);
+}
+gboolean gtk_revealer_get_reveal_child(GtkRevealer *revealer) {
+    GtkWidget *w = (GtkWidget *)revealer;
+    return (w && w->reveal_child) ? TRUE : FALSE;
+}
+void gtk_revealer_set_transition_type(GtkRevealer *revealer, gint transition) { (void)revealer; (void)transition; }
+void gtk_revealer_set_transition_duration(GtkRevealer *revealer, guint duration) { (void)revealer; (void)duration; }
+
+/* GtkStack */
+GtkWidget *gtk_stack_new(void) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_STACK);
+    w->nb_current = 0;
+    return w;
+}
+static int stack_add_page(GtkWidget *w, GtkWidget *child, const gchar *name, const gchar *title) {
+    if (!w || !child || w->n_pages >= 16) return -1;
+    OkGtkPage *p = &w->pages[w->n_pages];
+    p->child = child;
+    p->id = g_strdup(name ? name : "");
+    p->title = g_strdup(title ? title : (name ? name : ""));
+    int idx = w->n_pages++;
+    child->parent = w;
+    if (w->n_pages == 1) w->nb_current = idx;
+    GtkWidget *top = okgtk_window_of(w);
+    if (top && top->shown && top->uictx) okgtk_realize_tree(child, top->uictx);
+    okgtk_request_redraw(w);
+    return idx;
+}
+void gtk_stack_add_named(GtkStack *stack, GtkWidget *child, const gchar *name) {
+    stack_add_page((GtkWidget *)stack, child, name, NULL);
+}
+void gtk_stack_add_titled(GtkStack *stack, GtkWidget *child, const gchar *name, const gchar *title) {
+    stack_add_page((GtkWidget *)stack, child, name, title);
+}
+static int stack_page_by_name(GtkWidget *w, const char *name) {
+    if (!w || !name) return -1;
+    for (int i = 0; i < w->n_pages; i++)
+        if (w->pages[i].id && strcmp(w->pages[i].id, name) == 0) return i;
+    return -1;
+}
+void gtk_stack_set_visible_child_name(GtkStack *stack, const gchar *name) {
+    GtkWidget *w = (GtkWidget *)stack;
+    if (!w) return;
+    int idx = stack_page_by_name(w, name);
+    if (idx < 0 || idx == w->nb_current) return;
+    w->nb_current = idx;
+    okgtk_emit_notify((GObject *)w, "visible-child");
+    okgtk_emit_notify((GObject *)w, "visible-child-name");
+    okgtk_request_redraw(w);
+}
+const gchar *gtk_stack_get_visible_child_name(GtkStack *stack) {
+    GtkWidget *w = (GtkWidget *)stack;
+    if (!w || w->n_pages == 0) return NULL;
+    int cur = w->nb_current;
+    if (cur < 0 || cur >= w->n_pages) cur = 0;
+    return w->pages[cur].id;
+}
+void gtk_stack_set_visible_child(GtkStack *stack, GtkWidget *child) {
+    GtkWidget *w = (GtkWidget *)stack;
+    if (!w || !child) return;
+    for (int i = 0; i < w->n_pages; i++) {
+        if (w->pages[i].child == child) {
+            if (w->nb_current != i) {
+                w->nb_current = i;
+                okgtk_emit_notify((GObject *)w, "visible-child");
+                okgtk_emit_notify((GObject *)w, "visible-child-name");
+                okgtk_request_redraw(w);
+            }
+            return;
+        }
+    }
+}
+GtkWidget *gtk_stack_get_visible_child(GtkStack *stack) {
+    GtkWidget *w = (GtkWidget *)stack;
+    if (!w || w->n_pages == 0) return NULL;
+    int cur = w->nb_current;
+    if (cur < 0 || cur >= w->n_pages) cur = 0;
+    return w->pages[cur].child;
+}
+void gtk_stack_set_transition_type(GtkStack *stack, gint transition) { (void)stack; (void)transition; }
+void gtk_stack_set_transition_duration(GtkStack *stack, guint duration) { (void)stack; (void)duration; }
+
+GtkWidget *gtk_stack_switcher_new(void) {
+    return gw_alloc(OKGTK_KIND_STACK_SWITCHER);
+}
+void gtk_stack_switcher_set_stack(GtkStackSwitcher *switcher, GtkStack *stack) {
+    GtkWidget *sw = (GtkWidget *)switcher;
+    if (!sw) return;
+    sw->target = (GtkWidget *)stack;
+    stack_switcher_rebuild(sw, 1);
+    okgtk_request_redraw(sw);
+}
+GtkStack *gtk_stack_switcher_get_stack(GtkStackSwitcher *switcher) {
+    GtkWidget *sw = (GtkWidget *)switcher;
+    return sw ? (GtkStack *)sw->target : NULL;
+}
+
+/* GtkHeaderBar */
+GtkWidget *gtk_header_bar_new(void) {
+    return gw_alloc(OKGTK_KIND_HEADERBAR);
+}
+void gtk_header_bar_set_title(GtkHeaderBar *bar, const gchar *title) {
+    GtkWidget *w = (GtkWidget *)bar;
+    if (!w) return;
+    set_string(&w->text, title);
+    okgtk_request_redraw(w);
+}
+const gchar *gtk_header_bar_get_title(GtkHeaderBar *bar) {
+    GtkWidget *w = (GtkWidget *)bar;
+    return w && w->text ? w->text : NULL;
+}
+void gtk_header_bar_set_subtitle(GtkHeaderBar *bar, const gchar *subtitle) {
+    GtkWidget *w = (GtkWidget *)bar;
+    if (!w) return;
+    set_string(&w->subtitle, subtitle);
+    okgtk_request_redraw(w);
+}
+const gchar *gtk_header_bar_get_subtitle(GtkHeaderBar *bar) {
+    GtkWidget *w = (GtkWidget *)bar;
+    return w && w->subtitle ? w->subtitle : NULL;
+}
+void gtk_header_bar_set_show_close_button(GtkHeaderBar *bar, gboolean setting) {
+    (void)bar; (void)setting;
+}
+static void header_bar_pack(GtkWidget *w, GtkWidget *child, int at_end) {
+    if (!w || !child) return;
+    okgtk_append_child(w, child);
+    child->header_end = at_end;
+    GtkWidget *top = okgtk_window_of(w);
+    if (top && top->shown && top->uictx) okgtk_realize_tree(child, top->uictx);
+    okgtk_request_redraw(w);
+}
+void gtk_header_bar_pack_start(GtkHeaderBar *bar, GtkWidget *child) {
+    header_bar_pack((GtkWidget *)bar, child, 0);
+}
+void gtk_header_bar_pack_end(GtkHeaderBar *bar, GtkWidget *child) {
+    header_bar_pack((GtkWidget *)bar, child, 1);
+}
+void gtk_header_bar_set_decoration_layout(GtkHeaderBar *bar, const gchar *layout) { (void)bar; (void)layout; }
+void gtk_header_bar_set_custom_title(GtkHeaderBar *bar, GtkWidget *title_widget) {
+    GtkWidget *w = (GtkWidget *)bar;
+    if (!w) return;
+    if (title_widget && title_widget->kind == OKGTK_KIND_LABEL && title_widget->text)
+        set_string(&w->text, title_widget->text);
+    okgtk_request_redraw(w);
+}
+
+/* GtkSpinButton */
+static GtkWidget *spin_button_alloc(void) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_SPIN_BUTTON);
+    w->range_min = 0;
+    w->range_max = 100;
+    w->range_step = 1;
+    w->range_value = 0;
+    w->range_inited = 1;
+    w->digits = 0;
+    w->width_chars = 8;
+    GtkWidget *entry = gtk_entry_new();
+    entry->width_chars = 8;
+    okgtk_append_child(w, entry);
+    GtkWidget *up = gtk_button_new_with_label("▲");
+    GtkWidget *down = gtk_button_new_with_label("▼");
+    okgtk_append_child(w, up);
+    okgtk_append_child(w, down);
+    g_signal_connect(up, "clicked", G_CALLBACK(on_spin_up_clicked), w);
+    g_signal_connect(down, "clicked", G_CALLBACK(on_spin_down_clicked), w);
+    g_signal_connect(entry, "activate", G_CALLBACK(on_spin_entry_activate), w);
+    spin_sync_text(w);
+    return w;
+}
+GtkWidget *gtk_spin_button_new(GtkAdjustment *adjustment, gdouble climb_rate, guint digits) {
+    (void)climb_rate;
+    GtkWidget *w = spin_button_alloc();
+    if (digits > 6) digits = 6;
+    w->digits = (int)digits;
+    if (adjustment) {
+        double *a = (double *)adjustment;
+        w->range_value = a[0]; w->range_min = a[1]; w->range_max = a[2];
+        w->range_step = a[3] > 0 ? a[3] : 1;
+    }
+    if (w->range_max <= w->range_min) w->range_max = w->range_min + 1;
+    spin_normalize(w);
+    spin_sync_text(w);
+    return w;
+}
+GtkWidget *gtk_spin_button_new_with_range(gdouble min, gdouble max, gdouble step) {
+    if (max <= min) max = min + 1;
+    GtkWidget *w = spin_button_alloc();
+    w->range_min = min;
+    w->range_max = max;
+    w->range_step = step > 0 ? step : 1;
+    if (step >= 1) w->digits = 0;
+    else if (step >= 0.1) w->digits = 1;
+    else w->digits = 2;
+    w->range_value = min;
+    spin_normalize(w);
+    spin_sync_text(w);
+    return w;
+}
+void gtk_spin_button_set_range(GtkSpinButton *spin_button, gdouble min, gdouble max) {
+    GtkWidget *w = (GtkWidget *)spin_button;
+    if (!w) return;
+    if (max <= min) max = min + 1;
+    w->range_min = min;
+    w->range_max = max;
+    spin_normalize(w);
+    spin_sync_text(w);
+    okgtk_request_redraw(w);
+}
+void gtk_spin_button_set_increments(GtkSpinButton *spin_button, gdouble step, gdouble page) {
+    GtkWidget *w = (GtkWidget *)spin_button;
+    (void)page;
+    if (w && step > 0) w->range_step = step;
+}
+void gtk_spin_button_set_value(GtkSpinButton *spin_button, gdouble value) {
+    GtkWidget *w = (GtkWidget *)spin_button;
+    if (!w) return;
+    double old = w->range_value;
+    w->range_value = value;
+    spin_normalize(w);
+    spin_sync_text(w);
+    if (w->range_value != old) okgtk_emit_void((GObject *)w, "value-changed");
+    okgtk_request_redraw(w);
+}
+gdouble gtk_spin_button_get_value(GtkSpinButton *spin_button) {
+    GtkWidget *w = (GtkWidget *)spin_button;
+    return w ? w->range_value : 0.0;
+}
+gint gtk_spin_button_get_value_as_int(GtkSpinButton *spin_button) {
+    GtkWidget *w = (GtkWidget *)spin_button;
+    return w ? (gint)floor(w->range_value + 0.5) : 0;
+}
+void gtk_spin_button_set_digits(GtkSpinButton *spin_button, guint digits) {
+    GtkWidget *w = (GtkWidget *)spin_button;
+    if (!w) return;
+    if (digits > 6) digits = 6;
+    w->digits = (int)digits;
+    spin_sync_text(w);
+    okgtk_request_redraw(w);
+}
+guint gtk_spin_button_get_digits(GtkSpinButton *spin_button) {
+    GtkWidget *w = (GtkWidget *)spin_button;
+    return w ? (guint)w->digits : 0;
+}
+void gtk_spin_button_set_numeric(GtkSpinButton *spin_button, gboolean numeric) { (void)spin_button; (void)numeric; }
+void gtk_spin_button_spin(GtkSpinButton *spin_button, gint direction, gdouble increment) {
+    GtkWidget *w = (GtkWidget *)spin_button;
+    if (!w) return;
+    double old = w->range_value;
+    switch (direction) {
+        case GTK_SPIN_STEP_FORWARD: w->range_value += increment > 0 ? increment : w->range_step; break;
+        case GTK_SPIN_STEP_BACKWARD: w->range_value -= increment > 0 ? increment : w->range_step; break;
+        case GTK_SPIN_PAGE_FORWARD: w->range_value += w->range_step * 10; break;
+        case GTK_SPIN_PAGE_BACKWARD: w->range_value -= w->range_step * 10; break;
+        case GTK_SPIN_HOME: w->range_value = w->range_min; break;
+        case GTK_SPIN_END: w->range_value = w->range_max; break;
+        default: w->range_value += increment; break;
+    }
+    spin_normalize(w);
+    spin_sync_text(w);
+    if (w->range_value != old) okgtk_emit_void((GObject *)w, "value-changed");
+    okgtk_request_redraw(w);
+}
+void gtk_spin_button_update(GtkSpinButton *spin_button) {
+    GtkWidget *w = (GtkWidget *)spin_button;
+    if (!w || w->n_children < 1) return;
+    on_spin_entry_activate(GTK_ENTRY(w->children[0]), w);
+}
+void gtk_spin_button_set_width_chars(GtkSpinButton *spin_button, gint n_chars) {
+    GtkWidget *w = (GtkWidget *)spin_button;
+    if (!w || n_chars < 1) return;
+    w->width_chars = n_chars;
+    if (w->n_children > 0 && w->children[0]) w->children[0]->width_chars = n_chars;
+    okgtk_request_redraw(w);
+}
+void gtk_spin_button_set_alignment(GtkSpinButton *spin_button, gfloat xalign, gfloat yalign) {
+    (void)spin_button; (void)xalign; (void)yalign;
+}

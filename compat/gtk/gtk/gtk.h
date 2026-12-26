@@ -47,6 +47,11 @@ typedef GtkWidget GtkMessageDialog;
 typedef GtkWidget GtkExpander;
 typedef GtkWidget GtkOverlay;
 typedef GtkWidget GtkApplicationWindow;
+typedef GtkWidget GtkRevealer;
+typedef GtkWidget GtkStack;
+typedef GtkWidget GtkStackSwitcher;
+typedef GtkWidget GtkHeaderBar;
+typedef GtkWidget GtkSpinButton;
 
 /* Unsupported GTK widget types kept as opaque names so legacy declarations compile. */
 typedef struct _GtkAdjustment GtkAdjustment;
@@ -60,9 +65,6 @@ typedef struct _GtkMenuBar GtkMenuBar;
 typedef struct _GtkMenuItem GtkMenuItem;
 typedef struct _GtkToolbar GtkToolbar;
 typedef struct _GtkListBox GtkListBox;
-typedef struct _GtkHeaderBar GtkHeaderBar;
-typedef struct _GtkStack GtkStack;
-typedef struct _GtkRevealer GtkRevealer;
 typedef struct _GtkPopover GtkPopover;
 typedef struct _GtkFileChooser GtkFileChooser;
 typedef struct _GtkFileFilter GtkFileFilter;
@@ -199,6 +201,16 @@ typedef enum {
 } GtkIconSize;
 
 typedef enum {
+    GTK_SPIN_STEP_FORWARD,
+    GTK_SPIN_STEP_BACKWARD,
+    GTK_SPIN_PAGE_FORWARD,
+    GTK_SPIN_PAGE_BACKWARD,
+    GTK_SPIN_HOME,
+    GTK_SPIN_END,
+    GTK_SPIN_USER_DEFINED
+} GtkSpinType;
+
+typedef enum {
     GTK_PACK_START,
     GTK_PACK_END
 } GtkPackType;
@@ -253,6 +265,12 @@ typedef enum {
 #define GTK_COMBO_BOX(obj) ((GtkComboBox *)(obj))
 #define GTK_COMBO_BOX_TEXT(obj) ((GtkComboBoxText *)(obj))
 #define GTK_IMAGE(obj) ((GtkImage *)(obj))
+#define GTK_EXPANDER(obj) ((GtkExpander *)(obj))
+#define GTK_REVEALER(obj) ((GtkRevealer *)(obj))
+#define GTK_STACK(obj) ((GtkStack *)(obj))
+#define GTK_STACK_SWITCHER(obj) ((GtkStackSwitcher *)(obj))
+#define GTK_HEADER_BAR(obj) ((GtkHeaderBar *)(obj))
+#define GTK_SPIN_BUTTON(obj) ((GtkSpinButton *)(obj))
 #define GTK_DIALOG(obj) ((GtkDialog *)(obj))
 #define GTK_MESSAGE_DIALOG(obj) ((GtkMessageDialog *)(obj))
 #define GTK_APPLICATION(obj) ((GtkApplication *)(obj))
@@ -310,6 +328,8 @@ GtkWidget *gtk_application_window_new(GtkApplication *application);
 void gtk_window_set_title(GtkWindow *window, const gchar *title);
 const gchar *gtk_window_get_title(GtkWindow *window);
 void gtk_window_set_default_size(GtkWindow *window, gint width, gint height);
+void gtk_window_set_titlebar(GtkWindow *window, GtkWidget *titlebar);
+GtkWidget *gtk_window_get_titlebar(GtkWindow *window);
 void gtk_window_set_position(GtkWindow *window, GtkWindowPosition position);
 void gtk_window_set_resizable(GtkWindow *window, gboolean resizable);
 gboolean gtk_window_get_resizable(GtkWindow *window);
@@ -571,6 +591,63 @@ void gtk_image_set_from_icon_name(GtkImage *image, const gchar *icon_name, GtkIc
 void gtk_image_set_from_file(GtkImage *image, const gchar *filename);
 void gtk_image_clear(GtkImage *image);
 void gtk_image_set_pixel_size(GtkImage *image, gint pixel_size);
+
+/* expander */
+GtkWidget *gtk_expander_new(const gchar *label);
+GtkWidget *gtk_expander_new_with_mnemonic(const gchar *label);
+void gtk_expander_set_expanded(GtkExpander *expander, gboolean expanded);
+gboolean gtk_expander_get_expanded(GtkExpander *expander);
+void gtk_expander_set_label(GtkExpander *expander, const gchar *label);
+const gchar *gtk_expander_get_label(GtkExpander *expander);
+
+/* revealer */
+GtkWidget *gtk_revealer_new(void);
+void gtk_revealer_set_reveal_child(GtkRevealer *revealer, gboolean reveal_child);
+gboolean gtk_revealer_get_reveal_child(GtkRevealer *revealer);
+void gtk_revealer_set_transition_type(GtkRevealer *revealer, gint transition);
+void gtk_revealer_set_transition_duration(GtkRevealer *revealer, guint duration);
+
+/* stack / stack switcher */
+GtkWidget *gtk_stack_new(void);
+void gtk_stack_add_named(GtkStack *stack, GtkWidget *child, const gchar *name);
+void gtk_stack_add_titled(GtkStack *stack, GtkWidget *child, const gchar *name, const gchar *title);
+void gtk_stack_set_visible_child_name(GtkStack *stack, const gchar *name);
+const gchar *gtk_stack_get_visible_child_name(GtkStack *stack);
+void gtk_stack_set_visible_child(GtkStack *stack, GtkWidget *child);
+GtkWidget *gtk_stack_get_visible_child(GtkStack *stack);
+void gtk_stack_set_transition_type(GtkStack *stack, gint transition);
+void gtk_stack_set_transition_duration(GtkStack *stack, guint duration);
+GtkWidget *gtk_stack_switcher_new(void);
+void gtk_stack_switcher_set_stack(GtkStackSwitcher *switcher, GtkStack *stack);
+GtkStack *gtk_stack_switcher_get_stack(GtkStackSwitcher *switcher);
+
+/* header bar */
+GtkWidget *gtk_header_bar_new(void);
+void gtk_header_bar_set_title(GtkHeaderBar *bar, const gchar *title);
+const gchar *gtk_header_bar_get_title(GtkHeaderBar *bar);
+void gtk_header_bar_set_subtitle(GtkHeaderBar *bar, const gchar *subtitle);
+const gchar *gtk_header_bar_get_subtitle(GtkHeaderBar *bar);
+void gtk_header_bar_set_show_close_button(GtkHeaderBar *bar, gboolean setting);
+void gtk_header_bar_pack_start(GtkHeaderBar *bar, GtkWidget *child);
+void gtk_header_bar_pack_end(GtkHeaderBar *bar, GtkWidget *child);
+void gtk_header_bar_set_decoration_layout(GtkHeaderBar *bar, const gchar *layout);
+void gtk_header_bar_set_custom_title(GtkHeaderBar *bar, GtkWidget *title_widget);
+
+/* spin button */
+GtkWidget *gtk_spin_button_new(GtkAdjustment *adjustment, gdouble climb_rate, guint digits);
+GtkWidget *gtk_spin_button_new_with_range(gdouble min, gdouble max, gdouble step);
+void gtk_spin_button_set_range(GtkSpinButton *spin_button, gdouble min, gdouble max);
+void gtk_spin_button_set_increments(GtkSpinButton *spin_button, gdouble step, gdouble page);
+void gtk_spin_button_set_value(GtkSpinButton *spin_button, gdouble value);
+gdouble gtk_spin_button_get_value(GtkSpinButton *spin_button);
+gint gtk_spin_button_get_value_as_int(GtkSpinButton *spin_button);
+void gtk_spin_button_set_digits(GtkSpinButton *spin_button, guint digits);
+guint gtk_spin_button_get_digits(GtkSpinButton *spin_button);
+void gtk_spin_button_set_numeric(GtkSpinButton *spin_button, gboolean numeric);
+void gtk_spin_button_spin(GtkSpinButton *spin_button, gint direction, gdouble increment);
+void gtk_spin_button_update(GtkSpinButton *spin_button);
+void gtk_spin_button_set_width_chars(GtkSpinButton *spin_button, gint n_chars);
+void gtk_spin_button_set_alignment(GtkSpinButton *spin_button, gfloat xalign, gfloat yalign);
 
 /* dialog */
 GtkWidget *gtk_dialog_new(void);

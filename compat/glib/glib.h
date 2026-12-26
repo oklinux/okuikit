@@ -115,6 +115,7 @@ gchar *g_strconcat(const gchar *first, ...);
 gchar **g_strsplit(const gchar *str, const gchar *delimiter, gint max_tokens);
 void g_strfreev(gchar **str_array);
 gint g_strcmp0(const gchar *a, const gchar *b);
+gdouble g_ascii_strtod(const gchar *nptr, gchar **endptr);
 guint g_str_hash(gconstpointer key);
 gboolean g_str_equal(gconstpointer a, gconstpointer b);
 guint g_direct_hash(gconstpointer v);

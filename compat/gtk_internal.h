@@ -55,6 +55,12 @@ typedef enum OkGtkKind {
     OKGTK_KIND_NOTEBOOK,
     OKGTK_KIND_COMBO_BOX_TEXT,
     OKGTK_KIND_IMAGE,
+    OKGTK_KIND_EXPANDER,
+    OKGTK_KIND_REVEALER,
+    OKGTK_KIND_STACK,
+    OKGTK_KIND_STACK_SWITCHER,
+    OKGTK_KIND_HEADERBAR,
+    OKGTK_KIND_SPIN_BUTTON,
     OKGTK_KIND_DIALOG,
     OKGTK_KIND_APPLICATION
 } OkGtkKind;
@@ -146,6 +152,13 @@ struct _GtkWidget {
     int nb_current;
     int width_chars;
     int pixel_size;
+
+    int expanded;          /* GtkExpander */
+    int reveal_child;      /* GtkRevealer */
+    int digits;            /* GtkSpinButton */
+    int header_end;        /* GtkHeaderBar: child packed at end */
+    GtkWidget *target;     /* GtkStackSwitcher -> GtkStack */
+    GtkWidget *titlebar;   /* GtkWindow custom titlebar */
 
     GtkStyleContext style;
     int realized;

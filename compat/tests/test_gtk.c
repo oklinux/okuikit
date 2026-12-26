@@ -404,6 +404,159 @@ static void test_dialog_layout_headless(void) {
     g_free(ctx);
 }
 
+static int g_spin_changes = 0;
+static int g_expander_activates = 0;
+static void on_spin_value_changed(GtkSpinButton *spin, gpointer data) {
+    (void)spin; (void)data; g_spin_changes++;
+}
+static void on_expander_activate(GtkExpander *exp, gpointer data) {
+    (void)exp; (void)data; g_expander_activates++;
+}
+
+static void test_new_widgets_headless(void) {
+    OkUiContext *ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 520;
+    ctx->height = 500;
+    GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    win->uictx = ctx;
+
+    GtkWidget *hb = gtk_header_bar_new();
+    gtk_header_bar_set_title(GTK_HEADER_BAR(hb), "应用设置");
+    gtk_header_bar_set_subtitle(GTK_HEADER_BAR(hb), "GTK3 兼容层");
+    GtkWidget *hb_back = gtk_button_new_with_label("返回");
+    GtkWidget *hb_menu = gtk_button_new_with_label("菜单");
+    gtk_header_bar_pack_start(GTK_HEADER_BAR(hb), hb_back);
+    gtk_header_bar_pack_end(GTK_HEADER_BAR(hb), hb_menu);
+    gtk_window_set_titlebar(GTK_WINDOW(win), hb);
+    CHECK(win->titlebar == hb && gtk_window_get_titlebar(GTK_WINDOW(win)) == hb, "window titlebar stored");
+    CHECK(strcmp(gtk_header_bar_get_title(GTK_HEADER_BAR(hb)), "应用设置") == 0, "header bar title");
+    CHECK(strcmp(gtk_header_bar_get_subtitle(GTK_HEADER_BAR(hb)), "GTK3 兼容层") == 0, "header bar subtitle");
+
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 10);
+    gtk_container_add(GTK_CONTAINER(win), box);
+
+    GtkWidget *exp = gtk_expander_new("高级选项");
+    gtk_expander_set_expanded(GTK_EXPANDER(exp), TRUE);
+    GtkWidget *exp_body = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    GtkWidget *spin = gtk_spin_button_new_with_range(0, 10, 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin), 3);
+    gtk_box_pack_start(GTK_BOX(exp_body), spin, FALSE, FALSE, 0);
+    gtk_container_add(GTK_CONTAINER(exp), exp_body);
+    gtk_box_pack_start(GTK_BOX(box), exp, FALSE, FALSE, 0);
+
+    GtkWidget *stack = gtk_stack_new();
+    GtkWidget *p1 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    GtkWidget *p1label = gtk_label_new("第一页内容");
+    gtk_box_pack_start(GTK_BOX(p1), p1label, FALSE, FALSE, 0);
+    GtkWidget *p2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    GtkWidget *p2label = gtk_label_new("第二页内容");
+    gtk_box_pack_start(GTK_BOX(p2), p2label, FALSE, FALSE, 0);
+    gtk_stack_add_titled(GTK_STACK(stack), p1, "first", "第一页");
+    gtk_stack_add_titled(GTK_STACK(stack), p2, "second", "第二页");
+    gtk_box_pack_start(GTK_BOX(box), stack, FALSE, FALSE, 0);
+    GtkWidget *switcher = gtk_stack_switcher_new();
+    gtk_stack_switcher_set_stack(GTK_STACK_SWITCHER(switcher), GTK_STACK(stack));
+    gtk_box_pack_start(GTK_BOX(box), switcher, FALSE, FALSE, 0);
+
+    GtkWidget *revealer = gtk_revealer_new();
+    GtkWidget *reveal_label = gtk_label_new("展开后的提示内容");
+    gtk_container_add(GTK_CONTAINER(revealer), reveal_label);
+    gtk_box_pack_start(GTK_BOX(box), revealer, FALSE, FALSE, 0);
+
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+
+    /* header bar sits on top of the window content */
+    CHECK(hb->alloc_y == 0 && hb->alloc_h == 48, "header bar allocated at window top");
+    CHECK(hb->okw && hb->okw->visible == 1, "header bar background realized");
+    CHECK(box->alloc_y == 48, "window child starts below header bar");
+    CHECK(exp->alloc_y == 48 + 10, "box margin pushes expander below header bar");
+    CHECK(hb_back->alloc_x == 8 && hb_menu->alloc_x + hb_menu->alloc_w == 520 - 8, "header bar start/end children placed");
+    CHECK(hb_menu->alloc_x > hb_back->alloc_x, "header bar end child on the right");
+
+    /* expander */
+    CHECK(exp->okw && exp->okw->rect.h == 26, "expander header rect height");
+    CHECK(spin->children[0]->okw && spin->children[0]->okw->visible == 1, "expanded body visible");
+    CHECK(exp_body->alloc_y == exp->alloc_y + 26, "expander body below header");
+    CHECK(spin->okw == NULL && spin->n_children == 3, "spin button composite children");
+
+    /* spin button */
+    CHECK(gtk_spin_button_get_value(GTK_SPIN_BUTTON(spin)) == 3.0, "spin initial value");
+    CHECK(strcmp(gtk_entry_get_text(GTK_ENTRY(spin->children[0])), "3") == 0, "spin entry text");
+    g_spin_changes = 0;
+    g_signal_connect(spin, "value-changed", G_CALLBACK(on_spin_value_changed), NULL);
+    g_signal_emit_by_name(spin->children[1], "clicked");
+    CHECK(gtk_spin_button_get_value(GTK_SPIN_BUTTON(spin)) == 4.0, "spin up increments");
+    CHECK(g_spin_changes == 1, "spin value-changed emitted");
+    gtk_spin_button_spin(GTK_SPIN_BUTTON(spin), GTK_SPIN_END, 0);
+    CHECK(gtk_spin_button_get_value(GTK_SPIN_BUTTON(spin)) == 10.0, "spin END goes to max");
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin), 3.5);
+    CHECK(gtk_spin_button_get_value(GTK_SPIN_BUTTON(spin)) == 4.0, "spin snaps to step");
+    gtk_entry_set_text(GTK_ENTRY(spin->children[0]), "7");
+    g_signal_emit_by_name(spin->children[0], "activate");
+    CHECK(gtk_spin_button_get_value(GTK_SPIN_BUTTON(spin)) == 7.0, "spin parses entry on activate");
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin), 3);
+    GtkAdjustment *adj = gtk_adjustment_new(2, 1, 9, 2, 1, 0);
+    GtkWidget *spin2 = gtk_spin_button_new(adj, 1, 1);
+    CHECK(gtk_spin_button_get_value(GTK_SPIN_BUTTON(spin2)) == 3.0, "spin new with adjustment snaps value");
+    CHECK(gtk_spin_button_get_digits(GTK_SPIN_BUTTON(spin2)) == 1, "spin digits from constructor");
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin2), 10);
+    CHECK(gtk_spin_button_get_value(GTK_SPIN_BUTTON(spin2)) == 9.0, "spin clamps and snaps to step");
+    g_free(adj);
+    g_object_unref(spin2);
+
+    /* expander click through core hit testing */
+    g_expander_activates = 0;
+    g_signal_connect(exp, "activate", G_CALLBACK(on_expander_activate), NULL);
+    int ehx = exp->okw->rect.x + 10, ehy = exp->okw->rect.y + 10;
+    ok_ui_pointer_motion(ctx, ehx, ehy);
+    ok_ui_pointer_down(ctx, ehx, ehy);
+    ok_ui_pointer_up(ctx, ehx, ehy);
+    CHECK(!gtk_expander_get_expanded(GTK_EXPANDER(exp)), "clicking expander header collapses");
+    CHECK(g_expander_activates == 1, "expander activate signal emitted");
+    okgtk_layout_and_sync(win);
+    CHECK(spin->children[0]->okw && spin->children[0]->okw->visible == 0, "collapsed expander body hidden");
+    CHECK(stack->alloc_y < exp->alloc_y + 26 + 30, "collapsed expander frees vertical space");
+
+    /* stack + switcher */
+    CHECK(stack->nb_current == 0, "stack initial page");
+    CHECK(p1label->okw && p1label->okw->visible == 1, "stack page1 visible");
+    CHECK(p2label->okw && p2label->okw->visible == 0, "stack page2 hidden");
+    CHECK(switcher->n_children == 2, "stack switcher creates one button per page");
+    CHECK(switcher->children[0]->active_flag == 1 && switcher->children[1]->active_flag == 0, "stack switcher active state");
+    GtkWidget *swbtn2 = switcher->children[1];
+    okgtk_layout_and_sync(win);
+    int sx = swbtn2->okw->rect.x + 5, sy = swbtn2->okw->rect.y + 5;
+    ok_ui_pointer_motion(ctx, sx, sy);
+    ok_ui_pointer_down(ctx, sx, sy);
+    ok_ui_pointer_up(ctx, sx, sy);
+    okgtk_layout_and_sync(win);
+    CHECK(stack->nb_current == 1, "switcher click changes stack page");
+    CHECK(p1label->okw->visible == 0 && p2label->okw->visible == 1, "stack visibility follows selected page");
+    gtk_stack_set_visible_child_name(GTK_STACK(stack), "first");
+    CHECK(stack->nb_current == 0, "stack set_visible_child_name");
+    CHECK(strcmp(gtk_stack_get_visible_child_name(GTK_STACK(stack)), "first") == 0, "stack visible child name");
+    CHECK(gtk_stack_get_visible_child(GTK_STACK(stack)) == p1, "stack visible child widget");
+
+    /* revealer */
+    CHECK(!gtk_revealer_get_reveal_child(GTK_REVEALER(revealer)), "revealer default hidden");
+    okgtk_layout_and_sync(win);
+    CHECK(reveal_label->okw && reveal_label->okw->visible == 0, "hidden revealer child invisible");
+    CHECK(revealer->alloc_h == 0, "hidden revealer takes no height");
+    int y_before = revealer->alloc_y;
+    gtk_revealer_set_reveal_child(GTK_REVEALER(revealer), TRUE);
+    okgtk_layout_and_sync(win);
+    CHECK(gtk_revealer_get_reveal_child(GTK_REVEALER(revealer)), "revealer reveal_child TRUE");
+    CHECK(reveal_label->okw->visible == 1, "revealed child visible");
+    CHECK(revealer->alloc_h > 0 && revealer->alloc_y == y_before, "revealer expands in place");
+    CHECK(reveal_label->alloc_y == revealer->alloc_y, "revealed child at revealer origin");
+
+    g_object_unref(win);
+    g_free(ctx);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -414,6 +567,7 @@ int main(void) {
     test_layout_headless();
     test_notebook_layout_headless();
     test_dialog_layout_headless();
+    test_new_widgets_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

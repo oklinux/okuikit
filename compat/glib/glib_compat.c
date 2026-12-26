@@ -806,3 +806,8 @@ gchar *g_utf8_strdown(const gchar *str, gssize len) {
     for (gchar *p = s; p && *p; p++) *p = (gchar)tolower((unsigned char)*p);
     return s;
 }
+/* ASCII string to double compatibility helper. */
+gdouble g_ascii_strtod(const gchar *nptr, gchar **endptr) {
+    if (!nptr) { if (endptr) *endptr = NULL; return 0.0; }
+    return strtod(nptr, endptr);
+}
