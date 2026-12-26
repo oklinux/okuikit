@@ -95,8 +95,26 @@ typedef enum OkGtkKind {
     OKGTK_KIND_CALENDAR,
     OKGTK_KIND_COLOR_BUTTON,
     OKGTK_KIND_FONT_BUTTON,
-    OKGTK_KIND_LINK_BUTTON
+    OKGTK_KIND_LINK_BUTTON,
+    OKGTK_KIND_EVENT_BOX,
+    OKGTK_KIND_VIEWPORT,
+    OKGTK_KIND_ARROW,
+    OKGTK_KIND_SCALE_BUTTON,
+    OKGTK_KIND_VOLUME_BUTTON
 } OkGtkKind;
+
+struct _GtkSizeGroup {
+    GtkSizeGroupMode mode;
+    GList *widgets;
+};
+struct _GtkEntryCompletion {
+    GtkTreeModel *model;
+    int text_column;
+    int min_key_length;
+    int popup_completion;
+    int inline_completion;
+    int popup_set_width;
+};
 
 typedef struct OkGtkGridChild {
     GtkWidget *child;
@@ -366,6 +384,21 @@ struct _GtkWidget {
     int button_box_layout;
     float aspect_ratio, aspect_xalign, aspect_yalign;
     int aspect_obey;
+
+    /* Round-5: event box / viewport / arrow / scale & volume buttons / about / popover menu */
+    int arrow_type, arrow_shadow;
+    int eb_visible_window, eb_above_child;
+    int vp_shadow;
+    GtkTreeModel *ec_model;
+    int ec_text_col, ec_min_key_length, ec_popup_completion, ec_inline_completion, ec_popup_set_width;
+    GtkWidget *button_popover;
+    GtkWidget *popover_menu_box;
+    int is_radio_tool;
+    int sb_orientation, sb_is_volume;
+    double sb_value, sb_min, sb_max, sb_step;
+    GtkWidget *about_name_label, *about_ver_label, *about_text_label;
+    char *about_program_name, *about_version_s, *about_comments_s, *about_copyright_s;
+    char *about_website_s, *about_website_label_s, *about_license_s, *about_authors_s;
 
     GtkStyleContext style;
     int realized;

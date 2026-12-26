@@ -1660,6 +1660,201 @@ static void test_round4_headless(void) {
     g_free(ctx);
 }
 
+
+static int r5_value_changed = 0, r5_radio_toggled = 0;
+static void r5_on_value_changed(GtkWidget *w, gpointer data) { (void)w; (void)data; r5_value_changed++; }
+static void r5_on_radio_toggled(GtkWidget *w, gpointer data) { (void)w; (void)data; r5_radio_toggled++; }
+
+static void test_round5_headless(void) {
+    /* event box / viewport / arrow */
+    GtkWidget *eb = gtk_event_box_new();
+    CHECK(eb && eb->kind == OKGTK_KIND_EVENT_BOX, "event box constructed");
+    CHECK(gtk_event_box_get_visible_window(GTK_EVENT_BOX(eb)) == FALSE, "event box default no window");
+    gtk_event_box_set_visible_window(GTK_EVENT_BOX(eb), TRUE);
+    CHECK(gtk_event_box_get_visible_window(GTK_EVENT_BOX(eb)) == TRUE, "event box visible window getter");
+    gtk_event_box_set_above_child(GTK_EVENT_BOX(eb), TRUE);
+    CHECK(gtk_event_box_get_above_child(GTK_EVENT_BOX(eb)) == TRUE, "event box above_child getter");
+    GtkWidget *ebc = gtk_label_new("内容");
+    gtk_container_add(GTK_CONTAINER(eb), ebc);
+    CHECK(eb->child == ebc, "event box single child");
+    GtkWidget *vp = gtk_viewport_new(NULL, NULL);
+    CHECK(vp && vp->kind == OKGTK_KIND_VIEWPORT, "viewport constructed");
+    CHECK(gtk_viewport_get_shadow_type(GTK_VIEWPORT(vp)) == GTK_SHADOW_IN, "viewport default shadow IN");
+    gtk_viewport_set_shadow_type(GTK_VIEWPORT(vp), GTK_SHADOW_NONE);
+    CHECK(gtk_viewport_get_shadow_type(GTK_VIEWPORT(vp)) == GTK_SHADOW_NONE, "viewport shadow getter");
+    GtkWidget *vpc = gtk_label_new("视口内容");
+    gtk_container_add(GTK_CONTAINER(vp), vpc);
+    CHECK(vp->child == vpc, "viewport single child");
+    GtkWidget *ar = gtk_arrow_new(GTK_ARROW_LEFT, GTK_SHADOW_OUT);
+    CHECK(ar && ar->kind == OKGTK_KIND_ARROW && ar->arrow_type == GTK_ARROW_LEFT, "arrow constructed");
+    gtk_arrow_set(GTK_ARROW(ar), GTK_ARROW_RIGHT, GTK_SHADOW_IN);
+    CHECK(ar->arrow_type == GTK_ARROW_RIGHT && ar->arrow_shadow == GTK_SHADOW_IN, "arrow set updates");
+    gtk_widget_destroy(eb); gtk_widget_destroy(vp); gtk_widget_destroy(ar);
+
+    /* entry completion */
+    GtkEntryCompletion *ec = gtk_entry_completion_new();
+    GtkListStore *ls = gtk_list_store_new(2, G_TYPE_STRING, G_TYPE_STRING);
+    CHECK(ec != NULL && gtk_entry_completion_get_model(ec) == NULL, "entry completion new");
+    CHECK(gtk_entry_completion_get_text_column(ec) == -1 &&
+          gtk_entry_completion_get_minimum_key_length(ec) == 1, "entry completion defaults");
+    gtk_entry_completion_set_model(ec, GTK_TREE_MODEL(ls));
+    CHECK(gtk_entry_completion_get_model(ec) == GTK_TREE_MODEL(ls), "entry completion model getter");
+    gtk_entry_completion_set_text_column(ec, 1);
+    CHECK(gtk_entry_completion_get_text_column(ec) == 1, "entry completion text column");
+    gtk_entry_completion_set_minimum_key_length(ec, 3);
+    CHECK(gtk_entry_completion_get_minimum_key_length(ec) == 3, "entry completion min key length");
+    gtk_entry_completion_set_popup_completion(ec, FALSE);
+    CHECK(gtk_entry_completion_get_popup_completion(ec) == FALSE, "entry completion popup flag");
+    gtk_entry_completion_set_inline_completion(ec, TRUE);
+    CHECK(gtk_entry_completion_get_inline_completion(ec) == TRUE, "entry completion inline flag");
+    gtk_entry_completion_set_popup_set_width(ec, FALSE);
+    CHECK(gtk_entry_completion_get_popup_set_width(ec) == FALSE, "entry completion popup_set_width");
+    g_free(ec);
+    g_object_unref(ls);
+
+    /* popover menu + menu button popover */
+    GtkWidget *pm = gtk_popover_menu_new();
+    CHECK(pm && pm->kind == OKGTK_KIND_POPOVER && pm->popover_menu_box != NULL, "popover menu built on popover");
+    GtkWidget *pmb = gtk_button_new_with_label("菜单项一");
+    CHECK(gtk_popover_menu_add_child(GTK_POPOVER_MENU(pm), pmb, "item1") == TRUE, "popover menu add child");
+    CHECK(pm->popover_menu_box->n_children == 1, "popover menu child packed");
+    CHECK(gtk_popover_menu_open_submenu(GTK_POPOVER_MENU(pm), "item1") == FALSE, "open_submenu reports no submenu");
+    GtkWidget *mb = gtk_menu_button_new();
+    gtk_menu_button_set_popover(GTK_MENU_BUTTON(mb), pm);
+    CHECK(gtk_menu_button_get_popover(GTK_MENU_BUTTON(mb)) == pm && pm->relative_to == mb,
+          "menu button popover roundtrip and anchor");
+    gtk_widget_destroy(mb); gtk_widget_destroy(pm);
+
+    /* about dialog */
+    GtkWidget *about = gtk_about_dialog_new();
+    CHECK(about && about->kind == OKGTK_KIND_DIALOG, "about dialog constructed as dialog");
+    gtk_about_dialog_set_program_name(GTK_ABOUT_DIALOG(about), "演示程序");
+    gtk_about_dialog_set_version(GTK_ABOUT_DIALOG(about), "1.2");
+    CHECK(strcmp(gtk_about_dialog_get_program_name(GTK_ABOUT_DIALOG(about)), "演示程序") == 0 &&
+          strcmp(gtk_about_dialog_get_version(GTK_ABOUT_DIALOG(about)), "1.2") == 0,
+          "about program_name/version getters");
+    CHECK(strstr(gtk_label_get_text(GTK_LABEL(about->about_name_label)), "演示程序 1.2") != NULL,
+          "about title label combines name and version");
+    gtk_about_dialog_set_comments(GTK_ABOUT_DIALOG(about), "轻量图形界面库");
+    gtk_about_dialog_set_copyright(GTK_ABOUT_DIALOG(about), "Copyright 2026");
+    gtk_about_dialog_set_website(GTK_ABOUT_DIALOG(about), "https://example.com");
+    gtk_about_dialog_set_website_label(GTK_ABOUT_DIALOG(about), "项目主页");
+    gtk_about_dialog_set_license(GTK_ABOUT_DIALOG(about), "MIT");
+    const char *authors[] = { "Alice", "Bob", NULL };
+    gtk_about_dialog_set_authors(GTK_ABOUT_DIALOG(about), authors);
+    CHECK(strcmp(gtk_about_dialog_get_comments(GTK_ABOUT_DIALOG(about)), "轻量图形界面库") == 0 &&
+          strcmp(gtk_about_dialog_get_copyright(GTK_ABOUT_DIALOG(about)), "Copyright 2026") == 0 &&
+          strcmp(gtk_about_dialog_get_website(GTK_ABOUT_DIALOG(about)), "https://example.com") == 0 &&
+          strcmp(gtk_about_dialog_get_website_label(GTK_ABOUT_DIALOG(about)), "项目主页") == 0 &&
+          strcmp(gtk_about_dialog_get_license(GTK_ABOUT_DIALOG(about)), "MIT") == 0,
+          "about text getters");
+    const char *abody = gtk_label_get_text(GTK_LABEL(about->about_text_label));
+    CHECK(strstr(abody, "轻量图形界面库") && strstr(abody, "项目主页: https://example.com") &&
+          strstr(abody, "许可证: MIT") && strstr(abody, "Alice、Bob"),
+          "about body label aggregates details");
+    gtk_widget_destroy(about);
+
+    /* interactive: size group, scale button, volume button, radio tool button */
+    r5_value_changed = 0; r5_radio_toggled = 0;
+    GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 520, 260);
+    GtkWidget *root = gtk_vbox_new(FALSE, 8);
+    GtkWidget *row = gtk_hbox_new(FALSE, 6);
+    GtkWidget *b1 = gtk_button_new_with_label("短");
+    GtkWidget *b2 = gtk_button_new_with_label("更长的按钮标签");
+    gtk_box_pack_start(GTK_BOX(row), b1, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(row), b2, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(root), row, FALSE, FALSE, 0);
+    GtkWidget *sb = gtk_scale_button_new(GTK_ICON_SIZE_BUTTON, 0.0, 100.0, 10.0, NULL);
+    g_signal_connect(sb, "value-changed", G_CALLBACK(r5_on_value_changed), NULL);
+    gtk_scale_button_set_value(GTK_SCALE_BUTTON(sb), 50.0);
+    gtk_scale_button_set_value(GTK_SCALE_BUTTON(sb), 150.0);
+    CHECK(gtk_scale_button_get_value(GTK_SCALE_BUTTON(sb)) == 100.0, "scale button clamps to max");
+    gtk_scale_button_set_value(GTK_SCALE_BUTTON(sb), -5.0);
+    CHECK(gtk_scale_button_get_value(GTK_SCALE_BUTTON(sb)) == 0.0, "scale button clamps to min");
+    gtk_scale_button_set_value(GTK_SCALE_BUTTON(sb), 50.0);
+    CHECK(r5_value_changed == 4, "scale button emits value-changed only on change");
+    gtk_scale_button_set_orientation(GTK_SCALE_BUTTON(sb), GTK_ORIENTATION_VERTICAL);
+    CHECK(gtk_scale_button_get_orientation(GTK_SCALE_BUTTON(sb)) == GTK_ORIENTATION_VERTICAL,
+          "scale button orientation getter");
+    gtk_scale_button_set_orientation(GTK_SCALE_BUTTON(sb), GTK_ORIENTATION_HORIZONTAL);
+    GtkWidget *vol = gtk_volume_button_new();
+    g_signal_connect(vol, "value-changed", G_CALLBACK(r5_on_value_changed), NULL);
+    CHECK(vol->kind == OKGTK_KIND_VOLUME_BUTTON && gtk_scale_button_get_value(GTK_SCALE_BUTTON(vol)) == 60.0,
+          "volume button default value 60");
+    gtk_scale_button_set_value(GTK_SCALE_BUTTON(vol), 75.0);
+    GtkWidget *tb = gtk_toolbar_new();
+    GtkWidget *rt1 = gtk_radio_tool_button_new_with_label(NULL, "甲");
+    GtkWidget *rt2 = gtk_radio_tool_button_new_with_label_from_widget(GTK_RADIO_TOOL_BUTTON(rt1), "乙");
+    g_signal_connect(rt1, "toggled", G_CALLBACK(r5_on_radio_toggled), NULL);
+    g_signal_connect(rt2, "toggled", G_CALLBACK(r5_on_radio_toggled), NULL);
+    gtk_toolbar_insert(GTK_TOOLBAR(tb), GTK_TOOL_ITEM(rt1), -1);
+    gtk_toolbar_insert(GTK_TOOLBAR(tb), GTK_TOOL_ITEM(rt2), -1);
+    gtk_box_pack_start(GTK_BOX(root), sb, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(root), vol, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(root), tb, FALSE, FALSE, 0);
+    gtk_container_add(GTK_CONTAINER(win), root);
+    GtkSizeGroup *sg = gtk_size_group_new(GTK_SIZE_GROUP_HORIZONTAL);
+    gtk_size_group_add_widget(sg, b1);
+    gtk_size_group_add_widget(sg, b2);
+    OkUiContext *ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 520; ctx->height = 260;
+    OkPixel *pixels = g_malloc0(520 * 260 * sizeof(OkPixel));
+    ok_surface_init(&ctx->surface, 520, 260, pixels);
+    win->uictx = ctx;
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    CHECK(b1->natural_w == b2->natural_w, "size group equalizes horizontal natural widths");
+    CHECK(gtk_size_group_get_mode(sg) == GTK_SIZE_GROUP_HORIZONTAL && gtk_size_group_get_widgets(sg) != NULL,
+          "size group mode and widgets getter");
+    gtk_size_group_set_mode(sg, GTK_SIZE_GROUP_BOTH);
+    CHECK(gtk_size_group_get_mode(sg) == GTK_SIZE_GROUP_BOTH, "size group set mode");
+    gtk_size_group_remove_widget(sg, b1);
+    CHECK(g_list_find(gtk_size_group_get_widgets(sg), b1) == NULL, "size group remove widget");
+    g_free(sg);
+    ok_ui_render(ctx);
+    /* click scale button right side: 50 + step 10 = 60 */
+    int sx = sb->alloc_x, sy = sb->alloc_y;
+    ok_ui_pointer_down(ctx, sx + sb->alloc_w - 8, sy + 12);
+    ok_ui_pointer_up(ctx, sx + sb->alloc_w - 8, sy + 12);
+    CHECK(gtk_scale_button_get_value(GTK_SCALE_BUTTON(sb)) == 60.0, "scale button right click increments");
+    ok_ui_pointer_down(ctx, sx + 8, sy + 12);
+    ok_ui_pointer_up(ctx, sx + 8, sy + 12);
+    CHECK(gtk_scale_button_get_value(GTK_SCALE_BUTTON(sb)) == 50.0, "scale button left click decrements");
+    /* click volume right side: 75 + 5 = 80 */
+    int vx = vol->alloc_x, vy = vol->alloc_y;
+    ok_ui_pointer_down(ctx, vx + vol->alloc_w - 8, vy + 12);
+    ok_ui_pointer_up(ctx, vx + vol->alloc_w - 8, vy + 12);
+    CHECK(gtk_scale_button_get_value(GTK_SCALE_BUTTON(vol)) == 80.0, "volume button increments by 5");
+    /* radio tool buttons */
+    int r1x = rt1->alloc_x + rt1->alloc_w / 2, r1y = rt1->alloc_y + rt1->alloc_h / 2;
+    int r2x = rt2->alloc_x + rt2->alloc_w / 2, r2y = rt2->alloc_y + rt2->alloc_h / 2;
+    ok_ui_pointer_down(ctx, r1x, r1y); ok_ui_pointer_up(ctx, r1x, r1y);
+    CHECK(rt1->active_flag == 1 && rt2->active_flag == 0, "radio tool button selects first");
+    ok_ui_pointer_down(ctx, r2x, r2y); ok_ui_pointer_up(ctx, r2x, r2y);
+    CHECK(rt1->active_flag == 0 && rt2->active_flag == 1, "radio tool button switches exclusively");
+    ok_ui_pointer_down(ctx, r2x, r2y); ok_ui_pointer_up(ctx, r2x, r2y);
+    CHECK(rt2->active_flag == 1, "clicking active radio tool button keeps it active");
+    CHECK(gtk_radio_tool_button_get_group(GTK_RADIO_TOOL_BUTTON(rt2)) != NULL, "radio tool group getter");
+    g_object_unref(win);
+    g_free(pixels);
+    g_free(ctx);
+
+    GtkWidget *pa = g_object_new(GTK_TYPE_ARROW, NULL);
+    GtkWidget *pe = g_object_new(GTK_TYPE_EVENT_BOX, NULL);
+    GtkWidget *pv = g_object_new(GTK_TYPE_VIEWPORT, NULL);
+    GtkWidget *ps = g_object_new(GTK_TYPE_SCALE_BUTTON, NULL);
+    GtkWidget *pvol = g_object_new(GTK_TYPE_VOLUME_BUTTON, NULL);
+    GtkWidget *pabout = g_object_new(GTK_TYPE_ABOUT_DIALOG, NULL);
+    CHECK(pa && pa->kind == OKGTK_KIND_ARROW && pe && pe->kind == OKGTK_KIND_EVENT_BOX &&
+          pv && pv->kind == OKGTK_KIND_VIEWPORT && ps && ps->kind == OKGTK_KIND_SCALE_BUTTON &&
+          pvol && pvol->kind == OKGTK_KIND_VOLUME_BUTTON && pabout && pabout->kind == OKGTK_KIND_DIALOG,
+          "g_object_new supports Round-5 GTypes");
+    gtk_widget_destroy(pa); gtk_widget_destroy(pe); gtk_widget_destroy(pv);
+    gtk_widget_destroy(ps); gtk_widget_destroy(pvol); gtk_widget_destroy(pabout);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -1676,6 +1871,7 @@ int main(void) {
     test_round2_headless();
     test_round3_headless();
     test_round4_headless();
+    test_round5_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

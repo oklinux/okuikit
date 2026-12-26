@@ -90,6 +90,16 @@ typedef GtkWidget GtkFontButton;
 typedef GtkWidget GtkLinkButton;
 typedef GtkWidget GtkButtonBox;
 typedef GtkWidget GtkAspectFrame;
+typedef GtkWidget GtkEventBox;
+typedef GtkWidget GtkViewport;
+typedef GtkWidget GtkArrow;
+typedef GtkWidget GtkScaleButton;
+typedef GtkWidget GtkVolumeButton;
+typedef GtkWidget GtkRadioToolButton;
+typedef GtkWidget GtkPopoverMenu;
+typedef GtkWidget GtkAboutDialog;
+typedef struct _GtkSizeGroup GtkSizeGroup;
+typedef struct _GtkEntryCompletion GtkEntryCompletion;
 
 typedef struct _GtkAdjustment GtkAdjustment;
 typedef struct _GtkListStore GtkListStore;
@@ -503,6 +513,14 @@ typedef enum {
 #define GTK_LINK_BUTTON(obj) ((GtkLinkButton *)(obj))
 #define GTK_BUTTON_BOX(obj) ((GtkButtonBox *)(obj))
 #define GTK_ASPECT_FRAME(obj) ((GtkAspectFrame *)(obj))
+#define GTK_EVENT_BOX(obj) ((GtkEventBox *)(obj))
+#define GTK_VIEWPORT(obj) ((GtkViewport *)(obj))
+#define GTK_ARROW(obj) ((GtkArrow *)(obj))
+#define GTK_SCALE_BUTTON(obj) ((GtkScaleButton *)(obj))
+#define GTK_VOLUME_BUTTON(obj) ((GtkVolumeButton *)(obj))
+#define GTK_RADIO_TOOL_BUTTON(obj) ((GtkRadioToolButton *)(obj))
+#define GTK_POPOVER_MENU(obj) ((GtkPopoverMenu *)(obj))
+#define GTK_ABOUT_DIALOG(obj) ((GtkAboutDialog *)(obj))
 #define GTK_TREE_MODEL(obj) ((GtkTreeModel *)(obj))
 #define GTK_LIST_STORE(obj) ((GtkListStore *)(obj))
 #define GTK_TREE_STORE(obj) ((GtkTreeStore *)(obj))
@@ -564,7 +582,15 @@ enum {
     GTK_TYPE_CALENDAR,
     GTK_TYPE_COLOR_BUTTON,
     GTK_TYPE_FONT_BUTTON,
-    GTK_TYPE_LINK_BUTTON
+    GTK_TYPE_LINK_BUTTON,
+    GTK_TYPE_EVENT_BOX,
+    GTK_TYPE_VIEWPORT,
+    GTK_TYPE_ARROW,
+    GTK_TYPE_SCALE_BUTTON,
+    GTK_TYPE_VOLUME_BUTTON,
+    GTK_TYPE_RADIO_TOOL_BUTTON,
+    GTK_TYPE_POPOVER_MENU,
+    GTK_TYPE_ABOUT_DIALOG
 };
 
 /* main loop and init */
@@ -1277,6 +1303,21 @@ void gtk_statusbar_remove_all(GtkStatusbar *statusbar, guint context_id);
 GtkWidget *gtk_statusbar_get_message_area(GtkStatusbar *statusbar);
 
 typedef enum {
+    GTK_ARROW_UP,
+    GTK_ARROW_DOWN,
+    GTK_ARROW_LEFT,
+    GTK_ARROW_RIGHT,
+    GTK_ARROW_NONE
+} GtkArrowType;
+
+typedef enum {
+    GTK_SIZE_GROUP_NONE,
+    GTK_SIZE_GROUP_HORIZONTAL,
+    GTK_SIZE_GROUP_VERTICAL,
+    GTK_SIZE_GROUP_BOTH
+} GtkSizeGroupMode;
+
+typedef enum {
     GTK_BUTTONBOX_SPREAD = 1,
     GTK_BUTTONBOX_EDGE,
     GTK_BUTTONBOX_START,
@@ -1377,6 +1418,82 @@ void gtk_link_button_set_uri(GtkLinkButton *link_button, const gchar *uri);
 const gchar *gtk_link_button_get_uri(GtkLinkButton *link_button);
 void gtk_link_button_set_visited(GtkLinkButton *link_button, gboolean visited);
 gboolean gtk_link_button_get_visited(GtkLinkButton *link_button);
+
+/* event box / viewport / arrow */
+GtkWidget *gtk_event_box_new(void);
+void gtk_event_box_set_visible_window(GtkEventBox *event_box, gboolean visible_window);
+gboolean gtk_event_box_get_visible_window(GtkEventBox *event_box);
+void gtk_event_box_set_above_child(GtkEventBox *event_box, gboolean above_child);
+gboolean gtk_event_box_get_above_child(GtkEventBox *event_box);
+GtkWidget *gtk_viewport_new(GtkAdjustment *hadjustment, GtkAdjustment *vadjustment);
+void gtk_viewport_set_shadow_type(GtkViewport *viewport, GtkShadowType type);
+GtkShadowType gtk_viewport_get_shadow_type(GtkViewport *viewport);
+GtkWidget *gtk_arrow_new(GtkArrowType arrow_type, GtkShadowType shadow_type);
+void gtk_arrow_set(GtkArrow *arrow, GtkArrowType arrow_type, GtkShadowType shadow_type);
+
+/* size group / entry completion */
+GtkSizeGroup *gtk_size_group_new(GtkSizeGroupMode mode);
+void gtk_size_group_add_widget(GtkSizeGroup *size_group, GtkWidget *widget);
+void gtk_size_group_remove_widget(GtkSizeGroup *size_group, GtkWidget *widget);
+GList *gtk_size_group_get_widgets(GtkSizeGroup *size_group);
+void gtk_size_group_set_mode(GtkSizeGroup *size_group, GtkSizeGroupMode mode);
+GtkSizeGroupMode gtk_size_group_get_mode(GtkSizeGroup *size_group);
+GtkEntryCompletion *gtk_entry_completion_new(void);
+void gtk_entry_completion_set_model(GtkEntryCompletion *completion, GtkTreeModel *model);
+GtkTreeModel *gtk_entry_completion_get_model(GtkEntryCompletion *completion);
+void gtk_entry_completion_set_text_column(GtkEntryCompletion *completion, gint column);
+gint gtk_entry_completion_get_text_column(GtkEntryCompletion *completion);
+void gtk_entry_completion_set_minimum_key_length(GtkEntryCompletion *completion, gint length);
+gint gtk_entry_completion_get_minimum_key_length(GtkEntryCompletion *completion);
+void gtk_entry_completion_set_popup_completion(GtkEntryCompletion *completion, gboolean popup_completion);
+gboolean gtk_entry_completion_get_popup_completion(GtkEntryCompletion *completion);
+void gtk_entry_completion_set_inline_completion(GtkEntryCompletion *completion, gboolean inline_completion);
+gboolean gtk_entry_completion_get_inline_completion(GtkEntryCompletion *completion);
+void gtk_entry_completion_set_popup_set_width(GtkEntryCompletion *completion, gboolean popup_set_width);
+gboolean gtk_entry_completion_get_popup_set_width(GtkEntryCompletion *completion);
+
+/* scale button / volume button / radio tool button / popover menu */
+GtkWidget *gtk_scale_button_new(GtkIconSize size, gdouble min, gdouble max, gdouble step, const gchar **icons);
+void gtk_scale_button_set_value(GtkScaleButton *button, gdouble value);
+gdouble gtk_scale_button_get_value(GtkScaleButton *button);
+void gtk_scale_button_set_icons(GtkScaleButton *button, const gchar **icons);
+const gchar **gtk_scale_button_get_icons(GtkScaleButton *button);
+void gtk_scale_button_set_orientation(GtkScaleButton *button, GtkOrientation orientation);
+GtkOrientation gtk_scale_button_get_orientation(GtkScaleButton *button);
+GtkWidget *gtk_volume_button_new(void);
+void gtk_volume_button_set_icon_name(GtkVolumeButton *button, const gchar *icon_name);
+GtkWidget *gtk_radio_tool_button_new(GSList *group);
+GtkWidget *gtk_radio_tool_button_new_with_label(GSList *group, const gchar *label);
+GtkWidget *gtk_radio_tool_button_new_from_widget(GtkRadioToolButton *group);
+GtkWidget *gtk_radio_tool_button_new_with_label_from_widget(GtkRadioToolButton *group, const gchar *label);
+void gtk_radio_tool_button_set_group(GtkRadioToolButton *button, GSList *group);
+GSList *gtk_radio_tool_button_get_group(GtkRadioToolButton *button);
+GtkWidget *gtk_popover_menu_new(void);
+gboolean gtk_popover_menu_add_child(GtkPopoverMenu *popover, GtkWidget *child, const gchar *id);
+gboolean gtk_popover_menu_open_submenu(GtkPopoverMenu *popover, const gchar *name);
+void gtk_menu_button_set_popover(GtkMenuButton *menu_button, GtkWidget *popover);
+GtkWidget *gtk_menu_button_get_popover(GtkMenuButton *menu_button);
+
+/* about dialog */
+GtkWidget *gtk_about_dialog_new(void);
+void gtk_about_dialog_set_program_name(GtkAboutDialog *about, const gchar *name);
+const gchar *gtk_about_dialog_get_program_name(GtkAboutDialog *about);
+void gtk_about_dialog_set_version(GtkAboutDialog *about, const gchar *version);
+const gchar *gtk_about_dialog_get_version(GtkAboutDialog *about);
+void gtk_about_dialog_set_comments(GtkAboutDialog *about, const gchar *comments);
+const gchar *gtk_about_dialog_get_comments(GtkAboutDialog *about);
+void gtk_about_dialog_set_copyright(GtkAboutDialog *about, const gchar *copyright);
+const gchar *gtk_about_dialog_get_copyright(GtkAboutDialog *about);
+void gtk_about_dialog_set_website(GtkAboutDialog *about, const gchar *website);
+const gchar *gtk_about_dialog_get_website(GtkAboutDialog *about);
+void gtk_about_dialog_set_website_label(GtkAboutDialog *about, const gchar *website_label);
+const gchar *gtk_about_dialog_get_website_label(GtkAboutDialog *about);
+void gtk_about_dialog_set_authors(GtkAboutDialog *about, const gchar **authors);
+void gtk_about_dialog_set_license(GtkAboutDialog *about, const gchar *license);
+const gchar *gtk_about_dialog_get_license(GtkAboutDialog *about);
+void gtk_about_dialog_set_logo_icon_name(GtkAboutDialog *about, const gchar *icon_name);
+void gtk_about_dialog_set_wrap_license(GtkAboutDialog *about, gboolean wrap_license);
+gboolean gtk_about_dialog_get_wrap_license(GtkAboutDialog *about);
 
 /* drawing area and widget allocation helpers */
 GtkWidget *gtk_drawing_area_new(void);

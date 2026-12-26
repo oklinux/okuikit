@@ -24,6 +24,7 @@ static GtkWidget **g_tops = NULL;
 static int g_n_tops = 0, g_cap_tops = 0;
 
 static GSList *g_radio_groups[64];
+static void okgtk_apply_size_groups(void);
 static int g_radio_next_id = 100;
 
 static int gtk_on_close_request(OkUiContext *ctx);
@@ -1325,7 +1326,12 @@ static void on_menu_item_down_cb(OkWidget *ow, int x, int y) {
 static void on_menu_button_down_cb(OkWidget *ow, int x, int y) {
     (void)x; (void)y;
     GtkWidget *mb = ow ? ow->user_data : NULL;
-    if (!mb || !mb->menu_popup) return;
+    if (!mb) return;
+    if (mb->button_popover) {
+        gtk_popover_popup(GTK_POPOVER(mb->button_popover));
+        return;
+    }
+    if (!mb->menu_popup) return;
     GtkWidget *menu = mb->menu_popup;
     if (menu->kind == OKGTK_KIND_MENU) {
         GtkWidget *top = okgtk_window_of(mb);
@@ -1339,6 +1345,20 @@ static void on_tool_button_down_cb(OkWidget *ow, int x, int y) {
     (void)x; (void)y;
     GtkWidget *tb = ow ? ow->user_data : NULL;
     if (!tb || !tb->sensitive) return;
+    if (tb->kind == OKGTK_KIND_TOGGLE_TOOL_BUTTON && tb->is_radio_tool) {
+        GSList *l = g_radio_groups[tb->radio_group & 63];
+        for (; l; l = l->next) {
+            GtkWidget *m = l->data;
+            if (m && m->is_radio_tool) {
+                m->active_flag = (m == tb) ? 1 : 0;
+                okgtk_request_redraw(m);
+            }
+        }
+        tb->active_flag = 1;
+        okgtk_request_redraw(tb);
+        okgtk_emit_void((GObject *)tb, "toggled");
+        return;
+    }
     if (tb->kind == OKGTK_KIND_TOGGLE_TOOL_BUTTON) {
         tb->active_flag = !tb->active_flag;
         okgtk_request_redraw(tb);
@@ -1747,6 +1767,131 @@ static void gtk_popover_popdown_internal(GtkWidget *pop) {
     }
     reset_realize_rec(pop);
     g_dirty = 1;
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Round-5 widgets: event box, viewport, arrow, size group,             */
+/* scale/volume/radio tool buttons, popover menu, entry completion      */
+/* ------------------------------------------------------------------ */
+static GList *g_size_groups = NULL;
+
+static void okgtk_apply_size_groups(void) {
+    for (GList *g = g_size_groups; g; g = g->next) {
+        GtkSizeGroup *sg = g->data;
+        if (!sg || !sg->widgets || sg->mode == GTK_SIZE_GROUP_NONE) continue;
+        int maxw = 0, maxh = 0;
+        for (GList *l = sg->widgets; l; l = l->next) {
+            GtkWidget *w = l->data;
+            if (!w || w->closed || !w->visible) continue;
+            if (w->natural_w > maxw) maxw = w->natural_w;
+            if (w->natural_h > maxh) maxh = w->natural_h;
+        }
+        for (GList *l = sg->widgets; l; l = l->next) {
+            GtkWidget *w = l->data;
+            if (!w || w->closed) continue;
+            if (sg->mode == GTK_SIZE_GROUP_HORIZONTAL || sg->mode == GTK_SIZE_GROUP_BOTH)
+                if (w->natural_w < maxw) w->natural_w = maxw;
+            if (sg->mode == GTK_SIZE_GROUP_VERTICAL || sg->mode == GTK_SIZE_GROUP_BOTH)
+                if (w->natural_h < maxh) w->natural_h = maxh;
+        }
+    }
+}
+
+static void draw_event_box_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw || !gw->eb_visible_window) return;
+    OkRect r = ow->rect;
+    ok_surface_fill(s, r.x, r.y, r.w, r.h, t->window_bg);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, t->window_border);
+}
+
+static void draw_viewport_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    OkRect r = ow->rect;
+    if (gw && gw->vp_shadow != GTK_SHADOW_NONE) {
+        ok_surface_fill(s, r.x, r.y, r.w, r.h, t->panel_bg);
+        ok_surface_frame(s, r.x, r.y, r.w, r.h, t->entry_border);
+    }
+}
+
+static void draw_arrow_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    OkRect r = ow->rect;
+    int type = gw ? gw->arrow_type : GTK_ARROW_DOWN;
+    if (type == GTK_ARROW_NONE) return;
+    int size = r.w < r.h ? r.w : r.h;
+    if (size > 14) size = 14;
+    if (size < 6) size = 6;
+    int cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    for (int i = 0; i <= size / 2; i++) {
+        int half = (size / 2 - i);
+        if (type == GTK_ARROW_DOWN)
+            ok_surface_fill(s, cx - half, cy - size / 2 + i, half * 2 + 1, 1, t->panel_text);
+        else if (type == GTK_ARROW_UP)
+            ok_surface_fill(s, cx - half, cy + size / 2 - i, half * 2 + 1, 1, t->panel_text);
+        else if (type == GTK_ARROW_LEFT)
+            ok_surface_fill(s, cx + size / 2 - i, cy - half, 1, half * 2 + 1, t->panel_text);
+        else
+            ok_surface_fill(s, cx - size / 2 + i, cy - half, 1, half * 2 + 1, t->panel_text);
+    }
+}
+
+static void draw_scale_button_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    OkRect r = ow->rect;
+    ok_surface_fill_round(s, r.x, r.y, r.w, r.h, 4, t->btn_top);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, t->btn_border);
+    if (!gw) return;
+    double span = gw->sb_max - gw->sb_min;
+    double frac = span > 0 ? (gw->sb_value - gw->sb_min) / span : 0;
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    char val[64];
+    if (gw->sb_is_volume)
+        g_snprintf(val, sizeof(val), "音量 %.0f", gw->sb_value);
+    else
+        g_snprintf(val, sizeof(val), "%.0f", gw->sb_value);
+    draw_text_in(s, ctx, (OkRect){ r.x + 24, r.y + 2, r.w - 48, 16 }, val, t->btn_text, OK_ALIGN_CENTER, 0);
+    draw_text_in(s, ctx, (OkRect){ r.x + 2, r.y, 20, r.h }, "−", t->btn_text, OK_ALIGN_CENTER, 0);
+    draw_text_in(s, ctx, (OkRect){ r.x + r.w - 22, r.y, 20, r.h }, "+", t->btn_text, OK_ALIGN_CENTER, 0);
+    int bx = r.x + 28, by = r.y + r.h - 10, bw = r.w - 56;
+    if (bw > 8) {
+        ok_surface_fill(s, bx, by, bw, 4, t->input_bg);
+        ok_surface_frame(s, bx, by, bw, 4, t->entry_border);
+        int fillw = (int)(bw * frac + 0.5);
+        if (fillw > 0) ok_surface_fill(s, bx, by, fillw, 4, t->accent);
+    }
+}
+static void on_scale_button_down_cb(OkWidget *ow, int x, int y) {
+    (void)y;
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw) return;
+    OkRect r = ow->rect;
+    double v = gw->sb_value;
+    if (x - r.x < 22) v -= gw->sb_step;
+    else if (r.x + r.w - x < 22) v += gw->sb_step;
+    else {
+        int bx = r.x + 28, bw = r.w - 56;
+        if (bw > 8) {
+            double frac = (double)(x - bx) / (double)bw;
+            if (frac < 0) frac = 0;
+            if (frac > 1) frac = 1;
+            v = gw->sb_min + frac * (gw->sb_max - gw->sb_min);
+            if (gw->sb_step > 0) v = gw->sb_min + ((int)((v - gw->sb_min) / gw->sb_step + 0.5)) * gw->sb_step;
+        }
+    }
+    if (v < gw->sb_min) v = gw->sb_min;
+    if (v > gw->sb_max) v = gw->sb_max;
+    if (v != gw->sb_value) {
+        gw->sb_value = v;
+        okgtk_request_redraw(gw);
+        okgtk_emit_void((GObject *)gw, "value-changed");
+    }
 }
 
 static gboolean spinner_tick(gpointer data) {
@@ -2257,6 +2402,22 @@ static void realize_widget_self(GtkWidget *w, OkUiContext *ctx) {
                 ow->draw = draw_link_button_custom;
                 ow->on_mouse_down = on_link_button_down_cb;
                 break;
+            case OKGTK_KIND_EVENT_BOX:
+                ow->draw = draw_event_box_custom;
+                break;
+            case OKGTK_KIND_VIEWPORT:
+                ow->draw = draw_viewport_custom;
+                break;
+            case OKGTK_KIND_ARROW:
+                ow->draw = draw_arrow_custom;
+                break;
+            case OKGTK_KIND_SCALE_BUTTON:
+            case OKGTK_KIND_VOLUME_BUTTON:
+                ow->interactive = 1;
+                ow->focusable = 1;
+                ow->draw = draw_scale_button_custom;
+                ow->on_mouse_down = on_scale_button_down_cb;
+                break;
             default:
                 break;
         }
@@ -2287,6 +2448,8 @@ void okgtk_realize_tree(GtkWidget *w, OkUiContext *ctx) {
         case OKGTK_KIND_FLOW_BOX_CHILD:
         case OKGTK_KIND_SEARCH_BAR:
         case OKGTK_KIND_POPOVER:
+        case OKGTK_KIND_EVENT_BOX:
+        case OKGTK_KIND_VIEWPORT:
             if (w->child) okgtk_realize_tree(w->child, ctx);
             break;
         case OKGTK_KIND_INFO_BAR:
@@ -2874,6 +3037,18 @@ void okgtk_measure(GtkWidget *w) {
             nh = 24;
             break;
         }
+        case OKGTK_KIND_EVENT_BOX:
+        case OKGTK_KIND_VIEWPORT:
+            if (w->child) { okgtk_measure(w->child); nw = w->child->natural_w; nh = w->child->natural_h; }
+            else { nw = 80; nh = 60; }
+            break;
+        case OKGTK_KIND_ARROW:
+            nw = 16; nh = 16;
+            break;
+        case OKGTK_KIND_SCALE_BUTTON:
+        case OKGTK_KIND_VOLUME_BUTTON:
+            nw = 180; nh = 30;
+            break;
         case OKGTK_KIND_TREE_VIEW:
             nw = treeview_natural_width(w);
             nh = 140;
@@ -3443,6 +3618,10 @@ void okgtk_layout_tree(GtkWidget *w, int x, int y, int width, int height) {
                                             iw - 24 > 0 ? iw - 24 : 0,
                                             ih - 20 > 0 ? ih - 20 : 0);
             break;
+        case OKGTK_KIND_EVENT_BOX:
+        case OKGTK_KIND_VIEWPORT:
+            if (w->child) okgtk_layout_tree(w->child, ix, iy, iw, ih);
+            break;
         default:
             break;
     }
@@ -3687,6 +3866,7 @@ void okgtk_layout_and_sync(GtkWidget *win) {
     if (!win || !win->uictx) return;
     OkUiContext *ctx = win->uictx;
     okgtk_measure(win);
+    okgtk_apply_size_groups();
     okgtk_layout_tree(win, 0, 0, ctx->width, ctx->height);
     okgtk_sync_visibility(win);
     sync_fields_rec(win, 1);
@@ -4232,7 +4412,8 @@ void gtk_container_add(GtkContainer *container, GtkWidget *widget) {
     }
     if (c->kind == OKGTK_KIND_WINDOW || c->kind == OKGTK_KIND_FRAME ||
         c->kind == OKGTK_KIND_SCROLLED_WINDOW || c->kind == OKGTK_KIND_EXPANDER ||
-        c->kind == OKGTK_KIND_REVEALER || c->kind == OKGTK_KIND_POPOVER) {
+        c->kind == OKGTK_KIND_REVEALER || c->kind == OKGTK_KIND_POPOVER ||
+        c->kind == OKGTK_KIND_EVENT_BOX || c->kind == OKGTK_KIND_VIEWPORT) {
         if (c->child) okgtk_remove_child(c, c->child);
         c->child = widget;
         widget->parent = c;
@@ -5318,6 +5499,14 @@ static GtkWidget *new_by_type(GType t) {
         case GTK_TYPE_COLOR_BUTTON: return gtk_color_button_new();
         case GTK_TYPE_FONT_BUTTON: return gtk_font_button_new();
         case GTK_TYPE_LINK_BUTTON: return gtk_link_button_new("");
+        case GTK_TYPE_EVENT_BOX: return gtk_event_box_new();
+        case GTK_TYPE_VIEWPORT: return gtk_viewport_new(NULL, NULL);
+        case GTK_TYPE_ARROW: return gtk_arrow_new(GTK_ARROW_RIGHT, GTK_SHADOW_NONE);
+        case GTK_TYPE_SCALE_BUTTON: return gtk_scale_button_new(GTK_ICON_SIZE_BUTTON, 0.0, 100.0, 1.0, NULL);
+        case GTK_TYPE_VOLUME_BUTTON: return gtk_volume_button_new();
+        case GTK_TYPE_RADIO_TOOL_BUTTON: return gtk_radio_tool_button_new(NULL);
+        case GTK_TYPE_POPOVER_MENU: return gtk_popover_menu_new();
+        case GTK_TYPE_ABOUT_DIALOG: return gtk_about_dialog_new();
         default: return NULL;
     }
 }
@@ -9313,4 +9502,389 @@ void gtk_link_button_set_visited(GtkLinkButton *link_button, gboolean visited) {
 gboolean gtk_link_button_get_visited(GtkLinkButton *link_button) {
     GtkWidget *w = (GtkWidget *)link_button;
     return w && w->link_visited ? TRUE : FALSE;
+}
+
+/* Round-5 widgets API */
+GtkWidget *gtk_event_box_new(void) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_EVENT_BOX);
+    w->eb_visible_window = 0;
+    w->eb_above_child = 0;
+    return w;
+}
+void gtk_event_box_set_visible_window(GtkEventBox *event_box, gboolean visible_window) {
+    GtkWidget *w = (GtkWidget *)event_box;
+    if (w) { w->eb_visible_window = visible_window ? 1 : 0; okgtk_request_redraw(w); }
+}
+gboolean gtk_event_box_get_visible_window(GtkEventBox *event_box) {
+    GtkWidget *w = (GtkWidget *)event_box;
+    return w && w->eb_visible_window ? TRUE : FALSE;
+}
+void gtk_event_box_set_above_child(GtkEventBox *event_box, gboolean above_child) {
+    GtkWidget *w = (GtkWidget *)event_box;
+    if (w) w->eb_above_child = above_child ? 1 : 0;
+}
+gboolean gtk_event_box_get_above_child(GtkEventBox *event_box) {
+    GtkWidget *w = (GtkWidget *)event_box;
+    return w && w->eb_above_child ? TRUE : FALSE;
+}
+GtkWidget *gtk_viewport_new(GtkAdjustment *hadjustment, GtkAdjustment *vadjustment) {
+    (void)hadjustment; (void)vadjustment;
+    GtkWidget *w = gw_alloc(OKGTK_KIND_VIEWPORT);
+    w->vp_shadow = GTK_SHADOW_IN;
+    return w;
+}
+void gtk_viewport_set_shadow_type(GtkViewport *viewport, GtkShadowType type) {
+    GtkWidget *w = (GtkWidget *)viewport;
+    if (w) { w->vp_shadow = (int)type; okgtk_request_redraw(w); }
+}
+GtkShadowType gtk_viewport_get_shadow_type(GtkViewport *viewport) {
+    GtkWidget *w = (GtkWidget *)viewport;
+    return w ? (GtkShadowType)w->vp_shadow : GTK_SHADOW_NONE;
+}
+GtkWidget *gtk_arrow_new(GtkArrowType arrow_type, GtkShadowType shadow_type) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_ARROW);
+    w->arrow_type = (int)arrow_type;
+    w->arrow_shadow = (int)shadow_type;
+    return w;
+}
+void gtk_arrow_set(GtkArrow *arrow, GtkArrowType arrow_type, GtkShadowType shadow_type) {
+    GtkWidget *w = (GtkWidget *)arrow;
+    if (!w) return;
+    w->arrow_type = (int)arrow_type;
+    w->arrow_shadow = (int)shadow_type;
+    okgtk_request_redraw(w);
+}
+
+GtkSizeGroup *gtk_size_group_new(GtkSizeGroupMode mode) {
+    GtkSizeGroup *sg = g_malloc0(sizeof(GtkSizeGroup));
+    sg->mode = mode;
+    g_size_groups = g_list_append(g_size_groups, sg);
+    return sg;
+}
+void gtk_size_group_add_widget(GtkSizeGroup *size_group, GtkWidget *widget) {
+    if (!size_group || !widget) return;
+    if (!g_list_find(size_group->widgets, widget))
+        size_group->widgets = g_list_append(size_group->widgets, widget);
+}
+void gtk_size_group_remove_widget(GtkSizeGroup *size_group, GtkWidget *widget) {
+    if (!size_group || !widget) return;
+    size_group->widgets = g_list_remove(size_group->widgets, widget);
+}
+GList *gtk_size_group_get_widgets(GtkSizeGroup *size_group) {
+    return size_group ? size_group->widgets : NULL;
+}
+void gtk_size_group_set_mode(GtkSizeGroup *size_group, GtkSizeGroupMode mode) {
+    if (size_group) size_group->mode = mode;
+}
+GtkSizeGroupMode gtk_size_group_get_mode(GtkSizeGroup *size_group) {
+    return size_group ? size_group->mode : GTK_SIZE_GROUP_NONE;
+}
+
+GtkEntryCompletion *gtk_entry_completion_new(void) {
+    GtkEntryCompletion *ec = g_malloc0(sizeof(GtkEntryCompletion));
+    ec->text_column = -1;
+    ec->min_key_length = 1;
+    ec->popup_completion = 1;
+    ec->inline_completion = 0;
+    ec->popup_set_width = 1;
+    return ec;
+}
+void gtk_entry_completion_set_model(GtkEntryCompletion *completion, GtkTreeModel *model) {
+    if (completion) completion->model = model;
+}
+GtkTreeModel *gtk_entry_completion_get_model(GtkEntryCompletion *completion) {
+    return completion ? completion->model : NULL;
+}
+void gtk_entry_completion_set_text_column(GtkEntryCompletion *completion, gint column) {
+    if (completion) completion->text_column = column;
+}
+gint gtk_entry_completion_get_text_column(GtkEntryCompletion *completion) {
+    return completion ? completion->text_column : -1;
+}
+void gtk_entry_completion_set_minimum_key_length(GtkEntryCompletion *completion, gint length) {
+    if (completion) completion->min_key_length = length;
+}
+gint gtk_entry_completion_get_minimum_key_length(GtkEntryCompletion *completion) {
+    return completion ? completion->min_key_length : 1;
+}
+void gtk_entry_completion_set_popup_completion(GtkEntryCompletion *completion, gboolean popup_completion) {
+    if (completion) completion->popup_completion = popup_completion ? 1 : 0;
+}
+gboolean gtk_entry_completion_get_popup_completion(GtkEntryCompletion *completion) {
+    return completion && completion->popup_completion ? TRUE : FALSE;
+}
+void gtk_entry_completion_set_inline_completion(GtkEntryCompletion *completion, gboolean inline_completion) {
+    if (completion) completion->inline_completion = inline_completion ? 1 : 0;
+}
+gboolean gtk_entry_completion_get_inline_completion(GtkEntryCompletion *completion) {
+    return completion && completion->inline_completion ? TRUE : FALSE;
+}
+void gtk_entry_completion_set_popup_set_width(GtkEntryCompletion *completion, gboolean popup_set_width) {
+    if (completion) completion->popup_set_width = popup_set_width ? 1 : 0;
+}
+gboolean gtk_entry_completion_get_popup_set_width(GtkEntryCompletion *completion) {
+    return completion && completion->popup_set_width ? TRUE : FALSE;
+}
+
+GtkWidget *gtk_scale_button_new(GtkIconSize size, gdouble min, gdouble max, gdouble step, const gchar **icons) {
+    (void)size; (void)icons;
+    GtkWidget *w = gw_alloc(OKGTK_KIND_SCALE_BUTTON);
+    w->sb_min = min;
+    w->sb_max = max > min ? max : min + 1.0;
+    w->sb_step = step > 0 ? step : 1.0;
+    w->sb_value = min;
+    w->sb_orientation = GTK_ORIENTATION_HORIZONTAL;
+    w->sb_is_volume = 0;
+    return w;
+}
+void gtk_scale_button_set_value(GtkScaleButton *button, gdouble value) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (!w) return;
+    if (value < w->sb_min) value = w->sb_min;
+    if (value > w->sb_max) value = w->sb_max;
+    if (value != w->sb_value) {
+        w->sb_value = value;
+        okgtk_request_redraw(w);
+        okgtk_emit_void((GObject *)w, "value-changed");
+    }
+}
+gdouble gtk_scale_button_get_value(GtkScaleButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return w ? w->sb_value : 0.0;
+}
+void gtk_scale_button_set_icons(GtkScaleButton *button, const gchar **icons) {
+    (void)button; (void)icons;
+}
+const gchar **gtk_scale_button_get_icons(GtkScaleButton *button) {
+    (void)button;
+    return NULL;
+}
+void gtk_scale_button_set_orientation(GtkScaleButton *button, GtkOrientation orientation) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (w) { w->sb_orientation = (int)orientation; okgtk_request_redraw(w); }
+}
+GtkOrientation gtk_scale_button_get_orientation(GtkScaleButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return w ? (GtkOrientation)w->sb_orientation : GTK_ORIENTATION_HORIZONTAL;
+}
+GtkWidget *gtk_volume_button_new(void) {
+    GtkWidget *w = gtk_scale_button_new(GTK_ICON_SIZE_BUTTON, 0.0, 100.0, 5.0, NULL);
+    w->kind = OKGTK_KIND_VOLUME_BUTTON;
+    w->sb_is_volume = 1;
+    w->sb_value = 60.0;
+    return w;
+}
+void gtk_volume_button_set_icon_name(GtkVolumeButton *button, const gchar *icon_name) {
+    (void)button; (void)icon_name;
+}
+
+static GtkWidget *radio_tool_alloc(int grp, const char *label) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_TOGGLE_TOOL_BUTTON);
+    w->text = g_strdup(label ? label : "");
+    w->is_radio_tool = 1;
+    w->radio_group = grp;
+    GSList *list = g_radio_groups[grp & 63];
+    list = g_slist_append(list, w);
+    g_radio_groups[grp & 63] = list;
+    return w;
+}
+GtkWidget *gtk_radio_tool_button_new(GSList *group) {
+    return radio_tool_alloc(radio_group_from(group, NULL), "");
+}
+GtkWidget *gtk_radio_tool_button_new_with_label(GSList *group, const gchar *label) {
+    return radio_tool_alloc(radio_group_from(group, NULL), label);
+}
+GtkWidget *gtk_radio_tool_button_new_from_widget(GtkRadioToolButton *group) {
+    return radio_tool_alloc(radio_group_from(NULL, (GtkWidget *)group), "");
+}
+GtkWidget *gtk_radio_tool_button_new_with_label_from_widget(GtkRadioToolButton *group, const gchar *label) {
+    return radio_tool_alloc(radio_group_from(NULL, (GtkWidget *)group), label);
+}
+void gtk_radio_tool_button_set_group(GtkRadioToolButton *button, GSList *group) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (!w) return;
+    w->radio_group = radio_group_from(group, NULL);
+    GSList *list = g_radio_groups[w->radio_group & 63];
+    if (!g_slist_find(list, w)) g_radio_groups[w->radio_group & 63] = g_slist_append(list, w);
+}
+GSList *gtk_radio_tool_button_get_group(GtkRadioToolButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return w ? g_radio_groups[w->radio_group & 63] : NULL;
+}
+
+GtkWidget *gtk_popover_menu_new(void) {
+    GtkWidget *p = gtk_popover_new(NULL);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    gtk_widget_set_margin_start(box, 6); gtk_widget_set_margin_end(box, 6);
+    gtk_widget_set_margin_top(box, 6); gtk_widget_set_margin_bottom(box, 6);
+    p->popover_menu_box = box;
+    gtk_container_add(GTK_CONTAINER(p), box);
+    return p;
+}
+gboolean gtk_popover_menu_add_child(GtkPopoverMenu *popover, GtkWidget *child, const gchar *id) {
+    GtkWidget *p = (GtkWidget *)popover;
+    if (!p || !p->popover_menu_box || !child) return FALSE;
+    if (id) g_object_set_data((GObject *)child, "popover-menu-id", (gpointer)id);
+    gtk_box_pack_start(GTK_BOX(p->popover_menu_box), child, FALSE, FALSE, 0);
+    return TRUE;
+}
+gboolean gtk_popover_menu_open_submenu(GtkPopoverMenu *popover, const gchar *name) {
+    (void)popover; (void)name;
+    return FALSE;
+}
+void gtk_menu_button_set_popover(GtkMenuButton *menu_button, GtkWidget *popover) {
+    GtkWidget *mb = (GtkWidget *)menu_button;
+    if (!mb) return;
+    mb->button_popover = popover;
+    if (popover) popover->relative_to = mb;
+}
+GtkWidget *gtk_menu_button_get_popover(GtkMenuButton *menu_button) {
+    GtkWidget *mb = (GtkWidget *)menu_button;
+    return mb ? mb->button_popover : NULL;
+}
+
+static const char *about_safe(const char *s) { return s ? s : ""; }
+static void about_refresh(GtkWidget *w) {
+    if (!w) return;
+    char buf[1024];
+    g_snprintf(buf, sizeof(buf), "%s%s%s",
+               about_safe(w->about_program_name),
+               (w->about_version_s && w->about_version_s[0]) ? " " : "",
+               about_safe(w->about_version_s));
+    if (w->about_name_label) gtk_label_set_text(GTK_LABEL(w->about_name_label), buf);
+    buf[0] = 0;
+    if (w->about_comments_s && w->about_comments_s[0]) {
+        g_snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s", w->about_comments_s);
+    }
+    if (w->about_copyright_s && w->about_copyright_s[0]) {
+        g_snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%s",
+                   buf[0] ? "\n" : "", w->about_copyright_s);
+    }
+    if ((w->about_website_s && w->about_website_s[0]) || (w->about_website_label_s && w->about_website_label_s[0])) {
+        g_snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%s: %s",
+                   buf[0] ? "\n" : "", about_safe(w->about_website_label_s), about_safe(w->about_website_s));
+    }
+    if (w->about_license_s && w->about_license_s[0]) {
+        g_snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s许可证: %s",
+                   buf[0] ? "\n" : "", w->about_license_s);
+    }
+    if (w->about_authors_s && w->about_authors_s[0]) {
+        g_snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s作者: %s",
+                   buf[0] ? "\n" : "", w->about_authors_s);
+    }
+    if (w->about_text_label) gtk_label_set_text(GTK_LABEL(w->about_text_label), buf);
+}
+GtkWidget *gtk_about_dialog_new(void) {
+    GtkWidget *dlg = dialog_alloc("关于");
+    GtkWidget *box = box_alloc(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_widget_set_margin_start(box, 18); gtk_widget_set_margin_end(box, 18);
+    gtk_widget_set_margin_top(box, 16); gtk_widget_set_margin_bottom(box, 16);
+    GtkWidget *name = gtk_label_new("");
+    name->hexpand = 1;
+    GtkWidget *text = gtk_label_new("");
+    text->hexpand = 1;
+    text->valign = GTK_ALIGN_START;
+    gtk_box_pack_start(GTK_BOX(box), name, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), text, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(dlg->dialog_content), box, TRUE, TRUE, 0);
+    dialog_add_action_button(dlg, "关闭", GTK_RESPONSE_CLOSE);
+    dlg->about_name_label = name;
+    dlg->about_text_label = text;
+    dlg->default_w = 460;
+    dlg->default_h = 320;
+    return dlg;
+}
+void gtk_about_dialog_set_program_name(GtkAboutDialog *about, const gchar *name) {
+    GtkWidget *w = (GtkWidget *)about;
+    if (!w) return;
+    set_string(&w->about_program_name, name ? name : "");
+    about_refresh(w);
+}
+const gchar *gtk_about_dialog_get_program_name(GtkAboutDialog *about) {
+    GtkWidget *w = (GtkWidget *)about;
+    return w ? about_safe(w->about_program_name) : "";
+}
+void gtk_about_dialog_set_version(GtkAboutDialog *about, const gchar *version) {
+    GtkWidget *w = (GtkWidget *)about;
+    if (!w) return;
+    set_string(&w->about_version_s, version ? version : "");
+    about_refresh(w);
+}
+const gchar *gtk_about_dialog_get_version(GtkAboutDialog *about) {
+    GtkWidget *w = (GtkWidget *)about;
+    return w ? about_safe(w->about_version_s) : "";
+}
+void gtk_about_dialog_set_comments(GtkAboutDialog *about, const gchar *comments) {
+    GtkWidget *w = (GtkWidget *)about;
+    if (!w) return;
+    set_string(&w->about_comments_s, comments ? comments : "");
+    about_refresh(w);
+}
+const gchar *gtk_about_dialog_get_comments(GtkAboutDialog *about) {
+    GtkWidget *w = (GtkWidget *)about;
+    return w ? about_safe(w->about_comments_s) : "";
+}
+void gtk_about_dialog_set_copyright(GtkAboutDialog *about, const gchar *copyright) {
+    GtkWidget *w = (GtkWidget *)about;
+    if (!w) return;
+    set_string(&w->about_copyright_s, copyright ? copyright : "");
+    about_refresh(w);
+}
+const gchar *gtk_about_dialog_get_copyright(GtkAboutDialog *about) {
+    GtkWidget *w = (GtkWidget *)about;
+    return w ? about_safe(w->about_copyright_s) : "";
+}
+void gtk_about_dialog_set_website(GtkAboutDialog *about, const gchar *website) {
+    GtkWidget *w = (GtkWidget *)about;
+    if (!w) return;
+    set_string(&w->about_website_s, website ? website : "");
+    about_refresh(w);
+}
+const gchar *gtk_about_dialog_get_website(GtkAboutDialog *about) {
+    GtkWidget *w = (GtkWidget *)about;
+    return w ? about_safe(w->about_website_s) : "";
+}
+void gtk_about_dialog_set_website_label(GtkAboutDialog *about, const gchar *website_label) {
+    GtkWidget *w = (GtkWidget *)about;
+    if (!w) return;
+    set_string(&w->about_website_label_s, website_label ? website_label : "");
+    about_refresh(w);
+}
+const gchar *gtk_about_dialog_get_website_label(GtkAboutDialog *about) {
+    GtkWidget *w = (GtkWidget *)about;
+    return w ? about_safe(w->about_website_label_s) : "";
+}
+void gtk_about_dialog_set_authors(GtkAboutDialog *about, const gchar **authors) {
+    GtkWidget *w = (GtkWidget *)about;
+    if (!w) return;
+    char buf[512];
+    buf[0] = 0;
+    if (authors) {
+        for (int i = 0; authors[i]; i++) {
+            if (i > 0) g_snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "、");
+            g_snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s", authors[i]);
+        }
+    }
+    set_string(&w->about_authors_s, buf);
+    about_refresh(w);
+}
+void gtk_about_dialog_set_license(GtkAboutDialog *about, const gchar *license) {
+    GtkWidget *w = (GtkWidget *)about;
+    if (!w) return;
+    set_string(&w->about_license_s, license ? license : "");
+    about_refresh(w);
+}
+const gchar *gtk_about_dialog_get_license(GtkAboutDialog *about) {
+    GtkWidget *w = (GtkWidget *)about;
+    return w ? about_safe(w->about_license_s) : "";
+}
+void gtk_about_dialog_set_logo_icon_name(GtkAboutDialog *about, const gchar *icon_name) {
+    (void)about; (void)icon_name;
+}
+void gtk_about_dialog_set_wrap_license(GtkAboutDialog *about, gboolean wrap_license) {
+    (void)about; (void)wrap_license;
+}
+gboolean gtk_about_dialog_get_wrap_license(GtkAboutDialog *about) {
+    (void)about;
+    return FALSE;
 }
