@@ -4294,7 +4294,8 @@ GtkWidget *gtk_window_new(GtkWindowType type) {
 }
 GtkWidget *gtk_application_window_new(GtkApplication *application) {
     GtkWidget *w = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    w->app = application;
+    w->app = application; w->appwin_show_menubar = 1;
+    if (application) gtk_application_add_window(application, (GtkWindow *)w);
     return w;
 }
 void gtk_window_set_title(GtkWindow *window, const gchar *title) {

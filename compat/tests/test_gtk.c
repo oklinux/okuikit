@@ -4610,6 +4610,63 @@ static void test_round38_headless(void) {
     gtk_tree_store_clear(ts);
 }
 
+static void test_round39_headless(void) {
+    GtkApplication *app = gtk_application_new("org.example.App", 0);
+    CHECK(gtk_application_get_type() != 0 && gtk_application_window_get_type() != 0, "application types");
+    GtkWidget *w1 = gtk_application_window_new(app);
+    GtkWidget *w2 = gtk_application_window_new(app);
+    CHECK(gtk_application_get_active_window(app) == (GtkWindow *)w2, "active window tracks latest");
+    CHECK(g_list_length(gtk_application_get_windows(app)) == 2, "windows list length");
+    guint id = gtk_application_window_get_id((GtkApplicationWindow *)w1);
+    CHECK(id > 0 && gtk_application_get_window_by_id(app, id) == (GtkWindow *)w1, "window by id");
+    gtk_application_window_set_show_menubar((GtkApplicationWindow *)w1, FALSE);
+    CHECK(!gtk_application_window_get_show_menubar((GtkApplicationWindow *)w1), "show menubar setter");
+    gtk_application_remove_window(app, (GtkWindow *)w2);
+    CHECK(gtk_application_get_active_window(app) == (GtkWindow *)w1, "active window after remove");
+    const gchar *acc[] = { "<Control>q", NULL };
+    gtk_application_set_accels_for_action(app, "app.quit", acc);
+    gchar **got = gtk_application_get_accels_for_action(app, "app.quit");
+    CHECK(got && g_strcmp0(got[0], "<Control>q") == 0 && !got[1], "accels for action");
+    gchar **acts = gtk_application_get_actions_for_accel(app, "<Control>q");
+    CHECK(acts && g_strcmp0(acts[0], "app.quit") == 0 && !acts[1], "actions for accel");
+    gtk_application_add_accelerator(app, "<Control>n", "app.new", NULL);
+    gtk_application_remove_accelerator(app, "app.new", NULL);
+    CHECK(gtk_application_get_accels_for_action(app, "app.new")[0] == NULL, "add/remove accelerator");
+    gtk_application_set_app_menu(app, (gpointer)0x1234);
+    CHECK(gtk_application_get_app_menu(app) == (gpointer)0x1234 && !gtk_application_prefers_app_menu(app), "app menu getter");
+    gtk_application_set_menubar(app, (gpointer)0x5678);
+    CHECK(gtk_application_get_menubar(app) == (gpointer)0x5678 && !gtk_application_get_menu_by_id(app, "m"), "menubar getter");
+    CHECK(!gtk_application_is_inhibited(app, 0), "not inhibited initially");
+    guint c = gtk_application_inhibit(app, NULL, 0, "busy");
+    CHECK(c > 0 && gtk_application_is_inhibited(app, 0), "inhibit cookie");
+    gtk_application_uninhibit(app, c);
+    CHECK(!gtk_application_is_inhibited(app, 0), "uninhibit clears");
+    CHECK(gtk_application_list_action_descriptions(app)[0] == NULL, "action descriptions empty");
+
+    GtkWidget *acw = gtk_app_chooser_widget_new("text/plain");
+    gchar *ct = gtk_app_chooser_get_content_type((GtkAppChooser *)acw);
+    CHECK(g_strcmp0(ct, "text/plain") == 0, "app chooser content type");
+    gtk_app_chooser_widget_set_default_text((GtkAppChooserWidget *)acw, "Pick one");
+    gtk_app_chooser_widget_set_show_all((GtkAppChooserWidget *)acw, FALSE);
+    gtk_app_chooser_widget_set_show_recommended((GtkAppChooserWidget *)acw, FALSE);
+    CHECK(g_strcmp0(gtk_app_chooser_widget_get_default_text((GtkAppChooserWidget *)acw), "Pick one") == 0 && !gtk_app_chooser_widget_get_show_all((GtkAppChooserWidget *)acw) && !gtk_app_chooser_widget_get_show_recommended((GtkAppChooserWidget *)acw), "app chooser widget flags");
+    CHECK(gtk_app_chooser_widget_get_show_default((GtkAppChooserWidget *)acw) && gtk_app_chooser_widget_get_show_fallback((GtkAppChooserWidget *)acw) && gtk_app_chooser_widget_get_show_other((GtkAppChooserWidget *)acw), "app chooser widget defaults");
+    GtkWidget *acd = gtk_app_chooser_dialog_new(NULL, 0, "image/png");
+    gtk_app_chooser_dialog_set_heading((GtkAppChooserDialog *)acd, "Open with");
+    CHECK(g_strcmp0(gtk_app_chooser_dialog_get_heading((GtkAppChooserDialog *)acd), "Open with") == 0 && gtk_app_chooser_dialog_get_widget((GtkAppChooserDialog *)acd) == NULL, "app chooser dialog heading");
+    CHECK(gtk_app_chooser_get_app_info((GtkAppChooser *)acd) == NULL, "app chooser app info null");
+    gtk_app_chooser_refresh((GtkAppChooser *)acd);
+    GtkWidget *acb = gtk_app_chooser_button_new("audio/mpeg");
+    gtk_app_chooser_button_set_heading((GtkAppChooserButton *)acb, "Play with");
+    gtk_app_chooser_button_set_show_default_item((GtkAppChooserButton *)acb, FALSE);
+    gtk_app_chooser_button_set_show_dialog_item((GtkAppChooserButton *)acb, FALSE);
+    CHECK(g_strcmp0(gtk_app_chooser_button_get_heading((GtkAppChooserButton *)acb), "Play with") == 0 && !gtk_app_chooser_button_get_show_default_item((GtkAppChooserButton *)acb) && !gtk_app_chooser_button_get_show_dialog_item((GtkAppChooserButton *)acb), "app chooser button getters");
+    gtk_app_chooser_button_append_custom_item((GtkAppChooserButton *)acb, "custom", "Custom", NULL);
+    gtk_app_chooser_button_append_separator((GtkAppChooserButton *)acb);
+    gtk_app_chooser_button_set_active_custom_item((GtkAppChooserButton *)acb, "custom");
+    CHECK(gtk_app_chooser_button_get_type() != 0 && gtk_app_chooser_dialog_get_type() != 0 && gtk_app_chooser_get_type() != 0, "app chooser type ids");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4660,6 +4717,7 @@ int main(void) {
     test_round36_headless();
     test_round37_headless();
     test_round38_headless();
+    test_round39_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
