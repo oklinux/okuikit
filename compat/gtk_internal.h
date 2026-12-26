@@ -569,6 +569,7 @@ struct _GtkWidget {
     gpointer win_group;
 
     /* Round 13: GtkTextView extra properties */
+    GtkAdjustment *tv_hadj, *tv_vadj; GtkTreePath *tv_drag_dest_row; GtkWidget *tv_search_entry; gpointer tv_row_sep_func, tv_row_sep_data, tv_search_equal, tv_search_pos, tv_col_drag, tv_destroy_count; int tv_drag_dest_pos, tv_headers_clickable, tv_hover_expand, tv_hover_selection, tv_level_indent, tv_reorderable, tv_rubber, tv_rules_hint, tv_search_column, tv_search_enabled, tv_show_expanders, tv_tooltip_column, tv_enable_tree_lines, tv_fixed_height, tv_grid_lines, tv_single_click, tv_expand_all;
     int tv_border_left, tv_border_right, tv_border_top, tv_border_bottom;
     int tv_pixels_inside_wrap;
     int tv_input_hints, tv_input_purpose;

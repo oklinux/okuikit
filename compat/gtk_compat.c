@@ -448,6 +448,9 @@ static GtkWidget *gw_alloc(OkGtkKind kind) {
     w->cursor_visible = 1;
     w->headers_visible = 1;
     w->sel_row = -1;
+    w->tv_show_expanders = 1;
+    w->tv_single_click = 1;
+    w->tv_search_enabled = 1;
     w->last_click_row = -1;
     w->paned_pos = -1;
     w->selectable = 1;
@@ -7148,13 +7151,13 @@ gboolean gtk_tree_view_get_headers_visible(GtkTreeView *tree_view) {
     GtkWidget *w = (GtkWidget *)tree_view;
     return w && w->headers_visible ? TRUE : FALSE;
 }
-void gtk_tree_view_set_headers_clickable(GtkTreeView *tree_view, gboolean setting) { (void)tree_view; (void)setting; }
-void gtk_tree_view_set_reorderable(GtkTreeView *tree_view, gboolean reorderable) { (void)tree_view; (void)reorderable; }
-void gtk_tree_view_set_enable_search(GtkTreeView *tree_view, gboolean enable_search) { (void)tree_view; (void)enable_search; }
-void gtk_tree_view_set_search_column(GtkTreeView *tree_view, gint column) { (void)tree_view; (void)column; }
-void gtk_tree_view_set_rubber_banding(GtkTreeView *tree_view, gboolean enable) { (void)tree_view; (void)enable; }
-void gtk_tree_view_set_grid_lines(GtkTreeView *tree_view, GtkTreeViewGridLines grid_lines) { (void)tree_view; (void)grid_lines; }
-void gtk_tree_view_set_fixed_height_mode(GtkTreeView *tree_view, gboolean enable) { (void)tree_view; (void)enable; }
+void gtk_tree_view_set_headers_clickable(GtkTreeView *tree_view, gboolean setting) { GtkWidget *w = (GtkWidget *)tree_view; if (w) w->tv_headers_clickable = setting ? 1 : 0; }
+void gtk_tree_view_set_reorderable(GtkTreeView *tree_view, gboolean reorderable) { GtkWidget *w = (GtkWidget *)tree_view; if (w) w->tv_reorderable = reorderable ? 1 : 0; }
+void gtk_tree_view_set_enable_search(GtkTreeView *tree_view, gboolean enable_search) { GtkWidget *w = (GtkWidget *)tree_view; if (w) w->tv_search_enabled = enable_search ? 1 : 0; }
+void gtk_tree_view_set_search_column(GtkTreeView *tree_view, gint column) { GtkWidget *w = (GtkWidget *)tree_view; if (w) { w->tv_search_column = column; if (column >= 0) w->tv_search_enabled = 1; } }
+void gtk_tree_view_set_rubber_banding(GtkTreeView *tree_view, gboolean enable) { GtkWidget *w = (GtkWidget *)tree_view; if (w) w->tv_rubber = enable ? 1 : 0; }
+void gtk_tree_view_set_grid_lines(GtkTreeView *tree_view, GtkTreeViewGridLines grid_lines) { GtkWidget *w = (GtkWidget *)tree_view; if (w) w->tv_grid_lines = (int)grid_lines; }
+void gtk_tree_view_set_fixed_height_mode(GtkTreeView *tree_view, gboolean enable) { GtkWidget *w = (GtkWidget *)tree_view; if (w) w->tv_fixed_height = enable ? 1 : 0; }
 void gtk_tree_view_set_cursor(GtkTreeView *tree_view, GtkTreePath *path, GtkTreeViewColumn *focus_column, gboolean start_editing) {
     (void)focus_column; (void)start_editing;
     if (tree_view && path) treeview_select_row_internal((GtkWidget *)tree_view, path->row);

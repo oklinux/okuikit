@@ -4468,6 +4468,69 @@ static void test_round35_headless(void) {
     gtk_text_buffer_unregister_serialize_format(b, fmt); gtk_text_buffer_unregister_deserialize_format(b, fmt);
 }
 
+static void test_round36_headless(void) {
+    GtkWidget *tv = gtk_tree_view_new();
+    CHECK(tv && gtk_tree_view_get_type() != 0 && gtk_tree_view_get_n_columns((GtkTreeView *)tv) == 0, "tree view type/n columns");
+    gtk_tree_view_set_headers_clickable((GtkTreeView *)tv, TRUE);
+    gtk_tree_view_set_hover_expand((GtkTreeView *)tv, TRUE);
+    gtk_tree_view_set_hover_selection((GtkTreeView *)tv, TRUE);
+    CHECK(gtk_tree_view_get_headers_clickable((GtkTreeView *)tv) && gtk_tree_view_get_hover_expand((GtkTreeView *)tv) && gtk_tree_view_get_hover_selection((GtkTreeView *)tv), "tree view hover/click options");
+    gtk_tree_view_set_level_indentation((GtkTreeView *)tv, 12);
+    gtk_tree_view_set_reorderable((GtkTreeView *)tv, TRUE);
+    gtk_tree_view_set_rubber_banding((GtkTreeView *)tv, TRUE);
+    gtk_tree_view_set_rules_hint((GtkTreeView *)tv, TRUE);
+    CHECK(gtk_tree_view_get_level_indentation((GtkTreeView *)tv) == 12 && gtk_tree_view_get_reorderable((GtkTreeView *)tv) && gtk_tree_view_get_rubber_banding((GtkTreeView *)tv) && gtk_tree_view_get_rules_hint((GtkTreeView *)tv) && !gtk_tree_view_is_rubber_banding_active((GtkTreeView *)tv), "tree view flags");
+    gtk_tree_view_set_search_column((GtkTreeView *)tv, 2);
+    GtkWidget *entry = gtk_entry_new(); gtk_tree_view_set_search_entry((GtkTreeView *)tv, (GtkEntry *)entry);
+    CHECK(gtk_tree_view_get_search_column((GtkTreeView *)tv) == 2 && gtk_tree_view_get_enable_search((GtkTreeView *)tv) && gtk_tree_view_get_search_entry((GtkTreeView *)tv) == entry, "tree view search settings");
+    gtk_tree_view_set_search_equal_func((GtkTreeView *)tv, (gpointer)1, NULL, NULL);
+    gtk_tree_view_set_search_position_func((GtkTreeView *)tv, (gpointer)1, NULL, NULL);
+    CHECK(gtk_tree_view_get_search_equal_func((GtkTreeView *)tv) != NULL && gtk_tree_view_get_search_position_func((GtkTreeView *)tv) != NULL, "tree view search funcs");
+    gtk_tree_view_set_enable_tree_lines((GtkTreeView *)tv, TRUE);
+    gtk_tree_view_set_fixed_height_mode((GtkTreeView *)tv, TRUE);
+    gtk_tree_view_set_grid_lines((GtkTreeView *)tv, GTK_TREE_VIEW_GRID_LINES_BOTH);
+    CHECK(gtk_tree_view_get_enable_tree_lines((GtkTreeView *)tv) && gtk_tree_view_get_fixed_height_mode((GtkTreeView *)tv) && gtk_tree_view_get_grid_lines((GtkTreeView *)tv) == GTK_TREE_VIEW_GRID_LINES_BOTH, "tree view lines/height/grid");
+    gtk_tree_view_set_tooltip_column((GtkTreeView *)tv, 1);
+    CHECK(gtk_tree_view_get_tooltip_column((GtkTreeView *)tv) == 1 && gtk_tree_view_get_show_expanders((GtkTreeView *)tv) && gtk_tree_view_get_activate_on_single_click((GtkTreeView *)tv), "tree view tooltip/defaults");
+    gtk_tree_view_set_show_expanders((GtkTreeView *)tv, TRUE);
+    gtk_tree_view_set_activate_on_single_click((GtkTreeView *)tv, TRUE);
+    CHECK(gtk_tree_view_get_show_expanders((GtkTreeView *)tv) && gtk_tree_view_get_activate_on_single_click((GtkTreeView *)tv), "tree view expanders/single click");
+    GtkAdjustment *ha = gtk_adjustment_new(0, 0, 10, 1, 1, 0), *va = gtk_adjustment_new(0, 0, 10, 1, 1, 0);
+    gtk_tree_view_set_hadjustment((GtkTreeView *)tv, ha); gtk_tree_view_set_vadjustment((GtkTreeView *)tv, va);
+    CHECK(gtk_tree_view_get_hadjustment((GtkTreeView *)tv) == ha && gtk_tree_view_get_vadjustment((GtkTreeView *)tv) == va, "tree view adjustments");
+    GdkRectangle rect; gtk_tree_view_get_visible_rect((GtkTreeView *)tv, &rect);
+    gtk_tree_view_get_cell_area((GtkTreeView *)tv, NULL, NULL, &rect);
+    gtk_tree_view_get_background_area((GtkTreeView *)tv, NULL, NULL, &rect);
+    CHECK(rect.width == 0 && rect.height == 0, "tree view areas");
+    gint ox = 0, oy = 0, ix = 9, iy = 8;
+    gtk_tree_view_convert_tree_to_widget_coords((GtkTreeView *)tv, 9, 8, &ox, &oy);
+    CHECK(ox == 9 && oy == 8, "tree view convert coords");
+    gint bx = 0, by = 0; gtk_tree_view_convert_widget_to_bin_window_coords((GtkTreeView *)tv, 3, 4, &bx, &by);
+    CHECK(bx == 3 && by == 4, "tree view bin coords");
+    GtkTreePath *p = gtk_tree_path_new_from_string("1");
+    gtk_tree_view_set_cursor_on_cell((GtkTreeView *)tv, p, NULL, NULL, FALSE);
+    CHECK(tv->sel_row == 1, "tree view cursor on cell");
+    gtk_tree_view_set_drag_dest_row((GtkTreeView *)tv, p, GTK_TREE_VIEW_DROP_AFTER);
+    GtkTreePath *dp = NULL; GtkTreeViewDropPosition dpos = 0; gtk_tree_view_get_drag_dest_row((GtkTreeView *)tv, &dp, &dpos);
+    CHECK(dp && dpos == GTK_TREE_VIEW_DROP_AFTER, "tree view drag dest row");
+    if (dp) gtk_tree_path_free(dp);
+    gtk_tree_view_unset_rows_drag_dest((GtkTreeView *)tv);
+    gtk_tree_view_unset_rows_drag_source((GtkTreeView *)tv);
+    GtkTreePath *gp = NULL; GtkTreeViewColumn *gc = NULL; gint cx = 0, cy = 0;
+    CHECK(gtk_tree_view_get_path_at_pos((GtkTreeView *)tv, 1, 2, &gp, &gc, &cx, &cy) && gp != NULL, "tree view path at pos");
+    if (gp) gtk_tree_path_free(gp);
+    CHECK(!gtk_tree_view_is_blank_at_pos((GtkTreeView *)tv, 1, 2, NULL, NULL, NULL, NULL), "tree view blank at pos");
+    GtkTreePath *vs = NULL, *ve = NULL;
+    CHECK(!gtk_tree_view_get_visible_range((GtkTreeView *)tv, &vs, &ve), "tree view visible range");
+    CHECK(gtk_tree_view_expand_row((GtkTreeView *)tv, p, TRUE) && gtk_tree_view_collapse_row((GtkTreeView *)tv, p), "tree view expand/collapse row");
+    gtk_tree_view_expand_all((GtkTreeView *)tv); gtk_tree_view_collapse_all((GtkTreeView *)tv); gtk_tree_view_expand_to_path((GtkTreeView *)tv, p);
+    gtk_tree_view_scroll_to_point((GtkTreeView *)tv, 0, 0); gtk_tree_view_row_activated((GtkTreeView *)tv, p, NULL);
+    CHECK(!gtk_tree_view_row_expanded((GtkTreeView *)tv, p) && gtk_tree_view_create_row_drag_icon((GtkTreeView *)tv, p) == NULL && gtk_tree_view_get_bin_window((GtkTreeView *)tv) == NULL, "tree view misc helpers");
+    GtkTreeModel *tm = NULL; GtkTreeIter ti; gint tx = 0, ty = 0;
+    CHECK(!gtk_tree_view_get_tooltip_context((GtkTreeView *)tv, &tx, &ty, FALSE, &tm, NULL, &ti), "tree view tooltip context");
+    gtk_tree_path_free(p);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4515,6 +4578,7 @@ int main(void) {
     test_round33_headless();
     test_round34_headless();
     test_round35_headless();
+    test_round36_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
