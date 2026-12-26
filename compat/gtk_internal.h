@@ -583,6 +583,7 @@ struct _GtkWidget {
     GtkWidget *focus_child; GList *focus_chain; GtkAdjustment *focus_hadj, *focus_vadj; int resize_mode;
     char *ac_content_type, *ac_heading, *ac_default_text; int ac_show_default, ac_show_fallback, ac_show_other, ac_show_recommended, ac_show_all, ac_show_dialog_item, ac_show_default_item, ac_active_custom; gpointer ac_help_overlay; guint appwin_id; int appwin_show_menubar;
     char *r42_editable_text; int r42_edit_cursor, r42_sel_start, r42_sel_end, r42_editable; char *r42_places_loc; guint r42_p_flags; int r42_p_local, r42_p_connect, r42_p_desktop, r42_p_enter, r42_p_other, r42_p_recent, r42_p_starred, r42_p_trash; GList *r42_p_shortcuts; char *r42_ab_logo_icon; gpointer r42_ab_logo; int r42_ab_license_type; char **r42_ab_artists, **r42_ab_authors, **r42_ab_doc, **r42_ab_trans;
+    gpointer r44_ec; int r44_gl_alpha, r44_gl_depth, r44_gl_stencil, r44_gl_es, r44_gl_auto; char *r44_gl_err; int r44_gl_req_major, r44_gl_req_minor;
     gpointer r41_adj; float r41_btn_xalign, r41_btn_yalign; int r41_btn_always_img, r41_btn_use_stock, r41_btn_use_underline, r41_btn_img_pos, r41_focus_click; GtkWidget *r41_btn_image; char *r41_btn_stock;
     int r41_scale_digits, r41_scale_draw_value, r41_scale_origin, r41_scale_value_pos; char *r41_scale_marks;
     int r41_fill_level_pct, r41_restrict_fill, r41_show_fill, r41_flippable, r41_inverted, r41_round_digits, r41_slider_fixed, r41_min_slider, r41_lower_sens, r41_upper_sens; double r41_fill_level;

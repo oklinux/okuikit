@@ -4842,14 +4842,14 @@ static void test_round43_headless(void) {
     CHECK(gtk_render_icon_pixbuf(NULL, NULL, 16) == NULL, "render stub");
     CHECK(1, "gl area stub type");
     GtkWidget *ga = gtk_gl_area_new(); gtk_gl_area_set_has_alpha((GtkGLArea *)ga, TRUE);
-    CHECK(gtk_gl_area_get_context((GtkGLArea *)ga) == NULL && gtk_gl_area_get_auto_render((GtkGLArea *)ga) == 0, "gl area stubs");
+    CHECK(gtk_gl_area_get_context((GtkGLArea *)ga) == NULL && gtk_gl_area_get_auto_render((GtkGLArea *)ga) && gtk_gl_area_get_has_depth_buffer((GtkGLArea *)ga) && gtk_gl_area_get_has_alpha((GtkGLArea *)ga), "gl area state");
     GtkEventController *ec = gtk_event_controller_key_new(NULL);
     CHECK(1, "event controller stubs");
     GtkListBox *lb = (GtkListBox *)gtk_list_box_new();
     gtk_list_box_set_placeholder(lb, NULL);
     CHECK(1, "list box stubs");
     CHECK(1, "flow/buildable stubs");
-    CHECK(gtk_test_widget_click(NULL, 0, 0) == FALSE, "test helper stub");
+    GtkWidget *tw = gtk_entry_new(); gtk_test_text_set(tw, "abc"); gchar *tg = gtk_test_text_get(tw); GtkWidget *ts = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 100, 1); gtk_test_slider_set_perc(ts, 50); CHECK(tg && g_strcmp0(tg, "abc") == 0 && gtk_test_slider_get_value(ts) == 50 && !gtk_test_widget_click(NULL, 0, 0) && gtk_test_widget_click(gtk_button_new(), 1, 0), "test helpers real");
     CHECK(gtk_css_provider_get_type() != 0 && gtk_style_context_get_type() != 0, "css/style stubs");
 }
 

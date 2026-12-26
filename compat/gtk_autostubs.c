@@ -90,24 +90,7 @@ gint gtk_distribute_natural_allocation (gint extra_space, guint n_requested_size
 void gtk_draw_insertion_cursor (GtkWidget *widget, cairo_t *cr, const GdkRectangle *location, gboolean is_primary, GtkTextDirection direction, gboolean draw_arrow) { }
 GType gtk_drawing_area_get_type (void) { return 0; }
 GType gtk_event_box_get_type (void) { return 0; }
-GtkPropagationPhase gtk_event_controller_get_propagation_phase (GtkEventController *controller) { return 0; }
-GType gtk_event_controller_get_type (void) { return 0; }
-GtkWidget * gtk_event_controller_get_widget (GtkEventController *controller) { return NULL; }
-gboolean gtk_event_controller_handle_event (GtkEventController *controller, const GdkEvent *event) { return 0; }
-gboolean gtk_event_controller_key_forward (GtkEventControllerKey *controller, GtkWidget *widget) { return 0; }
-guint gtk_event_controller_key_get_group (GtkEventControllerKey *controller) { return 0; }
-GtkIMContext * gtk_event_controller_key_get_im_context (GtkEventControllerKey *controller) { return NULL; }
 GType gtk_event_controller_key_get_type (void) { return 0; }
-GtkEventController *gtk_event_controller_key_new (GtkWidget *widget) { return NULL; }
-void gtk_event_controller_key_set_im_context (GtkEventControllerKey *controller, GtkIMContext *im_context) { }
-GType gtk_event_controller_motion_get_type (void) { return 0; }
-GtkEventController *gtk_event_controller_motion_new (GtkWidget *widget) { return NULL; }
-void gtk_event_controller_reset (GtkEventController *controller) { }
-GtkEventControllerScrollFlags gtk_event_controller_scroll_get_flags (GtkEventControllerScroll *scroll) { return 0; }
-GType gtk_event_controller_scroll_get_type (void) { return 0; }
-GtkEventController *gtk_event_controller_scroll_new (GtkWidget *widget, GtkEventControllerScrollFlags flags) { return NULL; }
-void gtk_event_controller_scroll_set_flags (GtkEventControllerScroll *scroll, GtkEventControllerScrollFlags flags) { }
-void gtk_event_controller_set_propagation_phase (GtkEventController *controller, GtkPropagationPhase phase) { }
 gboolean gtk_false (void) { return 0; }
 GType gtk_fixed_get_type (void) { return 0; }
 void gtk_flow_box_bind_model (GtkFlowBox *box, GListModel *model, GtkFlowBoxCreateWidgetFunc create_widget_func, gpointer user_data, GDestroyNotify user_data_free_func) { }
@@ -144,26 +127,6 @@ guint gtk_get_major_version (void) { return 0; }
 guint gtk_get_micro_version (void) { return 0; }
 guint gtk_get_minor_version (void) { return 0; }
 GOptionGroup *gtk_get_option_group (gboolean open_default_display) { return NULL; }
-void gtk_gl_area_attach_buffers (GtkGLArea *area) { }
-gboolean gtk_gl_area_get_auto_render (GtkGLArea *area) { return 0; }
-GdkGLContext * gtk_gl_area_get_context (GtkGLArea *area) { return NULL; }
-GError * gtk_gl_area_get_error (GtkGLArea *area) { return NULL; }
-gboolean gtk_gl_area_get_has_alpha (GtkGLArea *area) { return 0; }
-gboolean gtk_gl_area_get_has_depth_buffer (GtkGLArea *area) { return 0; }
-gboolean gtk_gl_area_get_has_stencil_buffer (GtkGLArea *area) { return 0; }
-void gtk_gl_area_get_required_version (GtkGLArea *area, gint *major, gint *minor) { }
-GType gtk_gl_area_get_type (void) { return 0; }
-gboolean gtk_gl_area_get_use_es (GtkGLArea *area) { return 0; }
-void gtk_gl_area_make_current (GtkGLArea *area) { }
-GtkWidget * gtk_gl_area_new (void) { return NULL; }
-void gtk_gl_area_queue_render (GtkGLArea *area) { }
-void gtk_gl_area_set_auto_render (GtkGLArea *area, gboolean auto_render) { }
-void gtk_gl_area_set_error (GtkGLArea *area, const GError *error) { }
-void gtk_gl_area_set_has_alpha (GtkGLArea *area, gboolean has_alpha) { }
-void gtk_gl_area_set_has_depth_buffer (GtkGLArea *area, gboolean has_depth_buffer) { }
-void gtk_gl_area_set_has_stencil_buffer (GtkGLArea *area, gboolean has_stencil_buffer) { }
-void gtk_gl_area_set_required_version (GtkGLArea *area, gint major, gint minor) { }
-void gtk_gl_area_set_use_es (GtkGLArea *area, gboolean use_es) { }
 void gtk_grab_add (GtkWidget *widget) { }
 GtkWidget* gtk_grab_get_current (void) { return NULL; }
 void gtk_grab_remove (GtkWidget *widget) { }
@@ -379,23 +342,6 @@ GtkStyleProperties *gtk_style_provider_get_style (GtkStyleProvider *provider, Gt
 gboolean gtk_style_provider_get_style_property (GtkStyleProvider *provider, GtkWidgetPath *path, GtkStateFlags state, GParamSpec *pspec, GValue *value) { return 0; }
 GType gtk_style_provider_get_type (void) { return 0; }
 GType gtk_switch_get_type (void) { return 0; }
-GtkWidget* gtk_test_create_simple_window (const gchar *window_title, const gchar *dialog_text) { return NULL; }
-GtkWidget* gtk_test_create_widget (GType widget_type, const gchar *first_property_name, ...) { return NULL; }
-GtkWidget* gtk_test_display_button_window (const gchar *window_title, const gchar *dialog_text, ...) { return NULL; }
-GtkWidget* gtk_test_find_label (GtkWidget *widget, const gchar *label_pattern) { return NULL; }
-GtkWidget* gtk_test_find_sibling (GtkWidget *base_widget, GType widget_type) { return NULL; }
-GtkWidget* gtk_test_find_widget (GtkWidget *widget, const gchar *label_pattern, GType widget_type) { return NULL; }
-void gtk_test_init (int *argcp, char ***argvp, ...) { }
-const GType* gtk_test_list_all_types (guint *n_types) { return NULL; }
-void gtk_test_register_all_types (void) { }
-double gtk_test_slider_get_value (GtkWidget *widget) { return 0; }
-void gtk_test_slider_set_perc (GtkWidget *widget, double percentage) { }
-gboolean gtk_test_spin_button_click (GtkSpinButton *spinner, guint button, gboolean upwards) { return 0; }
-gchar* gtk_test_text_get (GtkWidget *widget) { return NULL; }
-void gtk_test_text_set (GtkWidget *widget, const gchar *string) { }
-gboolean gtk_test_widget_click (GtkWidget *widget, guint button, GdkModifierType modifiers) { return 0; }
-gboolean gtk_test_widget_send_key (GtkWidget *widget, guint keyval, GdkModifierType modifiers) { return 0; }
-void gtk_test_widget_wait_for_draw (GtkWidget *widget) { }
 gint gtk_text_view_get_indent (GtkTextView *text_view) { return 0; }
 gboolean gtk_toggle_button_get_inconsistent (GtkToggleButton *toggle_button) { return 0; }
 gboolean gtk_toggle_button_get_mode (GtkToggleButton *toggle_button) { return 0; }
