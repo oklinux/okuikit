@@ -4957,6 +4957,22 @@ static void test_round52_headless(void) {
     CHECK(gtk_render_icon_pixbuf(NULL, NULL, 0) == NULL && gtk_cairo_should_draw_window(NULL, NULL), "render null-safe");
 }
 
+static void test_round53_54_headless(void) {
+    GString gs = { "a,b", 3, 0 }; GParamSpec *ps = NULL; GValue v; memset(&v, 0, sizeof v);
+    CHECK(gtk_check_version(3, 24, 41) == NULL && gtk_check_version(4, 0, 0) != NULL, "check version");
+    double r=0,g=0,b=0,h=0,sa=0,vv=0; gtk_hsv_to_rgb(120, 1.0, 1.0, &r, &g, &b); gtk_rgb_to_hsv(0.0, 1.0, 0.0, &h, &sa, &vv);
+    CHECK(r == 0 && g == 1 && b == 0, "hsv rgb primary");
+    CHECK(gtk_rc_property_parse_border(ps,&gs,&v) && gtk_rc_property_parse_color(ps,&gs,&v) && gtk_rc_property_parse_requisition(ps,&gs,&v), "rc parsers");
+    GtkBindingSet *bs = gtk_binding_set_new("ok");
+
+    CHECK(bs != NULL && gtk_binding_set_find("ok") == bs && gtk_parse_args(NULL, NULL) && gtk_init_with_args(NULL, NULL, "", NULL, NULL, NULL), "binding set and init");
+    GtkWidget *w = gtk_button_new();
+
+    CHECK(gtk_lock_button_new(NULL) != NULL && gtk_offscreen_window_new() != NULL && gtk_grab_get_current() == NULL, "widget misc constructors");
+    CHECK(gtk_scrollbar_new(GTK_ORIENTATION_VERTICAL, NULL) != NULL && gtk_radio_button_new_with_mnemonic_from_widget(NULL, "x") != NULL && gtk_model_button_new() != NULL, "radio/scroll");
+    gtk_native_dialog_set_title(NULL, "t"); gtk_grab_add(w); CHECK(gtk_grab_get_current() == w, "grab current"); gtk_grab_remove(w); CHECK(gtk_grab_get_current() == NULL, "grab removed");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -5017,6 +5033,7 @@ int main(void) {
     test_round49_headless();
     test_round51_headless();
     test_round52_headless();
+    test_round53_54_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

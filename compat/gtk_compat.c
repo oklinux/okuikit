@@ -4788,7 +4788,7 @@ void gtk_overlay_add_overlay(GtkOverlay *overlay, GtkWidget *widget) {
     okgtk_request_redraw(o);
 }
 void gtk_overlay_set_overlay_pass_through(GtkOverlay *overlay, GtkWidget *widget, gboolean pass_through) {
-    (void)overlay; (void)widget; (void)pass_through;
+    GtkWidget *o = (GtkWidget *)overlay; if (!o) return; o->r53_pass_list = g_list_remove(o->r53_pass_list, widget); if (pass_through) o->r53_pass_list = g_list_append(o->r53_pass_list, widget);
 }
 
 /* ------------------------------------------------------------------ */
@@ -8918,7 +8918,7 @@ void gtk_menu_shell_insert(GtkMenuShell *menu_shell, GtkWidget *child, gint posi
 void gtk_menu_shell_remove(GtkMenuShell *menu_shell, GtkWidget *child) {
     okgtk_remove_child((GtkWidget *)menu_shell, child);
 }
-void gtk_menu_shell_set_take_focus(GtkMenuShell *menu_shell, gboolean take_focus) { (void)menu_shell; (void)take_focus; }
+void gtk_menu_shell_set_take_focus(GtkMenuShell *menu_shell, gboolean take_focus) { GtkWidget *w = (GtkWidget *)menu_shell; if (w) w->r53_take_focus = take_focus ? 1 : 0; }
 void gtk_menu_shell_select_first(GtkMenuShell *menu_shell, gboolean search_sensitive) { (void)menu_shell; (void)search_sensitive; }
 void gtk_menu_shell_select_item(GtkMenuShell *menu_shell, GtkWidget *menu_item) { (void)menu_shell; (void)menu_item; }
 GtkWidget *gtk_menu_shell_get_selected_item(GtkMenuShell *menu_shell) { (void)menu_shell; return NULL; }
