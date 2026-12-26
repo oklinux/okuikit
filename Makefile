@@ -12,7 +12,7 @@ LIB_OBJ := $(LIB_SRC:src/%.c=build/obj/%.o)
 LIB := build/libokuikit.a
 
 # ------------------------------------------------- GTK3 compat layer
-COMPAT_SRC := compat/glib/glib_compat.c compat/gobject/gobject_compat.c compat/gtk_compat.c compat/gtk_builder.c compat/gtk_clipboard.c compat/gtk_style.c compat/gtk_extra.c compat/gtk_text_extra.c compat/gtk_textview_extra.c compat/gtk_icon_extra.c compat/cairo_compat.c
+COMPAT_SRC := compat/glib/glib_compat.c compat/gobject/gobject_compat.c compat/gtk_compat.c compat/gtk_builder.c compat/gtk_clipboard.c compat/gtk_style.c compat/gtk_extra.c compat/gtk_text_extra.c compat/gtk_textview_extra.c compat/gtk_icon_extra.c compat/gtk_print_extra.c compat/cairo_compat.c
 COMPAT_OBJ := $(COMPAT_SRC:compat/%.c=build/compat_obj/%.o)
 COMPAT_CFLAGS := -Icompat/gtk -Icompat/glib -Icompat/gobject -Icompat -Iinclude $(PKG_CFLAGS) \
                  -Wno-cast-function-type

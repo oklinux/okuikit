@@ -3434,6 +3434,73 @@ static void test_round14_headless(void) {
     g_object_unref(pix);
 }
 
+static int r15_foreach_count;
+static void r15_foreach_cb(const gchar *k, const gchar *v, gpointer d) { (void)k; (void)v; (void)d; r15_foreach_count++; }
+static void test_round15_headless(void) {
+    GtkPrintSettings *ps = gtk_print_settings_new();
+    gtk_print_settings_set(ps, "custom", "value");
+    CHECK(gtk_print_settings_has_key(ps, "custom") && g_strcmp0(gtk_print_settings_get(ps, "custom"), "value") == 0, "print settings set/get");
+    GtkPrintSettings *cp = gtk_print_settings_copy(ps);
+    CHECK(g_strcmp0(gtk_print_settings_get(cp, "custom"), "value") == 0, "print settings copy");
+    gtk_print_settings_unset(ps, "custom");
+    CHECK(!gtk_print_settings_has_key(ps, "custom"), "print settings unset");
+    gtk_print_settings_set_bool(ps, "flag", TRUE);
+    CHECK(gtk_print_settings_get_bool(ps, "flag"), "print settings bool");
+    gtk_print_settings_set_int(ps, "num", 7);
+    CHECK(gtk_print_settings_get_int(ps, "num") == 7 && gtk_print_settings_get_int_with_default(ps, "none", 9) == 9, "print settings int");
+    gtk_print_settings_set_double(ps, "dbl", 2.5);
+    CHECK(gtk_print_settings_get_double(ps, "dbl") > 2.49 && gtk_print_settings_get_double_with_default(ps, "none", 1.5) == 1.5, "print settings double");
+    gtk_print_settings_set_length(ps, "len", 25.4, GTK_UNIT_MM);
+    CHECK(gtk_print_settings_get_length(ps, "len", GTK_UNIT_POINTS) > 71.9, "print settings length");
+    gtk_print_settings_set_printer(ps, "laser");
+    CHECK(g_strcmp0(gtk_print_settings_get_printer(ps), "laser") == 0, "print settings printer");
+    gtk_print_settings_set_orientation(ps, GTK_PAGE_ORIENTATION_LANDSCAPE);
+    CHECK(gtk_print_settings_get_orientation(ps) == GTK_PAGE_ORIENTATION_LANDSCAPE, "print settings orientation");
+    gtk_print_settings_set_duplex(ps, GTK_PRINT_DUPLEX_VERTICAL);
+    CHECK(gtk_print_settings_get_duplex(ps) == GTK_PRINT_DUPLEX_VERTICAL, "print settings duplex");
+    gtk_print_settings_set_n_copies(ps, 3);
+    CHECK(gtk_print_settings_get_n_copies(ps) == 3 && gtk_print_settings_get_number_up(ps) == 1, "print settings copies/number-up");
+    gtk_print_settings_set_resolution_xy(ps, 600, 300);
+    CHECK(gtk_print_settings_get_resolution_x(ps) == 600 && gtk_print_settings_get_resolution_y(ps) == 300, "print settings resolution xy");
+    gtk_print_settings_set_use_color(ps, FALSE);
+    CHECK(!gtk_print_settings_get_use_color(ps), "print settings color");
+    GtkPageRange rr[2] = {{1, 2}, {5, 7}};
+    gtk_print_settings_set_page_ranges(ps, rr, 2);
+    gint nr = 0; GtkPageRange *got = gtk_print_settings_get_page_ranges(ps, &nr);
+    CHECK(nr == 2 && got && got[0].start == 1 && got[0].end == 2 && got[1].start == 5 && got[1].end == 7, "print settings page ranges");
+    g_free(got);
+    r15_foreach_count = 0;
+    gtk_print_settings_foreach(ps, r15_foreach_cb, NULL);
+    CHECK(r15_foreach_count > 0, "print settings foreach");
+    CHECK(gtk_print_settings_get(ps, "missing") == NULL && gtk_print_settings_get_printer(ps) != NULL, "print settings missing key");
+    GtkPrintOperation *op = gtk_print_operation_new();
+    gtk_print_operation_set_print_settings(op, ps);
+    CHECK(gtk_print_operation_get_print_settings(op) == ps, "print operation settings");
+    gtk_print_operation_set_n_pages(op, 4);
+    gtk_print_operation_set_current_page(op, 2);
+    CHECK(gtk_print_operation_get_n_pages_to_print(op) == 4, "print operation n_pages");
+    gtk_print_operation_set_job_name(op, "job");
+    gtk_print_operation_set_export_filename(op, "/tmp/out.pdf");
+    gtk_print_operation_set_use_full_page(op, TRUE);
+    gtk_print_operation_set_unit(op, GTK_UNIT_MM);
+    gtk_print_operation_set_show_progress(op, TRUE);
+    gtk_print_operation_set_allow_async(op, TRUE);
+    gtk_print_operation_set_track_print_status(op, TRUE);
+    gtk_print_operation_set_support_selection(op, TRUE);
+    gtk_print_operation_set_has_selection(op, TRUE);
+    gtk_print_operation_set_embed_page_setup(op, TRUE);
+    CHECK(gtk_print_operation_get_support_selection(op) && gtk_print_operation_get_has_selection(op) && gtk_print_operation_get_embed_page_setup(op), "print operation flags");
+    CHECK(gtk_print_operation_get_status(op) == GTK_PRINT_STATUS_INITIAL && !gtk_print_operation_is_finished(op), "print operation initial status");
+    CHECK(gtk_print_operation_run(op, GTK_PRINT_OPERATION_ACTION_PRINT, NULL, NULL) == GTK_PRINT_OPERATION_RESULT_APPLY, "print operation run apply");
+    CHECK(gtk_print_operation_is_finished(op) && gtk_print_operation_get_status(op) == GTK_PRINT_STATUS_FINISHED, "print operation finished");
+    CHECK(g_strcmp0(gtk_print_operation_get_status_string(op), "Finished") == 0, "print operation status string");
+    GtkPrintOperation *op2 = gtk_print_operation_new();
+    gtk_print_operation_cancel(op2);
+    CHECK(gtk_print_operation_run(op2, GTK_PRINT_OPERATION_ACTION_PRINT, NULL, NULL) == GTK_PRINT_OPERATION_RESULT_CANCEL, "print operation cancel run");
+    CHECK(g_strcmp0(gtk_print_operation_get_status_string(op2), "Finished aborted") == 0, "print operation aborted string");
+    CHECK(gtk_print_error_quark() != 0 && gtk_print_operation_get_type() != 0, "print operation types/quark");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3460,6 +3527,7 @@ int main(void) {
     test_round12_headless();
     test_round13_headless();
     test_round14_headless();
+    test_round15_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
