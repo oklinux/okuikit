@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkWindow" id="window">
+    <property name="title">GtkBuilder 界面示例</property>
+    <property name="default-width">760</property>
+    <property name="default-height">520</property>
+    <child>
+      <object class="GtkBox" id="root">
+        <property name="orientation">vertical</property>
+        <property name="spacing">10</property>
+        <property name="margin-start">16</property>
+        <property name="margin-end">16</property>
+        <property name="margin-top">14</property>
+        <property name="margin-bottom">14</property>
+        <child>
+          <object class="GtkLabel" id="heading">
+            <property name="label">由 XML 界面文件构建的窗口</property>
+            <property name="xalign">0</property>
+          </object>
+          <packing><property name="expand">False</property></packing>
+        </child>
+        <child>
+          <object class="GtkLabel" id="hint">
+            <property name="label">所有控件均由 GtkBuilder 解析 .ui 创建，未直接调用控件构造函数。</property>
+            <property name="xalign">0</property>
+            <property name="selectable">True</property>
+          </object>
+          <packing><property name="expand">False</property></packing>
+        </child>
+        <child>
+          <object class="GtkGrid" id="form">
+            <property name="column-spacing">10</property>
+            <property name="row-spacing">8</property>
+            <child>
+              <object class="GtkLabel"><property name="label">名称</property><property name="xalign">0</property></object>
+              <packing><property name="left-attach">0</property><property name="top-attach">0</property></packing>
+            </child>
+            <child>
+              <object class="GtkEntry" id="name_entry">
+                <property name="text">okuikit</property>
+                <property name="placeholder-text">输入名称</property>
+                <property name="hexpand">True</property>
+              </object>
+              <packing><property name="left-attach">1</property><property name="top-attach">0</property></packing>
+            </child>
+            <child>
+              <object class="GtkLabel"><property name="label">类型</property><property name="xalign">0</property></object>
+              <packing><property name="left-attach">0</property><property name="top-attach">1</property></packing>
+            </child>
+            <child>
+              <object class="GtkComboBoxText" id="type_combo">
+                <items><item>界面示例</item><item>表单</item><item>对话框</item></items>
+              </object>
+              <packing><property name="left-attach">1</property><property name="top-attach">1</property></packing>
+            </child>
+            <child>
+              <object class="GtkCheckButton" id="enable_check">
+                <property name="label">启用计数按钮</property>
+                <property name="active">True</property>
+              </object>
+              <packing><property name="left-attach">1</property><property name="top-attach">2</property></packing>
+            </child>
+          </object>
+          <packing><property name="expand">False</property></packing>
+        </child>
+        <child>
+          <object class="GtkNotebook" id="notebook">
+            <child>
+              <object class="GtkBox">
+                <property name="orientation">vertical</property><property name="spacing">8</property>
+                <property name="margin-start">12</property><property name="margin-top">10</property>
+                <child><object class="GtkLabel"><property name="label">第一页内容来自 &lt;child&gt; 与 packing 解析。</property><property name="xalign">0</property></object></child>
+                <child><object class="GtkProgressBar" id="progress"><property name="fraction">0.35</property><property name="show-text">True</property></object></child>
+              </object>
+            </child>
+            <child type="tab">
+              <object class="GtkLabel"><property name="label">概览</property></object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="orientation">vertical</property><property name="spacing">8</property>
+                <property name="margin-start">12</property><property name="margin-top">10</property>
+                <child><object class="GtkLabel"><property name="label">第二页通过 gtk_notebook_set_tab_label_text 设置了标签。</property><property name="xalign">0</property></object></child>
+                <child><object class="GtkEntry"><property name="text">可编辑文本</property></object></child>
+              </object>
+            </child>
+            <child type="tab">
+              <object class="GtkLabel"><property name="label">详细设置</property></object>
+            </child>
+          </object>
+          <packing><property name="expand">True</property></packing>
+        </child>
+        <child>
+          <object class="GtkBox" id="actions">
+            <property name="orientation">horizontal</property>
+            <property name="spacing">10</property>
+            <child>
+              <object class="GtkButton" id="inc_button">
+                <property name="label">点击计数</property>
+                <signal name="clicked" handler="on_increment"/>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="status">
+                <property name="label">已点击 0 次</property>
+                <property name="xalign">0</property>
+                <property name="hexpand">True</property>
+              </object>
+            </child>
+          </object>
+          <packing><property name="expand">False</property></packing>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

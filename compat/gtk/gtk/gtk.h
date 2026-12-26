@@ -1759,6 +1759,45 @@ void gtk_widget_get_preferred_width(GtkWidget *widget, gint *minimal_width, gint
 void gtk_widget_get_preferred_height(GtkWidget *widget, gint *minimal_height, gint *natural_height);
 void gtk_widget_size_allocate(GtkWidget *widget, void *allocation);
 
+
+/* ---- GtkBuilder ---- */
+typedef struct _GtkBuilder GtkBuilder;
+typedef struct _GtkBuilderClass GtkBuilderClass;
+typedef guint GConnectFlags;
+typedef void (*GtkBuilderConnectFunc) (GtkBuilder *builder, GObject *object, const gchar *signal_name,
+                                       const gchar *handler_name, GObject *connect_object,
+                                       GConnectFlags flags, gpointer user_data);
+#define GTK_TYPE_BUILDER 2001
+#define GTK_BUILDER_ERROR 1
+GQuark gtk_builder_error_quark(void);
+GType gtk_builder_get_type(void);
+GtkBuilder *gtk_builder_new(void);
+guint gtk_builder_add_from_file(GtkBuilder *builder, const gchar *filename, GError **error);
+guint gtk_builder_add_from_resource(GtkBuilder *builder, const gchar *resource_path, GError **error);
+guint gtk_builder_add_from_string(GtkBuilder *builder, const gchar *buffer, gssize length, GError **error);
+guint gtk_builder_add_objects_from_file(GtkBuilder *builder, const gchar *filename, const gchar **object_ids, GError **error);
+guint gtk_builder_add_objects_from_resource(GtkBuilder *builder, const gchar *resource_path, const gchar **object_ids, GError **error);
+guint gtk_builder_add_objects_from_string(GtkBuilder *builder, const gchar *buffer, gssize length, const gchar **object_ids, GError **error);
+GObject *gtk_builder_get_object(GtkBuilder *builder, const gchar *name);
+GSList *gtk_builder_get_objects(GtkBuilder *builder);
+void gtk_builder_expose_object(GtkBuilder *builder, const gchar *name, GObject *object);
+void gtk_builder_connect_signals(GtkBuilder *builder, gpointer user_data);
+void gtk_builder_connect_signals_full(GtkBuilder *builder, GtkBuilderConnectFunc func, gpointer user_data);
+void gtk_builder_set_translation_domain(GtkBuilder *builder, const gchar *domain);
+const gchar *gtk_builder_get_translation_domain(GtkBuilder *builder);
+GType gtk_builder_get_type_from_name(GtkBuilder *builder, const char *type_name);
+gboolean gtk_builder_value_from_string(GtkBuilder *builder, GParamSpec *pspec, const gchar *string, GValue *value, GError **error);
+gboolean gtk_builder_value_from_string_type(GtkBuilder *builder, GType type, const gchar *string, GValue *value, GError **error);
+GtkBuilder *gtk_builder_new_from_file(const gchar *filename);
+GtkBuilder *gtk_builder_new_from_resource(const gchar *resource_path);
+GtkBuilder *gtk_builder_new_from_string(const gchar *string, gssize length);
+void gtk_builder_add_callback_symbol(GtkBuilder *builder, const gchar *callback_name, GCallback callback_symbol);
+void gtk_builder_add_callback_symbols(GtkBuilder *builder, const gchar *first_callback_name, GCallback first_callback_symbol, ...);
+GCallback gtk_builder_lookup_callback_symbol(GtkBuilder *builder, const gchar *callback_name);
+void gtk_builder_set_application(GtkBuilder *builder, GtkApplication *application);
+GtkApplication *gtk_builder_get_application(GtkBuilder *builder);
+guint gtk_builder_extend_with_template(GtkBuilder *builder, GtkWidget *widget, GType template_type, const gchar *buffer, gssize length, GError **error);
+
 #ifdef __cplusplus
 }
 #endif

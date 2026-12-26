@@ -1991,6 +1991,89 @@ static void test_round6_headless(void) {
     gtk_widget_destroy(gl); gtk_widget_destroy(gf); gtk_widget_destroy(gd);
 }
 
+
+static int r7_builder_clicks = 0;
+static void r7_on_click(GtkButton *b, gpointer data) {
+    (void)b; (void)data;
+    r7_builder_clicks++;
+}
+
+static void test_round7_headless(void) {
+    static const char *ui =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<interface>\n"
+        " <object class=\"GtkWindow\" id=\"win\">\n"
+        "  <property name=\"title\">Builder 窗口</property>\n"
+        "  <property name=\"default-width\">640</property>\n"
+        "  <property name=\"default-height\">420</property>\n"
+        "  <child>\n"
+        "   <object class=\"GtkBox\" id=\"box\">\n"
+        "    <property name=\"orientation\">vertical</property>\n"
+        "    <property name=\"spacing\">8</property>\n"
+        "    <child><object class=\"GtkLabel\" id=\"lbl\"><property name=\"label\">Hello &amp; 世界</property></object></child>\n"
+        "    <child><object class=\"GtkButton\" id=\"btn\"><property name=\"label\">点击</property>\n"
+        "      <signal name=\"clicked\" handler=\"on_click\" swapped=\"no\"/>\n"
+        "    </object><packing><property name=\"expand\">True</property></packing></child>\n"
+        "    <child><object class=\"GtkEntry\" id=\"ent\"><property name=\"text\">abc</property></object></child>\n"
+        "    <child><object class=\"GtkComboBoxText\" id=\"combo\"><items><item>一</item><item>二</item></items></object></child>\n"
+        "    <child><object class=\"GtkGrid\" id=\"grid\"><child><object class=\"GtkLabel\" id=\"g1\"><property name=\"label\">A</property></object>"
+        "      <packing><property name=\"left-attach\">1</property><property name=\"top-attach\">2</property></packing></child></object></child>\n"
+        "    <child><object class=\"GtkNotebook\" id=\"nb\">\n"
+        "      <child><object class=\"GtkLabel\"><property name=\"label\">页一</property></object></child>\n"
+        "      <child type=\"tab\"><object class=\"GtkLabel\"><property name=\"label\">标签一</property></object></child>\n"
+        "    </object></child>\n"
+        "   </object>\n"
+        "  </child>\n"
+        " </object>\n"
+        "</interface>\n";
+    GtkBuilder *b = gtk_builder_new();
+    guint n = gtk_builder_add_from_string(b, ui, -1, NULL);
+    CHECK(n >= 8, "builder parses objects from XML");
+    GtkWidget *win = (GtkWidget *)gtk_builder_get_object(b, "win");
+    GtkWidget *box = (GtkWidget *)gtk_builder_get_object(b, "box");
+    GtkWidget *lbl = (GtkWidget *)gtk_builder_get_object(b, "lbl");
+    GtkWidget *btn = (GtkWidget *)gtk_builder_get_object(b, "btn");
+    GtkWidget *ent = (GtkWidget *)gtk_builder_get_object(b, "ent");
+    GtkWidget *combo = (GtkWidget *)gtk_builder_get_object(b, "combo");
+    GtkWidget *grid = (GtkWidget *)gtk_builder_get_object(b, "grid");
+    GtkWidget *nb = (GtkWidget *)gtk_builder_get_object(b, "nb");
+    CHECK(win && win->kind == OKGTK_KIND_WINDOW && strcmp(win->text, "Builder 窗口") == 0, "builder window title/property");
+    CHECK(win->default_w == 640 && win->default_h == 420, "builder window default size");
+    CHECK(box && box->kind == OKGTK_KIND_BOX && box->spacing == 8 && box->orientation == GTK_ORIENTATION_VERTICAL, "builder box orientation/spacing");
+    CHECK(box->n_children == 6 && box->children[0] == lbl && box->children[1] == btn, "builder box children order");
+    CHECK(lbl && strcmp(lbl->text, "Hello & 世界") == 0, "builder entity decode");
+    CHECK(strcmp(btn->text, "点击") == 0, "builder button label");
+    CHECK(strcmp(ent->text, "abc") == 0, "builder entry text");
+    CHECK(combo->n_options == 2 && strcmp(combo->options[0].text, "一") == 0, "builder combo items");
+    CHECK(grid->n_grid == 1 && grid->grid[0].left == 1 && grid->grid[0].top == 2, "builder grid packing");
+    CHECK(nb->n_pages == 1, "builder notebook page appended");
+    CHECK(gtk_builder_get_type_from_name(b, "GtkWindow") == GTK_TYPE_WINDOW &&
+          gtk_builder_get_type_from_name(b, "GtkBox") == GTK_TYPE_BOX &&
+          gtk_builder_get_type_from_name(b, "NoSuchWidget") == 0, "builder type lookup");
+    r7_builder_clicks = 0;
+    gtk_builder_add_callback_symbol(b, "on_click", G_CALLBACK(r7_on_click));
+    gtk_builder_connect_signals(b, NULL);
+    g_signal_emit_by_name(btn, "clicked");
+    CHECK(r7_builder_clicks == 1, "builder signal connected to callback symbol");
+    GSList *objs = gtk_builder_get_objects(b);
+    CHECK(g_slist_length(objs) >= 8, "builder get_objects list");
+    g_slist_free(objs);
+    gtk_builder_set_translation_domain(b, "okuikit");
+    CHECK(strcmp(gtk_builder_get_translation_domain(b), "okuikit") == 0, "builder translation domain");
+    g_object_unref(b);
+
+    /* new_from_string shorthand + expose_object */
+    GtkBuilder *b2 = gtk_builder_new_from_string("<interface><object class=\"GtkLabel\" id=\"x\"><property name=\"label\">短</property></object></interface>", -1);
+    GtkWidget *x = (GtkWidget *)gtk_builder_get_object(b2, "x");
+    CHECK(x && strcmp(x->text, "短") == 0, "builder new_from_string");
+    GtkWidget *extra = gtk_label_new("外部对象");
+    gtk_builder_expose_object(b2, "ext", G_OBJECT(extra));
+    CHECK(gtk_builder_get_object(b2, "ext") == (GObject *)extra, "builder expose_object");
+    g_object_unref(b2);
+    gtk_widget_destroy(win);
+    gtk_widget_destroy(extra);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -2009,6 +2092,7 @@ int main(void) {
     test_round4_headless();
     test_round5_headless();
     test_round6_headless();
+    test_round7_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
