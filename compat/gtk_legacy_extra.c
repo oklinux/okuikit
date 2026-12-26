@@ -259,7 +259,7 @@ typedef struct LTable { GtkWidget *w; guint rows, cols; int homogeneous; guint r
 static LTable *lt_get(GtkTable *t) { return t ? lget(g_tables, t) : NULL; }
 GtkType gtk_table_get_type(void) { return 0x1002; }
 GtkWidget *gtk_table_new(guint rows, guint columns, gboolean homogeneous) {
-    GtkWidget *w = gtk_grid_new(); LTable *s = g_new0(LTable, 1); s->w = w; s->rows = rows ? rows : 1; s->cols = columns ? columns : 1; s->homogeneous = homogeneous ? 1 : 0; lset(&g_tables, w, s);
+    GtkWidget *w = gtk_grid_new(); g_object_set_data((GObject *)w, "__ok_table_homog", GINT_TO_POINTER(homogeneous ? 1 : 0)); g_object_set_data((GObject *)w, "__ok_table_rows", GINT_TO_POINTER((int)(rows ? rows : 1))); g_object_set_data((GObject *)w, "__ok_table_cols", GINT_TO_POINTER((int)(columns ? columns : 1))); LTable *s = g_new0(LTable, 1); s->w = w; s->rows = rows ? rows : 1; s->cols = columns ? columns : 1; s->homogeneous = homogeneous ? 1 : 0; lset(&g_tables, w, s);
     if (homogeneous) gtk_grid_set_row_homogeneous((GtkGrid *)w, TRUE), gtk_grid_set_column_homogeneous((GtkGrid *)w, TRUE);
     return w;
 }

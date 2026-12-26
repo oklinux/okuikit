@@ -41,6 +41,8 @@ callback_map={
  'GtkCTreeGNodeFunc':'typedef gboolean (*GtkCTreeGNodeFunc)(GtkCTree*, gint, GNode*, GtkCTreeNode*, gpointer);',
  'GtkCTreeCompareDragFunc':'typedef gboolean (*GtkCTreeCompareDragFunc)(GtkCTree*, GtkCTreeNode*, GtkCTreeNode*);',
  'GtkActionCallback':'typedef void (*GtkActionCallback)(GtkAction*, gpointer);',
+ 'GtkPrintFunc':'typedef void (*GtkPrintFunc)(gpointer, const gchar *);',
+ 'GtkTranslateFunc':'typedef const gchar *(*GtkTranslateFunc)(const gchar *, gpointer);',
 }
 raw_defs={
  'OkGtkArg':'typedef struct OkGtkArg { GtkType type; gchar *name; union { gchar *string; gint int_data; guint uint_data; gpointer pointer_data; } d; } GtkArg;',
@@ -54,9 +56,10 @@ raw_defs={
  'OkGtkRadioActionEntry':'typedef struct OkGtkRadioActionEntry { const gchar *name; const gchar *label; const gchar *tooltip; const gchar *stock_id; gint value; } GtkRadioActionEntry;',
  'OkGtkStockItem':'typedef struct OkGtkStockItem { gchar *stock_id; gchar *label; GdkModifierType modifier; guint keyval; gchar *translation_domain; } GtkStockItem;',
  'OkGtkEnumValue':'typedef struct OkGtkEnumValue { guint value; const gchar *value_name; const gchar *value_nick; } GtkEnumValue;',
+ 'OkGtkPatternSpec':'typedef struct OkGtkPatternSpec { gpointer pattern; gpointer segs; } GtkPatternSpec;',
  'OkGtkFlagValue':'typedef struct OkGtkFlagValue { guint value; const gchar *value_name; const gchar *value_nick; } GtkFlagValue;',
 }
-raw_tags={'GtkArg':'OkGtkArg','GtkItemFactoryEntry':'OkGtkItemFactoryEntry','GtkTooltipsData':'OkGtkTooltipsData','GtkTypeInfo':'OkGtkTypeInfo','GtkTypeQuery':'OkGtkTypeQuery','GtkSignalQuery':'OkGtkSignalQuery','GtkActionEntry':'OkGtkActionEntry','GtkToggleActionEntry':'OkGtkToggleActionEntry','GtkRadioActionEntry':'OkGtkRadioActionEntry','GtkStockItem':'OkGtkStockItem','GtkEnumValue':'OkGtkEnumValue','GtkFlagValue':'OkGtkFlagValue'}
+raw_tags={'GtkArg':'OkGtkArg','GtkItemFactoryEntry':'OkGtkItemFactoryEntry','GtkTooltipsData':'OkGtkTooltipsData','GtkTypeInfo':'OkGtkTypeInfo','GtkTypeQuery':'OkGtkTypeQuery','GtkSignalQuery':'OkGtkSignalQuery','GtkActionEntry':'OkGtkActionEntry','GtkToggleActionEntry':'OkGtkToggleActionEntry','GtkRadioActionEntry':'OkGtkRadioActionEntry','GtkStockItem':'OkGtkStockItem','GtkEnumValue':'OkGtkEnumValue','GtkFlagValue':'OkGtkFlagValue','GtkPatternSpec':'OkGtkPatternSpec'}
 force_widget={'GtkTable','GtkCombo','GtkComboBoxEntry','GtkItemFactory','GtkAction','GtkActionGroup','GtkUIManager','GtkRadioAction','GtkToggleAction','GtkTooltips','GtkPreview','GtkFont','GtkFontSelection','GtkFontSelectionDialog','GtkColorSelection','GtkColorSelectionDialog','GtkCurve','GtkPacker','GtkRuler','GtkHRuler','GtkVRuler','GtkSocket','GtkPlug','GtkStatusIcon','GtkMenuFactory','GtkMenuPath','GtkAccelEntry'}
 known=core
 for hf in ['compat/glib/glib.h','compat/gobject/gobject.h','compat/glib/gobject/gobject.h']:
@@ -116,5 +119,9 @@ for name in sorted(allm):
     ret,args=allm[name]
     body='return;' if ret.strip()=='void' else ('return NULL;' if '*' in ret else ('return 0.0;' if ('float' in ret or 'double' in ret) else ('return FALSE;' if ret.strip() in ('gboolean','GtkCTreeGNodeFunc','GtkCTreeCompareDragFunc') else 'return 0;')))
     defs.append(f'{ret} {name}() {{ {body} }}'); count+=1
-open(os.path.join(ROOT,'compat/gtk_legacy_stubs.c'),'w').write('\n'.join(defs)+'\n')
+stub_path=os.path.join(ROOT,'compat/gtk_legacy_stubs.c')
+if count:
+    open(stub_path,'w').write('\n'.join(defs)+'\n')
+elif os.path.exists(stub_path):
+    os.remove(stub_path)
 print('gtk1',len(m1),'gtk2',len(m2),'combined',len(allm),'stub_defs',count,'implemented_excluded',len(implemented),'legacy_types',len(missing_types))

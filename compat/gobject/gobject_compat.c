@@ -67,6 +67,16 @@ void g_object_weak_ref(GObject *object, void (*notify)(gpointer, GObject *), gpo
     g_n_weak++;
 }
 
+void g_object_weak_unref(GObject *object, void (*notify)(gpointer, GObject *), gpointer data) {
+    if (!object) return;
+    for (int i = 0; i < g_n_weak; i++) {
+        if (g_weak_refs[i].obj == object && g_weak_refs[i].notify == notify && g_weak_refs[i].data == data) {
+            g_weak_refs[i] = g_weak_refs[--g_n_weak];
+            return;
+        }
+    }
+}
+
 gpointer g_object_ref(gpointer object) {
     GObject *o = object;
     if (o) o->ref_count++;

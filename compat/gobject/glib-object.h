@@ -105,6 +105,7 @@ void g_object_set_data(GObject *object, const gchar *key, gpointer data);
 gpointer g_object_get_data(GObject *object, const gchar *key);
 void g_object_set_data_full(GObject *object, const gchar *key, gpointer data, GDestroyNotify destroy);
 void g_object_weak_ref(GObject *object, void (*notify)(gpointer, GObject *), gpointer data);
+void g_object_weak_unref(GObject *object, void (*notify)(gpointer, GObject *), gpointer data);
 void g_object_notify(GObject *object, const gchar *property_name);
 gpointer g_object_get_qdata(GObject *object, GQuark quark);
 void g_object_set_qdata(GObject *object, GQuark quark, gpointer data);

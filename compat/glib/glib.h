@@ -11,6 +11,21 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#ifndef CLAMP
+#define CLAMP(x, low, high) (((x) > (high)) ? (high) : (((x) < (low)) ? (low) : (x)))
+#endif
+#ifndef GINT_TO_POINTER
+#define GINT_TO_POINTER(i) ((gpointer)(gintptr)(gint)(i))
+#endif
+#ifndef GPOINTER_TO_INT
+#define GPOINTER_TO_INT(p) ((gint)(gintptr)(p))
+#endif
+#ifndef GUINT_TO_POINTER
+#define GUINT_TO_POINTER(u) ((gpointer)(guintptr)(guint)(u))
+#endif
+#ifndef GPOINTER_TO_UINT
+#define GPOINTER_TO_UINT(p) ((guint)(guintptr)(p))
+#endif
 
 typedef int gboolean;
 typedef char gchar;
@@ -116,6 +131,9 @@ gchar **g_strsplit(const gchar *str, const gchar *delimiter, gint max_tokens);
 void g_strfreev(gchar **str_array);
 gint g_strcmp0(const gchar *a, const gchar *b);
 gdouble g_ascii_strtod(const gchar *nptr, gchar **endptr);
+gint g_ascii_tolower(gint c);
+gint g_ascii_strcasecmp(const gchar *s1, const gchar *s2);
+gboolean g_file_get_contents(const gchar *filename, gchar **contents, gsize *length, void *error);
 guint g_str_hash(gconstpointer key);
 gboolean g_str_equal(gconstpointer a, gconstpointer b);
 guint g_direct_hash(gconstpointer v);
@@ -150,6 +168,7 @@ gboolean g_source_remove(guint tag);
 GList *g_list_append(GList *list, gpointer data);
 GList *g_list_prepend(GList *list, gpointer data);
 GList *g_list_insert(GList *list, gpointer data, gint position);
+GList *g_list_insert_before(GList *list, GList *sibling, gpointer data);
 GList *g_list_insert_sorted(GList *list, gpointer data, GCompareFunc func);
 GList *g_list_remove(GList *list, gconstpointer data);
 GList *g_list_remove_link(GList *list, GList *link);

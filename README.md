@@ -70,6 +70,18 @@ compat/gtk_morestate_extra.c Round 53 替换占位：原生对话框/布局/锁�
 compat/gtk_bindingrc_extra.c Round 54 替换占位：按键绑定集合及 RC 属性解析器；自动占位文件已清空移除，剩余轻量占位为 0
 compat/gtk_texttag_extra.c Round 55：文本框标签表、标签区间增删、标签迭代查询与标签写入；TreeView 展开状态记录与映射回调；对话框响应按钮查找与按钮顺序；Frame 标签控件和 ToggleButton 模式状态
 compat/gtk_fontpaper_extra.c Round 31 扩展：字体选择器字体/字号/语言/预览/级别与 GtkPaperSize 尺寸/单位/边距/复制比较
+compat/gtk1/gtk/gtk.h  GTK 1.2 模拟 API 头（853 个公开函数原型，含 GtkCList / GtkCTree / GtkList / GtkTree / GtkCombo / GtkTooltips / GtkPreview / GtkCurve / GtkPacker / GtkRuler / GtkHandleBox / GtkItemFactory 等）
+compat/gtk2/gtk/gtk.h  GTK 2.24 模拟 API 头（618 个公开函数原型，含 GtkAction / GtkUIManager / GtkStatusIcon / GtkRecentManager / GtkFontSelection / GtkColorSelection / GtkComboBoxText 等）
+compat/gtk_legacy_extra.c  GTK1/GTK2 兼容层公共对象、信号、CList / Table / Text / Combo / Tooltips / Progress 桥接
+compat/gtk_legacy_widgets.c  GTK1/GTK2 List / Tree / Window / Notebook / Image / ButtonBox 状态桥接
+compat/gtk_legacy_actions.c  GTK2 GtkAction / ToggleAction / RadioAction / ActionGroup / UIManager / Stock / StatusIcon
+compat/gtk_legacy_style.c  GTK1/GTK2 GtkStyle / GtkRcStyle / rc 配置解析与控件样式修饰
+compat/gtk_legacy_objects.c  GTK1/GTK2 ItemFactory / ColorSelection / FontSelection / Preview / Curve / Packer / Ruler / HandleBox / HSV / Plug / Socket
+compat/gtk_legacy_ctree.c  GTK1 GtkCTree 节点层级、展开折叠、选择、查找与遍历
+compat/gtk_legacy_ui_extra.c  GTK1/GTK2 容器包装、Range / Scale / Scrollbar、Recent / Toolbar / 输入源注册与对话框辅助
+compat/gtk_legacy_final.c  GTK1/GTK2 draw/paint 钩子、GC、AccelGroup、Activatable、GtkArg 与 PatternSpec 匹配
+compat/tests/test_legacy.c  GTK1 兼容层回归测试（47 checks）
+compat/tests/test_legacy2.c  GTK2 兼容层回归测试（37 checks）
 compat/gtk_internal.h  兼容层内部结构体与原型
 compat/examples/gtk_settings.c  标准 GTK3 API 设置中心示例
 compat/examples/gtk_gallery.c   标准 GTK3 API 新控件示例（HeaderBar / Stack / Expander / SpinButton / Revealer）

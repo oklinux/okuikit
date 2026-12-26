@@ -352,6 +352,16 @@ GList *g_list_insert(GList *list, gpointer data, gint position) {
     t->next = node;
     return list;
 }
+GList *g_list_insert_before(GList *list, GList *sibling, gpointer data) {
+    if (!sibling) return g_list_append(list, data);
+    GList *node = g_new0(GList, 1);
+    node->data = data;
+    node->next = sibling;
+    node->prev = sibling->prev;
+    if (sibling->prev) sibling->prev->next = node; else list = node;
+    sibling->prev = node;
+    return list;
+}
 GList *g_list_insert_sorted(GList *list, gpointer data, GCompareFunc func) {
     if (!func || !list) return g_list_append(list, data);
     GList *node = g_malloc0(sizeof(GList));
@@ -807,6 +817,21 @@ gchar *g_utf8_strdown(const gchar *str, gssize len) {
     return s;
 }
 /* ASCII string to double compatibility helper. */
+gint g_ascii_tolower(gint c) { return (c >= 'A' && c <= 'Z') ? c + ('a' - 'A') : c; }
+gint g_ascii_strcasecmp(const gchar *s1, const gchar *s2) {
+    if (!s1 || !s2) return (s1 == s2) ? 0 : (s1 ? 1 : -1);
+    while (*s1 && *s2) { gint a = g_ascii_tolower((guchar)*s1), b = g_ascii_tolower((guchar)*s2); if (a != b) return a - b; s1++; s2++; }
+    return g_ascii_tolower((guchar)*s1) - g_ascii_tolower((guchar)*s2);
+}
+gboolean g_file_get_contents(const gchar *filename, gchar **contents, gsize *length, void *error) {
+    (void)error; if (!filename || !contents) return FALSE;
+    FILE *f = fopen(filename, "rb"); if (!f) return FALSE;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return FALSE; }
+    long n = ftell(f); if (n < 0) { fclose(f); return FALSE; }
+    rewind(f); gchar *buf = g_malloc((gsize)n + 1);
+    size_t got = fread(buf, 1, (size_t)n, f); fclose(f); buf[got] = 0;
+    if (length) *length = (gsize)got; *contents = buf; return TRUE;
+}
 gdouble g_ascii_strtod(const gchar *nptr, gchar **endptr) {
     if (!nptr) { if (endptr) *endptr = NULL; return 0.0; }
     return strtod(nptr, endptr);
