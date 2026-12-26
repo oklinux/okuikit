@@ -4046,6 +4046,44 @@ static void test_round25_headless(void) {
     CHECK(gtk_accel_label_get_accel_widget((GtkAccelLabel *)al) == lbl, "accel label widget");
 }
 
+static void r26_count_cb(GtkWidget *w, gpointer d) { (void)w; (*(int *)d)++; }
+static void test_round26_headless(void) {
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    GtkWidget *a = gtk_label_new("a"), *b = gtk_label_new("b"), *c = gtk_label_new("c");
+    gtk_container_add(GTK_CONTAINER(box), a); gtk_container_add(GTK_CONTAINER(box), b);
+    CHECK(gtk_container_get_type() != 0, "container type");
+    gtk_container_add_with_properties(GTK_CONTAINER(box), c, "expand", TRUE, NULL);
+    CHECK(c->hexpand && c->vexpand, "container add with properties");
+    gtk_container_set_focus_child(GTK_CONTAINER(box), b);
+    CHECK(gtk_container_get_focus_child(GTK_CONTAINER(box)) == b, "container focus child");
+    GList *l = g_list_append(NULL, a); l = g_list_append(l, b);
+    gtk_container_set_focus_chain(GTK_CONTAINER(box), l);
+    GList *got = gtk_container_get_focus_chain(GTK_CONTAINER(box));
+    CHECK(got && g_list_length(got) == 2 && got->data == a && got->next->data == b, "container focus chain");
+    g_list_free(got); g_list_free(l);
+    gtk_container_unset_focus_chain(GTK_CONTAINER(box));
+    CHECK(gtk_container_get_focus_chain(GTK_CONTAINER(box)) == NULL, "container unset focus chain");
+    gtk_container_set_resize_mode(GTK_CONTAINER(box), GTK_RESIZE_QUEUE);
+    CHECK(gtk_container_get_resize_mode(GTK_CONTAINER(box)) == GTK_RESIZE_QUEUE, "container resize mode");
+    GtkAdjustment *adj = gtk_adjustment_new(0, 0, 10, 1, 1, 0);
+    gtk_container_set_focus_hadjustment(GTK_CONTAINER(box), adj);
+    gtk_container_set_focus_vadjustment(GTK_CONTAINER(box), adj);
+    CHECK(gtk_container_get_focus_hadjustment(GTK_CONTAINER(box)) == adj && gtk_container_get_focus_vadjustment(GTK_CONTAINER(box)) == adj, "container focus adjustments");
+    int n = 0; gtk_container_forall(GTK_CONTAINER(box), r26_count_cb, &n);
+    CHECK(n == 3, "container forall");
+    gtk_container_child_set(GTK_CONTAINER(box), a, "expand", TRUE, NULL);
+    gboolean e = FALSE; gtk_container_child_get(GTK_CONTAINER(box), a, "expand", &e, NULL);
+    CHECK(e, "container child set/get expand");
+    GValue v; memset(&v, 0, sizeof(v));
+    gtk_container_child_get_property(GTK_CONTAINER(box), b, "expand", &v);
+    CHECK(v.g_type == G_TYPE_BOOLEAN && !g_value_get_boolean(&v), "container child get property");
+    g_value_unset(&v);
+    CHECK(gtk_container_child_type(GTK_CONTAINER(box)) == 0, "container child type");
+    gtk_container_set_reallocate_redraws(GTK_CONTAINER(box), TRUE);
+    gtk_container_resize_children(GTK_CONTAINER(box));
+    CHECK(gtk_container_get_path_for_child(GTK_CONTAINER(box), a) == NULL, "container path null");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4083,6 +4121,7 @@ int main(void) {
     test_round23_headless();
     test_round24_headless();
     test_round25_headless();
+    test_round26_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

@@ -555,6 +555,7 @@ struct _GtkWidget {
     GtkStyleContext style;
     int realized;
     guint accel_label_key; GdkModifierType accel_label_mods; gpointer accel_label_widget; gpointer accel_label_closure;
+    GtkWidget *focus_child; GList *focus_chain; GtkAdjustment *focus_hadj, *focus_vadj; int resize_mode;
 };
 
 struct _GtkApplication {
