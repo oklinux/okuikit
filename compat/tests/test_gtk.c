@@ -4328,6 +4328,51 @@ static void test_round32_headless(void) {
     CHECK(gtk_drag_source_get_target_list(src) == NULL && src->drag_src_actions == 0, "drag source unset");
 }
 
+static void test_round33_headless(void) {
+    GtkWidget *cv = gtk_cell_view_new_with_text("cell");
+    CHECK(cv && gtk_cell_view_get_type() != 0 && g_strcmp0(cv->text, "cell") == 0, "cell view new text/type");
+    CHECK(gtk_cell_layout_get_type() != 0 && gtk_cell_editable_get_type() != 0, "cell layout/editable types");
+    GtkListStore *ls = gtk_list_store_new(1, G_TYPE_STRING);
+    gtk_cell_view_set_model((GtkCellView *)cv, (GtkTreeModel *)ls);
+    CHECK(gtk_cell_view_get_model((GtkCellView *)cv) == (GtkTreeModel *)ls, "cell view model");
+    GtkTreePath *p = gtk_tree_path_new_from_string("2");
+    gtk_cell_view_set_displayed_row((GtkCellView *)cv, p);
+    GtkTreePath *gp = gtk_cell_view_get_displayed_row((GtkCellView *)cv);
+    CHECK(gp && gtk_tree_path_compare(gp, p) == 0, "cell view displayed row");
+    gtk_tree_path_free(gp); gtk_tree_path_free(p);
+    gtk_cell_view_set_draw_sensitive((GtkCellView *)cv, FALSE);
+    CHECK(!gtk_cell_view_get_draw_sensitive((GtkCellView *)cv), "cell view draw sensitive");
+    CHECK(!gtk_cell_view_get_fit_model((GtkCellView *)cv), "cell view fit model default");
+    gtk_cell_view_set_fit_model((GtkCellView *)cv, TRUE);
+    CHECK(gtk_cell_view_get_fit_model((GtkCellView *)cv), "cell view fit model");
+    GtkRequisition req = { 0, 0 };
+    CHECK(gtk_cell_view_get_size_of_row((GtkCellView *)cv, NULL, &req) && req.width > 0 && req.height > 0, "cell view size of row");
+    GdkRGBA rgba = { 0.1, 0.2, 0.3, 0.4 };
+    gtk_cell_view_set_background_rgba((GtkCellView *)cv, &rgba);
+    CHECK(cv->cellview_bg.red > 0.09 && cv->cellview_bg.red < 0.11 && cv->cellview_bg.alpha > 0.39 && cv->cellview_bg.alpha < 0.41, "cell view background rgba");
+    GtkWidget *tv = gtk_tree_view_new();
+    GtkCellRenderer *r1 = gtk_cell_renderer_text_new();
+    GtkCellRenderer *r2 = gtk_cell_renderer_text_new();
+    gtk_cell_layout_pack_start((GtkCellLayout *)tv, r1, TRUE);
+    gtk_cell_layout_pack_end((GtkCellLayout *)tv, r2, FALSE);
+    GList *cells = gtk_cell_layout_get_cells((GtkCellLayout *)tv);
+    CHECK(cells && g_list_length(cells) == 2 && cells->data == r1, "cell layout pack/get cells");
+    g_list_free(cells);
+    gtk_cell_layout_reorder((GtkCellLayout *)tv, r2, 0);
+    cells = gtk_cell_layout_get_cells((GtkCellLayout *)tv);
+    CHECK(cells && cells->data == r2, "cell layout reorder");
+    g_list_free(cells);
+    CHECK(gtk_cell_layout_get_area((GtkCellLayout *)tv) == NULL, "cell layout get area null");
+    gtk_cell_layout_set_cell_data_func((GtkCellLayout *)tv, r1, NULL, NULL, NULL);
+    gtk_cell_layout_clear_attributes((GtkCellLayout *)tv, r1);
+    gtk_cell_layout_clear((GtkCellLayout *)tv);
+    cells = gtk_cell_layout_get_cells((GtkCellLayout *)tv);
+    CHECK(cells == NULL, "cell layout clear");
+    CHECK(!gtk_cell_area_focus(NULL, 0) && gtk_cell_editable_start_editing(NULL, NULL) == NULL, "cell area/editable stubs");
+    GtkWidget *cv2 = gtk_cell_view_new_with_markup("<b>x</b>");
+    CHECK(cv2 && g_strcmp0(cv2->subtitle, "<b>x</b>") == 0, "cell view new markup");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4372,6 +4417,7 @@ int main(void) {
     test_round30_headless();
     test_round31_headless();
     test_round32_headless();
+    test_round33_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
