@@ -3501,6 +3501,49 @@ static void test_round15_headless(void) {
     CHECK(gtk_print_error_quark() != 0 && gtk_print_operation_get_type() != 0, "print operation types/quark");
 }
 
+static void test_round16_headless(void) {
+    GtkRecentManager *rm = gtk_recent_manager_get_default();
+    CHECK(rm != NULL && gtk_recent_manager_get_type() != 0, "recent manager default/type");
+    gtk_recent_manager_purge_items(rm, NULL);
+    CHECK(gtk_recent_manager_add_item(rm, "file:///tmp/a.txt"), "recent add item");
+    CHECK(gtk_recent_manager_has_item(rm, "file:///tmp/a.txt"), "recent has item");
+    GtkRecentInfo *ri = gtk_recent_manager_lookup_item(rm, "file:///tmp/a.txt", NULL);
+    CHECK(ri != NULL && g_strcmp0(gtk_recent_info_get_uri(ri), "file:///tmp/a.txt") == 0, "recent lookup/uri");
+    CHECK(g_strcmp0(gtk_recent_info_get_display_name(ri), "a.txt") == 0, "recent display name");
+    CHECK(gtk_recent_info_get_added(ri) > 0 && gtk_recent_info_get_modified(ri) > 0, "recent timestamps");
+    CHECK(gtk_recent_info_is_local(ri) && gtk_recent_info_exists(ri), "recent local/exists");
+    CHECK(gtk_recent_info_get_uri_display(ri) != NULL && gtk_recent_info_get_short_name(ri) != NULL, "recent uri display/short name");
+    gchar *uri_disp = gtk_recent_info_get_uri_display(ri); g_free(uri_disp);
+    gchar *shortn = gtk_recent_info_get_short_name(ri); g_free(shortn);
+    GtkRecentInfo *ri2 = gtk_recent_info_ref(ri);
+    CHECK(gtk_recent_info_match(ri, ri2), "recent match/ref");
+    gtk_recent_info_unref(ri2);
+    gchar *last_app_name = gtk_recent_info_last_application(ri); g_free(last_app_name);
+    CHECK(gtk_recent_manager_move_item(rm, "file:///tmp/a.txt", "file:///tmp/b.txt", NULL), "recent move item");
+    CHECK(!gtk_recent_manager_has_item(rm, "file:///tmp/a.txt") && gtk_recent_manager_has_item(rm, "file:///tmp/b.txt"), "recent moved");
+    gtk_recent_info_unref(ri);
+    GList *items = gtk_recent_manager_get_items(rm);
+    CHECK(items != NULL, "recent get items");
+    for (GList *l = items; l; l = l->next) gtk_recent_info_unref(l->data);
+    if (items) g_list_free(items);
+    CHECK(gtk_recent_manager_remove_item(rm, "file:///tmp/b.txt", NULL), "recent remove item");
+    CHECK(gtk_recent_manager_purge_items(rm, NULL) == 0, "recent purge empty");
+    GtkRecentFilter *f = gtk_recent_filter_new();
+    gtk_recent_filter_set_name(f, "text");
+    CHECK(g_strcmp0(gtk_recent_filter_get_name(f), "text") == 0, "recent filter name");
+    gtk_recent_filter_add_mime_type(f, "text/plain");
+    gtk_recent_filter_add_application(f, "app");
+    gtk_recent_filter_add_group(f, "g");
+    CHECK(gtk_recent_filter_get_needed(f) != 0, "recent filter needed");
+    GtkRecentFilterInfo info = {0}; info.age = 2;
+    CHECK(gtk_recent_filter_filter(f, &info), "recent filter pass");
+    gtk_recent_filter_add_age(f, 1);
+    CHECK(!gtk_recent_filter_filter(f, &info), "recent filter age reject");
+    CHECK(gtk_recent_filter_ref(f) == f, "recent filter ref");
+    gtk_recent_filter_unref(f); gtk_recent_filter_unref(f);
+    CHECK(gtk_recent_manager_error_quark() != 0 && gtk_recent_filter_get_type() != 0, "recent quarks/types");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3528,6 +3571,7 @@ int main(void) {
     test_round13_headless();
     test_round14_headless();
     test_round15_headless();
+    test_round16_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
