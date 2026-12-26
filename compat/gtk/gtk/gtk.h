@@ -1943,6 +1943,212 @@ gboolean gtk_selection_data_targets_include_uri(const GtkSelectionData *selectio
 GtkSelectionData *gtk_selection_data_copy(const GtkSelectionData *data);
 void gtk_selection_data_free(GtkSelectionData *data);
 
+
+/* ---- Round 9: GtkWidget state & utility APIs ---- */
+#define GTK_TYPE_WIDGET 1000
+typedef struct _GtkRequisition { gint width; gint height; } GtkRequisition;
+typedef enum {
+    GTK_STATE_NORMAL, GTK_STATE_ACTIVE, GTK_STATE_PRELIGHT, GTK_STATE_SELECTED,
+    GTK_STATE_INSENSITIVE, GTK_STATE_INCONSISTENT, GTK_STATE_FOCUSED
+} GtkStateType;
+typedef enum {
+    GTK_STATE_FLAG_NORMAL = 0,
+    GTK_STATE_FLAG_ACTIVE = 1 << 0,
+    GTK_STATE_FLAG_PRELIGHT = 1 << 1,
+    GTK_STATE_FLAG_SELECTED = 1 << 2,
+    GTK_STATE_FLAG_INSENSITIVE = 1 << 3,
+    GTK_STATE_FLAG_INCONSISTENT = 1 << 4,
+    GTK_STATE_FLAG_FOCUSED = 1 << 5,
+    GTK_STATE_FLAG_BACKDROP = 1 << 6,
+    GTK_STATE_FLAG_DIR_LTR = 1 << 7,
+    GTK_STATE_FLAG_DIR_RTL = 1 << 8,
+    GTK_STATE_FLAG_LINK = 1 << 9,
+    GTK_STATE_FLAG_VISITED = 1 << 10,
+    GTK_STATE_FLAG_CHECKED = 1 << 11,
+    GTK_STATE_FLAG_DROP_ACTIVE = 1 << 12
+} GtkStateFlags;
+typedef enum { GTK_TEXT_DIR_NONE, GTK_TEXT_DIR_LTR, GTK_TEXT_DIR_RTL } GtkTextDirection;
+typedef enum {
+    GTK_SIZE_REQUEST_HEIGHT_FOR_WIDTH = 0,
+    GTK_SIZE_REQUEST_WIDTH_FOR_HEIGHT = 1,
+    GTK_SIZE_REQUEST_CONSTANT_SIZE = 2
+} GtkSizeRequestMode;
+typedef enum {
+    GTK_DIR_TAB_FORWARD, GTK_DIR_TAB_BACKWARD, GTK_DIR_UP, GTK_DIR_DOWN, GTK_DIR_LEFT, GTK_DIR_RIGHT
+} GtkDirectionType;
+typedef guint GdkEventMask;
+#define GDK_EXPOSURE_MASK (1 << 1)
+typedef guint GdkModifierType;
+typedef enum {
+    GDK_MODIFIER_INTENT_DEFAULT = 0, GDK_MODIFIER_INTENT_PRIMARY_ACCELERATOR,
+    GDK_MODIFIER_INTENT_SECONDARY_ACCELERATOR, GDK_MODIFIER_INTENT_ALT, GDK_MODIFIER_INTENT_SUPER,
+    GDK_MODIFIER_INTENT_HYPER, GDK_MODIFIER_INTENT_META, GDK_MODIFIER_INTENT_SHIFT_GROUP,
+    GDK_MODIFIER_INTENT_CONTEXT_MENU, GDK_MODIFIER_INTENT_RESIZE
+} GdkModifierTypeIntent;
+#define GDK_POINTER_MOTION_HINT_MASK (1 << 3)
+#define GDK_BUTTON_MOTION_MASK (1 << 4)
+#define GDK_BUTTON1_MOTION_MASK (1 << 5)
+#define GDK_BUTTON2_MOTION_MASK (1 << 6)
+#define GDK_BUTTON3_MOTION_MASK (1 << 7)
+#define GDK_ENTER_NOTIFY_MASK (1 << 12)
+#define GDK_LEAVE_NOTIFY_MASK (1 << 13)
+#define GDK_FOCUS_CHANGE_MASK (1 << 14)
+#define GDK_PROPERTY_CHANGE_MASK (1 << 16)
+#define GDK_VISIBILITY_NOTIFY_MASK (1 << 17)
+#define GDK_SCROLL_MASK (1 << 20)
+#define GDK_ALL_EVENTS_MASK 0x1fffff
+typedef struct _GdkSettings GdkSettings;
+typedef struct _GdkVisual GdkVisual;
+typedef struct _GdkFrameClock GdkFrameClock;
+typedef struct _GtkSettings GtkSettings;
+typedef struct _GtkWidgetPath GtkWidgetPath;
+typedef struct _PangoContext PangoContext;
+typedef struct _PangoLayout PangoLayout;
+typedef struct _PangoFontMap PangoFontMap;
+typedef struct _cairo_region cairo_region_t;
+GType gtk_widget_get_type(void);
+GtkWidget *gtk_widget_new(GType type, const gchar *first_property_name, ...);
+GType gtk_requisition_get_type(void);
+GtkRequisition *gtk_requisition_new(void);
+GtkRequisition *gtk_requisition_copy(const GtkRequisition *requisition);
+void gtk_requisition_free(GtkRequisition *requisition);
+GtkAlign gtk_widget_get_halign(GtkWidget *widget);
+GtkAlign gtk_widget_get_valign(GtkWidget *widget);
+gboolean gtk_widget_get_hexpand(GtkWidget *widget);
+gboolean gtk_widget_get_vexpand(GtkWidget *widget);
+gboolean gtk_widget_get_hexpand_set(GtkWidget *widget);
+gboolean gtk_widget_get_vexpand_set(GtkWidget *widget);
+void gtk_widget_set_hexpand_set(GtkWidget *widget, gboolean set);
+void gtk_widget_set_vexpand_set(GtkWidget *widget, gboolean set);
+gint gtk_widget_get_margin_start(GtkWidget *widget);
+gint gtk_widget_get_margin_end(GtkWidget *widget);
+gint gtk_widget_get_margin_top(GtkWidget *widget);
+gint gtk_widget_get_margin_bottom(GtkWidget *widget);
+gint gtk_widget_get_margin_left(GtkWidget *widget);
+gint gtk_widget_get_margin_right(GtkWidget *widget);
+gdouble gtk_widget_get_opacity(GtkWidget *widget);
+const gchar *gtk_widget_get_name(GtkWidget *widget);
+void gtk_widget_set_tooltip_markup(GtkWidget *widget, const gchar *markup);
+const gchar *gtk_widget_get_tooltip_text(GtkWidget *widget);
+const gchar *gtk_widget_get_tooltip_markup(GtkWidget *widget);
+gboolean gtk_widget_get_has_tooltip(GtkWidget *widget);
+void gtk_widget_set_has_tooltip(GtkWidget *widget, gboolean has_tooltip);
+GtkWindow *gtk_widget_get_tooltip_window(GtkWidget *widget);
+void gtk_widget_set_tooltip_window(GtkWidget *widget, GtkWindow *custom_window);
+void gtk_widget_trigger_tooltip_query(GtkWidget *widget);
+gboolean gtk_widget_get_child_visible(GtkWidget *widget);
+void gtk_widget_set_child_visible(GtkWidget *widget, gboolean is_visible);
+gboolean gtk_widget_get_no_show_all(GtkWidget *widget);
+gboolean gtk_widget_get_can_default(GtkWidget *widget);
+gboolean gtk_widget_get_receives_default(GtkWidget *widget);
+void gtk_widget_set_receives_default(GtkWidget *widget, gboolean receives_default);
+gboolean gtk_widget_has_default(GtkWidget *widget);
+gboolean gtk_widget_get_app_paintable(GtkWidget *widget);
+gboolean gtk_widget_get_focus_on_click(GtkWidget *widget);
+GtkTextDirection gtk_widget_get_default_direction(void);
+void gtk_widget_set_default_direction(GtkTextDirection dir);
+GtkTextDirection gtk_widget_get_direction(GtkWidget *widget);
+GtkStateFlags gtk_widget_get_state_flags(GtkWidget *widget);
+void gtk_widget_set_state_flags(GtkWidget *widget, GtkStateFlags flags, gboolean clear);
+void gtk_widget_unset_state_flags(GtkWidget *widget, GtkStateFlags flags);
+GtkStateType gtk_widget_get_state(GtkWidget *widget);
+void gtk_widget_set_state(GtkWidget *widget, GtkStateType state);
+gint gtk_widget_get_events(GtkWidget *widget);
+GdkEventMask gtk_widget_get_device_events(GtkWidget *widget, GdkDevice *device);
+void gtk_widget_set_device_events(GtkWidget *widget, GdkDevice *device, GdkEventMask events);
+void gtk_widget_add_device_events(GtkWidget *widget, GdkDevice *device, GdkEventMask events);
+gboolean gtk_widget_get_device_enabled(GtkWidget *widget, GdkDevice *device);
+void gtk_widget_set_device_enabled(GtkWidget *widget, GdkDevice *device, gboolean enabled);
+gboolean gtk_widget_get_realized(GtkWidget *widget);
+gboolean gtk_widget_get_mapped(GtkWidget *widget);
+void gtk_widget_set_mapped(GtkWidget *widget, gboolean mapped);
+gboolean gtk_widget_is_drawable(GtkWidget *widget);
+gboolean gtk_widget_is_toplevel(GtkWidget *widget);
+gboolean gtk_widget_is_composited(GtkWidget *widget);
+gboolean gtk_widget_in_destruction(GtkWidget *widget);
+gboolean gtk_widget_get_support_multidevice(GtkWidget *widget);
+void gtk_widget_set_support_multidevice(GtkWidget *widget, gboolean support_multidevice);
+gboolean gtk_widget_get_double_buffered(GtkWidget *widget);
+gboolean gtk_widget_get_has_window(GtkWidget *widget);
+gboolean gtk_widget_get_redraw_on_allocate(GtkWidget *widget);
+void gtk_widget_set_redraw_on_allocate(GtkWidget *widget, gboolean redraw);
+void gtk_widget_map(GtkWidget *widget);
+void gtk_widget_unmap(GtkWidget *widget);
+void gtk_widget_unrealize(GtkWidget *widget);
+gint gtk_widget_get_scale_factor(GtkWidget *widget);
+GdkDisplay *gtk_widget_get_display(GtkWidget *widget);
+GdkScreen *gtk_widget_get_screen(GtkWidget *widget);
+GtkSettings *gtk_widget_get_settings(GtkWidget *widget);
+GdkVisual *gtk_widget_get_visual(GtkWidget *widget);
+void gtk_widget_set_visual(GtkWidget *widget, GdkVisual *visual);
+gboolean gtk_widget_has_screen(GtkWidget *widget);
+GdkWindow *gtk_widget_get_parent_window(GtkWidget *widget);
+GdkWindow *gtk_widget_get_root_window(GtkWidget *widget);
+void gtk_widget_set_window(GtkWidget *widget, GdkWindow *window);
+GtkClipboard *gtk_widget_get_clipboard(GtkWidget *widget, GdkAtom selection);
+GdkFrameClock *gtk_widget_get_frame_clock(GtkWidget *widget);
+GdkModifierType gtk_widget_get_modifier_mask(GtkWidget *widget, GdkModifierTypeIntent intent);
+void gtk_widget_get_pointer(GtkWidget *widget, gint *x, gint *y);
+gboolean gtk_widget_get_preferred_size(GtkWidget *widget, GtkRequisition *minimum_size, GtkRequisition *natural_size);
+void gtk_widget_get_preferred_width_for_height(GtkWidget *widget, gint height, gint *minimum_width, gint *natural_width);
+void gtk_widget_get_preferred_height_for_width(GtkWidget *widget, gint width, gint *minimum_height, gint *natural_height);
+void gtk_widget_get_preferred_height_and_baseline_for_width(GtkWidget *widget, gint width, gint *minimum_height, gint *natural_height, gint *minimum_baseline, gint *natural_baseline);
+GtkSizeRequestMode gtk_widget_get_request_mode(GtkWidget *widget);
+void gtk_widget_get_child_requisition(GtkWidget *widget, GtkRequisition *requisition);
+void gtk_widget_size_request(GtkWidget *widget, GtkRequisition *requisition);
+gint gtk_widget_get_allocated_baseline(GtkWidget *widget);
+void gtk_widget_get_allocated_size(GtkWidget *widget, GtkAllocation *allocation, gint *baseline);
+void gtk_widget_set_allocation(GtkWidget *widget, const GtkAllocation *allocation);
+void gtk_widget_get_clip(GtkWidget *widget, GdkRectangle *clip);
+void gtk_widget_set_clip(GtkWidget *widget, const GdkRectangle *clip);
+gboolean gtk_widget_intersect(GtkWidget *widget, const GdkRectangle *area, GdkRectangle *intersection);
+gboolean gtk_widget_translate_coordinates(GtkWidget *src_widget, GtkWidget *dest_widget, gdouble src_x, gdouble src_y, gdouble *dest_x, gdouble *dest_y);
+gboolean gtk_widget_is_ancestor(GtkWidget *widget, GtkWidget *ancestor);
+void gtk_widget_queue_draw_area(GtkWidget *widget, gint x, gint y, gint width, gint height);
+void gtk_widget_queue_draw_region(GtkWidget *widget, const cairo_region_t *region);
+void gtk_widget_queue_allocate(GtkWidget *widget);
+void gtk_widget_queue_resize_no_redraw(GtkWidget *widget);
+void gtk_widget_queue_compute_expand(GtkWidget *widget);
+void gtk_widget_freeze_child_notify(GtkWidget *widget);
+void gtk_widget_thaw_child_notify(GtkWidget *widget);
+void gtk_widget_child_notify(GtkWidget *widget, const gchar *child_property);
+gboolean gtk_widget_activate(GtkWidget *widget);
+gboolean gtk_widget_can_activate_accel(GtkWidget *widget, guint signal_id);
+gboolean gtk_widget_child_focus(GtkWidget *widget, GtkDirectionType direction);
+gboolean gtk_widget_keynav_failed(GtkWidget *widget, GtkDirectionType direction);
+gboolean gtk_widget_mnemonic_activate(GtkWidget *widget, gboolean group_cycling);
+void gtk_widget_error_bell(GtkWidget *widget);
+gboolean gtk_widget_has_focus(GtkWidget *widget);
+gboolean gtk_widget_is_focus(GtkWidget *widget);
+gboolean gtk_widget_has_grab(GtkWidget *widget);
+gboolean gtk_widget_has_visible_focus(GtkWidget *widget);
+gboolean gtk_widget_event(GtkWidget *widget, GdkEvent *event);
+gboolean gtk_widget_send_expose(GtkWidget *widget, GdkEvent *event);
+gboolean gtk_widget_send_focus_change(GtkWidget *widget, GdkEvent *event);
+void gtk_widget_destroyed(GtkWidget *widget, GtkWidget **widget_pointer);
+PangoContext *gtk_widget_create_pango_context(GtkWidget *widget);
+PangoLayout *gtk_widget_create_pango_layout(GtkWidget *widget, const gchar *text);
+PangoContext *gtk_widget_get_pango_context(GtkWidget *widget);
+PangoFontMap *gtk_widget_get_font_map(GtkWidget *widget);
+void gtk_widget_set_font_map(GtkWidget *widget, PangoFontMap *font_map);
+GtkWidgetPath *gtk_widget_get_path(GtkWidget *widget);
+void gtk_widget_reset_style(GtkWidget *widget);
+void gtk_widget_style_get_property(GtkWidget *widget, const gchar *property, GValue *value);
+void gtk_widget_style_get_valist(GtkWidget *widget, const gchar *first_property_name, va_list var_args);
+void gtk_widget_style_get(GtkWidget *widget, const gchar *first_property_name, ...);
+void gtk_widget_override_cursor(GtkWidget *widget, GdkCursor *cursor, GdkCursor *secondary_cursor);
+void gtk_widget_override_symbolic_color(GtkWidget *widget, const gchar *name, const GdkRGBA *color);
+void gtk_widget_set_accel_path(GtkWidget *widget, const gchar *accel_path, GtkAccelGroup *accel_group);
+void gtk_widget_register_window(GtkWidget *widget, GdkWindow *window);
+void gtk_widget_unregister_window(GtkWidget *widget, GdkWindow *window);
+void gtk_widget_input_shape_combine_region(GtkWidget *widget, const cairo_region_t *region);
+void gtk_widget_shape_combine_region(GtkWidget *widget, const cairo_region_t *region);
+GtkWidget *gtk_widget_render_icon_pixbuf(GtkWidget *widget, const gchar *stock_id, GtkIconSize size);
+void gtk_widget_push_composite_child(void);
+void gtk_widget_pop_composite_child(void);
+gchar *gtk_widget_get_composite_name(GtkWidget *widget);
+void gtk_widget_set_composite_name(GtkWidget *widget, const gchar *name);
+
 #ifdef __cplusplus
 }
 #endif

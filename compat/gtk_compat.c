@@ -388,6 +388,9 @@ static void gw_finalize(GObject *obj) {
     set_string(&w->text, NULL);
     set_string(&w->subtitle, NULL);
     set_string(&w->icon_name, NULL);
+    g_free(w->widget_name);
+    g_free(w->tooltip_text);
+    g_free(w->tooltip_markup);
     g_free(w->children);
     g_free(w->grid);
     for (int i = 0; i < w->n_pages; i++) {
@@ -447,6 +450,13 @@ static GtkWidget *gw_alloc(OkGtkKind kind) {
     w->info_revealed = 1;
     w->search_mode = 1;
     w->next_status_id = 1;
+    w->opacity = 1.0;
+    w->child_visible = 1;
+    w->double_buffered = 1;
+    w->device_enabled = 1;
+    w->direction = 0;
+    w->hexpand_set = 0;
+    w->vexpand_set = 0;
     return w;
 }
 
@@ -4379,10 +4389,12 @@ void gtk_widget_show(GtkWidget *widget) {
     }
 }
 void gtk_widget_show_all(GtkWidget *widget) {
-    if (!widget) return;
+    if (!widget || widget->no_show_all) return;
     widget->visible = 1;
-    for (int i = 0; i < widget->n_children; i++) gtk_widget_show_all(widget->children[i]);
-    for (int i = 0; i < widget->n_grid; i++) gtk_widget_show_all(widget->grid[i].child);
+    for (int i = 0; i < widget->n_children; i++)
+        if (widget->children[i]->child_visible && !widget->children[i]->no_show_all) gtk_widget_show_all(widget->children[i]);
+    for (int i = 0; i < widget->n_grid; i++)
+        if (widget->grid[i].child->child_visible && !widget->grid[i].child->no_show_all) gtk_widget_show_all(widget->grid[i].child);
     if (widget->titlebar) gtk_widget_show_all(widget->titlebar);
     if (widget->child) gtk_widget_show_all(widget->child);
     for (int i = 0; i < widget->n_pages; i++) gtk_widget_show_all(widget->pages[i].child);
@@ -4413,6 +4425,8 @@ gboolean gtk_widget_get_visible(GtkWidget *widget) { return widget && widget->vi
 void gtk_widget_set_sensitive(GtkWidget *widget, gboolean sensitive) {
     if (!widget) return;
     widget->sensitive = sensitive ? 1 : 0;
+    if (widget->sensitive) widget->state_flags &= ~GTK_STATE_FLAG_INSENSITIVE;
+    else widget->state_flags |= GTK_STATE_FLAG_INSENSITIVE;
     okgtk_request_redraw(widget);
 }
 gboolean gtk_widget_get_sensitive(GtkWidget *widget) { return widget && widget->sensitive ? TRUE : FALSE; }
@@ -4430,7 +4444,12 @@ gboolean gtk_widget_grab_focus(GtkWidget *widget) {
     okgtk_request_redraw(widget);
     return TRUE;
 }
-void gtk_widget_grab_default(GtkWidget *widget) { (void)widget; }
+void gtk_widget_grab_default(GtkWidget *widget) {
+    if (!widget) return;
+    widget->can_default = 1;
+    GtkWidget *top = okgtk_window_of(widget);
+    if (top) top->default_widget = widget;
+}
 void gtk_widget_show_now(GtkWidget *widget) { gtk_widget_show(widget); }
 
 void gtk_widget_destroy(GtkWidget *widget) {
@@ -4490,7 +4509,11 @@ void gtk_widget_set_margin_bottom(GtkWidget *widget, gint margin) { if (widget) 
 void gtk_widget_set_margin_left(GtkWidget *widget, gint margin) { if (widget) set_margin_all(widget, "left", margin); }
 void gtk_widget_set_margin_right(GtkWidget *widget, gint margin) { if (widget) set_margin_all(widget, "right", margin); }
 
-void gtk_widget_set_name(GtkWidget *widget, const gchar *name) { (void)widget; (void)name; }
+void gtk_widget_set_name(GtkWidget *widget, const gchar *name) {
+    if (!widget) return;
+    set_string(&widget->widget_name, name);
+    okgtk_request_redraw(widget);
+}
 GtkStyleContext *gtk_widget_get_style_context(GtkWidget *widget) {
     return widget ? &widget->style : NULL;
 }
@@ -4501,13 +4524,18 @@ GtkWidget *gtk_widget_get_toplevel(GtkWidget *widget) { return okgtk_window_of(w
 GtkWidget *gtk_widget_get_parent(GtkWidget *widget) { return widget ? widget->parent : NULL; }
 void gtk_widget_queue_draw(GtkWidget *widget) { okgtk_request_redraw(widget); }
 void gtk_widget_queue_resize(GtkWidget *widget) { okgtk_request_redraw(widget); }
-void gtk_widget_set_can_default(GtkWidget *widget, gboolean can_default) { (void)widget; (void)can_default; }
-void gtk_widget_set_focus_on_click(GtkWidget *widget, gboolean focus_on_click) { (void)widget; (void)focus_on_click; }
-void gtk_widget_set_tooltip_text(GtkWidget *widget, const gchar *text) { (void)widget; (void)text; }
+void gtk_widget_set_can_default(GtkWidget *widget, gboolean can_default) { if (widget) widget->can_default = can_default ? 1 : 0; }
+void gtk_widget_set_focus_on_click(GtkWidget *widget, gboolean focus_on_click) { if (widget) widget->focus_on_click = focus_on_click ? 1 : 0; }
+void gtk_widget_set_tooltip_text(GtkWidget *widget, const gchar *text) {
+    if (!widget) return;
+    set_string(&widget->tooltip_text, text);
+    g_free(widget->tooltip_markup); widget->tooltip_markup = NULL;
+    widget->has_tooltip = text && text[0] ? 1 : 0;
+}
 GtkWidget *gtk_widget_get_ancestor(GtkWidget *widget, GType widget_type) { (void)widget_type; return widget ? widget->parent : NULL; }
 gboolean gtk_widget_is_visible(GtkWidget *widget) { return widget && widget->visible ? TRUE : FALSE; }
-void gtk_widget_add_events(GtkWidget *widget, gint events) { (void)widget; (void)events; }
-void gtk_widget_set_events(GtkWidget *widget, gint events) { (void)widget; (void)events; }
+void gtk_widget_add_events(GtkWidget *widget, gint events) { if (widget) widget->events |= (guint)events; }
+void gtk_widget_set_events(GtkWidget *widget, gint events) { if (widget) widget->events = (guint)events; }
 void gtk_widget_realize(GtkWidget *widget) {
     if (!widget) return;
     GtkWidget *top = okgtk_window_of(widget);
@@ -4524,23 +4552,29 @@ void gtk_widget_realize(GtkWidget *widget) {
         okgtk_realize_tree(widget, root->uictx);
     }
 }
-void gtk_widget_set_opacity(GtkWidget *widget, gdouble opacity) { (void)widget; (void)opacity; }
+void gtk_widget_set_opacity(GtkWidget *widget, gdouble opacity) {
+    if (!widget) return;
+    if (opacity < 0.0) opacity = 0.0;
+    if (opacity > 1.0) opacity = 1.0;
+    widget->opacity = opacity;
+    okgtk_request_redraw(widget);
+}
 void gtk_widget_get_allocation(GtkWidget *widget, void *allocation) {
     if (!allocation) return;
     int *a = (int *)allocation;
     if (widget) { a[0] = widget->alloc_x; a[1] = widget->alloc_y; a[2] = widget->alloc_w; a[3] = widget->alloc_h; }
 }
-void gtk_widget_set_app_paintable(GtkWidget *widget, gboolean app_paintable) { (void)widget; (void)app_paintable; }
-void gtk_widget_set_no_show_all(GtkWidget *widget, gboolean no_show_all) { (void)widget; (void)no_show_all; }
-void gtk_widget_set_has_window(GtkWidget *widget, gboolean has_window) { (void)widget; (void)has_window; }
-void gtk_widget_set_realized(GtkWidget *widget, gboolean realized) { (void)widget; (void)realized; }
+void gtk_widget_set_app_paintable(GtkWidget *widget, gboolean app_paintable) { if (widget) widget->app_paintable = app_paintable ? 1 : 0; }
+void gtk_widget_set_no_show_all(GtkWidget *widget, gboolean no_show_all) { if (widget) widget->no_show_all = no_show_all ? 1 : 0; }
+void gtk_widget_set_has_window(GtkWidget *widget, gboolean has_window) { if (widget) widget->has_window = has_window ? 1 : 0; }
+void gtk_widget_set_realized(GtkWidget *widget, gboolean realized) { if (widget) widget->realized = realized ? 1 : 0; }
 void gtk_widget_set_parent_window(GtkWidget *widget, gpointer parent_window) { (void)widget; (void)parent_window; }
-void gtk_widget_set_double_buffered(GtkWidget *widget, gboolean double_buffered) { (void)widget; (void)double_buffered; }
+void gtk_widget_set_double_buffered(GtkWidget *widget, gboolean double_buffered) { if (widget) widget->double_buffered = double_buffered ? 1 : 0; }
 void gtk_widget_override_background_color(GtkWidget *widget, guint state, const GdkRGBA *color) { (void)widget; (void)state; (void)color; }
 void gtk_widget_override_color(GtkWidget *widget, guint state, const GdkRGBA *color) { (void)widget; (void)state; (void)color; }
 void gtk_widget_override_font(GtkWidget *widget, const PangoFontDescription *font_desc) { (void)widget; (void)font_desc; }
 void gtk_widget_hide_on_delete(GtkWidget *widget) { (void)widget; }
-void gtk_widget_set_direction(GtkWidget *widget, gint dir) { (void)widget; (void)dir; }
+void gtk_widget_set_direction(GtkWidget *widget, gint dir) { if (widget) widget->direction = dir; }
 gint gtk_widget_get_allocated_width(GtkWidget *widget) { return widget ? widget->alloc_w : 0; }
 gint gtk_widget_get_allocated_height(GtkWidget *widget) { return widget ? widget->alloc_h : 0; }
 void gtk_widget_get_preferred_width(GtkWidget *widget, gint *minimal_width, gint *natural_width) {
@@ -10364,3 +10398,328 @@ void gtk_window_set_icon_from_file(GtkWindow *window, const gchar *filename, GEr
 }
 void gtk_window_set_default_icon_name(const gchar *name) { (void)name; }
 void gtk_window_set_auto_startup_notification(gboolean setting) { (void)setting; }
+
+/* ------------------------------------------------------------------ */
+/* Round 9: GtkWidget state & utility APIs                             */
+/* ------------------------------------------------------------------ */
+static GtkTextDirection g_widget_default_direction = GTK_TEXT_DIR_LTR;
+static int g_widget_composite_depth = 0;
+
+GType gtk_widget_get_type(void) { return GTK_TYPE_WIDGET; }
+GType gtk_requisition_get_type(void) { return 2201; }
+GtkRequisition *gtk_requisition_new(void) { return g_malloc0(sizeof(GtkRequisition)); }
+GtkRequisition *gtk_requisition_copy(const GtkRequisition *r) {
+    GtkRequisition *cp = g_malloc0(sizeof(GtkRequisition));
+    if (r) *cp = *r;
+    return cp;
+}
+void gtk_requisition_free(GtkRequisition *r) { g_free(r); }
+GtkWidget *gtk_widget_new(GType type, const gchar *first_property_name, ...) {
+    va_list ap;
+    va_start(ap, first_property_name);
+    gpointer obj = okgtk_object_new(type, first_property_name, ap);
+    va_end(ap);
+    return (GtkWidget *)obj;
+}
+GtkAlign gtk_widget_get_halign(GtkWidget *w) { return w ? w->halign : GTK_ALIGN_FILL; }
+GtkAlign gtk_widget_get_valign(GtkWidget *w) { return w ? w->valign : GTK_ALIGN_FILL; }
+gboolean gtk_widget_get_hexpand(GtkWidget *w) { return w && w->hexpand ? TRUE : FALSE; }
+gboolean gtk_widget_get_vexpand(GtkWidget *w) { return w && w->vexpand ? TRUE : FALSE; }
+gboolean gtk_widget_get_hexpand_set(GtkWidget *w) { return w && w->hexpand_set ? TRUE : FALSE; }
+gboolean gtk_widget_get_vexpand_set(GtkWidget *w) { return w && w->vexpand_set ? TRUE : FALSE; }
+void gtk_widget_set_hexpand_set(GtkWidget *w, gboolean set) { if (w) w->hexpand_set = set ? 1 : 0; }
+void gtk_widget_set_vexpand_set(GtkWidget *w, gboolean set) { if (w) w->vexpand_set = set ? 1 : 0; }
+gint gtk_widget_get_margin_start(GtkWidget *w) { return w ? w->margin_start : 0; }
+gint gtk_widget_get_margin_end(GtkWidget *w) { return w ? w->margin_end : 0; }
+gint gtk_widget_get_margin_top(GtkWidget *w) { return w ? w->margin_top : 0; }
+gint gtk_widget_get_margin_bottom(GtkWidget *w) { return w ? w->margin_bottom : 0; }
+gint gtk_widget_get_margin_left(GtkWidget *w) { return w ? w->margin_start : 0; }
+gint gtk_widget_get_margin_right(GtkWidget *w) { return w ? w->margin_end : 0; }
+gdouble gtk_widget_get_opacity(GtkWidget *w) { return w ? w->opacity : 0.0; }
+const gchar *gtk_widget_get_name(GtkWidget *w) { return (w && w->widget_name) ? w->widget_name : "GtkWidget"; }
+void gtk_widget_set_tooltip_markup(GtkWidget *w, const gchar *markup) {
+    if (!w) return;
+    set_string(&w->tooltip_markup, markup);
+    g_free(w->tooltip_text); w->tooltip_text = NULL;
+    w->has_tooltip = markup && markup[0] ? 1 : 0;
+}
+const gchar *gtk_widget_get_tooltip_text(GtkWidget *w) { return w ? w->tooltip_text : NULL; }
+const gchar *gtk_widget_get_tooltip_markup(GtkWidget *w) { return w ? w->tooltip_markup : NULL; }
+gboolean gtk_widget_get_has_tooltip(GtkWidget *w) { return w && w->has_tooltip ? TRUE : FALSE; }
+void gtk_widget_set_has_tooltip(GtkWidget *w, gboolean has_tooltip) { if (w) w->has_tooltip = has_tooltip ? 1 : 0; }
+GtkWindow *gtk_widget_get_tooltip_window(GtkWidget *w) { return (w && w->tooltip_window) ? (GtkWindow *)w->tooltip_window : NULL; }
+void gtk_widget_set_tooltip_window(GtkWidget *w, GtkWindow *custom_window) { if (w) w->tooltip_window = (GtkWidget *)custom_window; }
+void gtk_widget_trigger_tooltip_query(GtkWidget *w) { (void)w; }
+gboolean gtk_widget_get_child_visible(GtkWidget *w) { return w && w->child_visible ? TRUE : FALSE; }
+void gtk_widget_set_child_visible(GtkWidget *w, gboolean is_visible) {
+    if (!w) return;
+    w->child_visible = is_visible ? 1 : 0;
+    okgtk_request_redraw(w);
+}
+gboolean gtk_widget_get_no_show_all(GtkWidget *w) { return w && w->no_show_all ? TRUE : FALSE; }
+gboolean gtk_widget_get_can_default(GtkWidget *w) { return w && w->can_default ? TRUE : FALSE; }
+gboolean gtk_widget_get_receives_default(GtkWidget *w) { return w && w->receives_default ? TRUE : FALSE; }
+void gtk_widget_set_receives_default(GtkWidget *w, gboolean receives_default) { if (w) w->receives_default = receives_default ? 1 : 0; }
+gboolean gtk_widget_has_default(GtkWidget *w) {
+    if (!w) return FALSE;
+    GtkWidget *top = okgtk_window_of(w);
+    return top && top->default_widget == w;
+}
+gboolean gtk_widget_get_app_paintable(GtkWidget *w) { return w && w->app_paintable ? TRUE : FALSE; }
+gboolean gtk_widget_get_focus_on_click(GtkWidget *w) { return w && w->focus_on_click ? TRUE : FALSE; }
+GtkTextDirection gtk_widget_get_default_direction(void) { return g_widget_default_direction; }
+void gtk_widget_set_default_direction(GtkTextDirection dir) { g_widget_default_direction = dir; }
+GtkTextDirection gtk_widget_get_direction(GtkWidget *w) {
+    if (w && w->direction) return (GtkTextDirection)w->direction;
+    return g_widget_default_direction ? g_widget_default_direction : GTK_TEXT_DIR_LTR;
+}
+GtkStateFlags gtk_widget_get_state_flags(GtkWidget *w) {
+    if (!w) return GTK_STATE_FLAG_NORMAL;
+    guint f = w->state_flags;
+    if (!w->sensitive) f |= GTK_STATE_FLAG_INSENSITIVE;
+    if (w->okw && w->okw->focused) f |= GTK_STATE_FLAG_FOCUSED;
+    return (GtkStateFlags)f;
+}
+void gtk_widget_set_state_flags(GtkWidget *w, GtkStateFlags flags, gboolean clear) {
+    if (!w) return;
+    if (clear) w->state_flags = (guint)flags;
+    else w->state_flags |= (guint)flags;
+    if (w->state_flags & GTK_STATE_FLAG_INSENSITIVE) {
+        w->sensitive = 0;
+    } else if (!(w->state_flags & GTK_STATE_FLAG_INSENSITIVE)) {
+        w->sensitive = 1;
+    }
+    okgtk_request_redraw(w);
+}
+void gtk_widget_unset_state_flags(GtkWidget *w, GtkStateFlags flags) {
+    if (!w) return;
+    w->state_flags &= ~(guint)flags;
+    if (!(w->state_flags & GTK_STATE_FLAG_INSENSITIVE)) w->sensitive = 1;
+    okgtk_request_redraw(w);
+}
+GtkStateType gtk_widget_get_state(GtkWidget *w) {
+    GtkStateFlags f = gtk_widget_get_state_flags(w);
+    if (f & GTK_STATE_FLAG_INSENSITIVE) return GTK_STATE_INSENSITIVE;
+    if (f & GTK_STATE_FLAG_INCONSISTENT) return GTK_STATE_INCONSISTENT;
+    if (f & GTK_STATE_FLAG_SELECTED) return GTK_STATE_SELECTED;
+    if (f & GTK_STATE_FLAG_ACTIVE) return GTK_STATE_ACTIVE;
+    if (f & GTK_STATE_FLAG_PRELIGHT) return GTK_STATE_PRELIGHT;
+    if (f & GTK_STATE_FLAG_FOCUSED) return GTK_STATE_FOCUSED;
+    return GTK_STATE_NORMAL;
+}
+void gtk_widget_set_state(GtkWidget *w, GtkStateType state) {
+    if (!w) return;
+    guint f = 0;
+    switch (state) {
+        case GTK_STATE_ACTIVE: f = GTK_STATE_FLAG_ACTIVE; break;
+        case GTK_STATE_PRELIGHT: f = GTK_STATE_FLAG_PRELIGHT; break;
+        case GTK_STATE_SELECTED: f = GTK_STATE_FLAG_SELECTED; break;
+        case GTK_STATE_INSENSITIVE: f = GTK_STATE_FLAG_INSENSITIVE; break;
+        case GTK_STATE_INCONSISTENT: f = GTK_STATE_FLAG_INCONSISTENT; break;
+        case GTK_STATE_FOCUSED: f = GTK_STATE_FLAG_FOCUSED; break;
+        default: f = 0; break;
+    }
+    gtk_widget_set_state_flags(w, (GtkStateFlags)f, TRUE);
+}
+gint gtk_widget_get_events(GtkWidget *w) { return w ? (gint)w->events : 0; }
+GdkEventMask gtk_widget_get_device_events(GtkWidget *w, GdkDevice *d) { (void)d; return w ? (GdkEventMask)w->device_events : 0; }
+void gtk_widget_set_device_events(GtkWidget *w, GdkDevice *d, GdkEventMask events) { (void)d; if (w) w->device_events = (int)events; }
+void gtk_widget_add_device_events(GtkWidget *w, GdkDevice *d, GdkEventMask events) { (void)d; if (w) w->device_events |= (int)events; }
+gboolean gtk_widget_get_device_enabled(GtkWidget *w, GdkDevice *d) { (void)d; return w && w->device_enabled ? TRUE : FALSE; }
+void gtk_widget_set_device_enabled(GtkWidget *w, GdkDevice *d, gboolean enabled) { (void)d; if (w) w->device_enabled = enabled ? 1 : 0; }
+gboolean gtk_widget_get_realized(GtkWidget *w) {
+    if (!w) return FALSE;
+    return (w->realized || w->okw != NULL || (is_toplevel(w) && w->shown)) ? TRUE : FALSE;
+}
+gboolean gtk_widget_get_mapped(GtkWidget *w) { return w && (w->mapped || (w->visible && w->okw)) ? TRUE : FALSE; }
+void gtk_widget_set_mapped(GtkWidget *w, gboolean mapped) { if (w) w->mapped = mapped ? 1 : 0; }
+gboolean gtk_widget_is_drawable(GtkWidget *w) { return gtk_widget_get_mapped(w) && gtk_widget_get_realized(w); }
+gboolean gtk_widget_is_toplevel(GtkWidget *w) { return w && is_toplevel(w); }
+gboolean gtk_widget_is_composited(GtkWidget *w) { (void)w; return FALSE; }
+gboolean gtk_widget_in_destruction(GtkWidget *w) { return w && w->closed ? TRUE : FALSE; }
+gboolean gtk_widget_get_support_multidevice(GtkWidget *w) { return w && w->support_multidevice ? TRUE : FALSE; }
+void gtk_widget_set_support_multidevice(GtkWidget *w, gboolean s) { if (w) w->support_multidevice = s ? 1 : 0; }
+gboolean gtk_widget_get_double_buffered(GtkWidget *w) { return w && w->double_buffered ? TRUE : FALSE; }
+gboolean gtk_widget_get_has_window(GtkWidget *w) { return w && w->has_window ? TRUE : FALSE; }
+gboolean gtk_widget_get_redraw_on_allocate(GtkWidget *w) { return w && w->redraw_on_allocate ? TRUE : FALSE; }
+void gtk_widget_set_redraw_on_allocate(GtkWidget *w, gboolean redraw) { if (w) w->redraw_on_allocate = redraw ? 1 : 0; }
+void gtk_widget_map(GtkWidget *w) {
+    if (!w) return;
+    w->visible = 1;
+    w->mapped = 1;
+    w->realized = 1;
+    gtk_widget_show(w);
+}
+void gtk_widget_unmap(GtkWidget *w) { if (w) { w->mapped = 0; gtk_widget_hide(w); } }
+void gtk_widget_unrealize(GtkWidget *w) { if (w) { w->realized = 0; w->mapped = 0; } }
+gint gtk_widget_get_scale_factor(GtkWidget *w) { (void)w; return 1; }
+static int g_widget_display_dummy = 0;
+GdkDisplay *gtk_widget_get_display(GtkWidget *w) {
+    if (w && w->uictx) return gtk_clipboard_get_display(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD));
+    return (GdkDisplay *)&g_widget_display_dummy;
+}
+GdkScreen *gtk_widget_get_screen(GtkWidget *w) { (void)w; return (GdkScreen *)&g_widget_display_dummy; }
+GtkSettings *gtk_widget_get_settings(GtkWidget *w) { (void)w; return NULL; }
+GdkVisual *gtk_widget_get_visual(GtkWidget *w) { (void)w; return NULL; }
+void gtk_widget_set_visual(GtkWidget *w, GdkVisual *visual) { (void)w; (void)visual; }
+gboolean gtk_widget_has_screen(GtkWidget *w) { return w != NULL; }
+GdkWindow *gtk_widget_get_parent_window(GtkWidget *w) { (void)w; return NULL; }
+GdkWindow *gtk_widget_get_root_window(GtkWidget *w) { (void)w; return NULL; }
+void gtk_widget_set_window(GtkWidget *w, GdkWindow *window) { (void)w; (void)window; }
+GtkClipboard *gtk_widget_get_clipboard(GtkWidget *w, GdkAtom selection) { (void)w; return gtk_clipboard_get(selection); }
+GdkFrameClock *gtk_widget_get_frame_clock(GtkWidget *w) { (void)w; return NULL; }
+GdkModifierType gtk_widget_get_modifier_mask(GtkWidget *w, GdkModifierTypeIntent intent) { (void)w; (void)intent; return 0; }
+void gtk_widget_get_pointer(GtkWidget *w, gint *x, gint *y) { (void)w; if (x) *x = 0; if (y) *y = 0; }
+gboolean gtk_widget_get_preferred_size(GtkWidget *w, GtkRequisition *minimum_size, GtkRequisition *natural_size) {
+    if (!w) return FALSE;
+    okgtk_measure(w);
+    if (minimum_size) { minimum_size->width = w->natural_w; minimum_size->height = w->natural_h; }
+    if (natural_size) { natural_size->width = w->natural_w; natural_size->height = w->natural_h; }
+    return TRUE;
+}
+void gtk_widget_get_preferred_width_for_height(GtkWidget *w, gint height, gint *minimum_width, gint *natural_width) {
+    (void)height;
+    gtk_widget_get_preferred_width(w, minimum_width, natural_width);
+}
+void gtk_widget_get_preferred_height_for_width(GtkWidget *w, gint width, gint *minimum_height, gint *natural_height) {
+    (void)width;
+    gtk_widget_get_preferred_height(w, minimum_height, natural_height);
+}
+void gtk_widget_get_preferred_height_and_baseline_for_width(GtkWidget *w, gint width, gint *minimum_height,
+                                                            gint *natural_height, gint *minimum_baseline, gint *natural_baseline) {
+    (void)width;
+    gtk_widget_get_preferred_height(w, minimum_height, natural_height);
+    if (minimum_baseline) *minimum_baseline = -1;
+    if (natural_baseline) *natural_baseline = -1;
+}
+GtkSizeRequestMode gtk_widget_get_request_mode(GtkWidget *w) { (void)w; return GTK_SIZE_REQUEST_CONSTANT_SIZE; }
+void gtk_widget_get_child_requisition(GtkWidget *w, GtkRequisition *r) {
+    if (!r) return;
+    if (!w) { r->width = r->height = 0; return; }
+    okgtk_measure(w);
+    r->width = w->natural_w; r->height = w->natural_h;
+}
+void gtk_widget_size_request(GtkWidget *w, GtkRequisition *r) { gtk_widget_get_child_requisition(w, r); }
+gint gtk_widget_get_allocated_baseline(GtkWidget *w) { return w ? w->allocated_baseline : -1; }
+void gtk_widget_get_allocated_size(GtkWidget *w, GtkAllocation *allocation, gint *baseline) {
+    if (allocation) {
+        if (w) { allocation->x = w->alloc_x; allocation->y = w->alloc_y; allocation->width = w->alloc_w; allocation->height = w->alloc_h; }
+        else { allocation->x = allocation->y = allocation->width = allocation->height = 0; }
+    }
+    if (baseline) *baseline = w ? (w->allocated_baseline ? w->allocated_baseline : -1) : -1;
+}
+void gtk_widget_set_allocation(GtkWidget *w, const GtkAllocation *a) {
+    if (!w || !a) return;
+    w->alloc_x = a->x; w->alloc_y = a->y; w->alloc_w = a->width; w->alloc_h = a->height;
+}
+void gtk_widget_get_clip(GtkWidget *w, GdkRectangle *clip) {
+    if (!clip) return;
+    if (w && w->has_clip) *clip = w->clip_rect;
+    else if (w) { clip->x = w->alloc_x; clip->y = w->alloc_y; clip->width = w->alloc_w; clip->height = w->alloc_h; }
+    else { clip->x = clip->y = clip->width = clip->height = 0; }
+}
+void gtk_widget_set_clip(GtkWidget *w, const GdkRectangle *clip) {
+    if (!w) return;
+    if (clip) { w->clip_rect = *clip; w->has_clip = 1; }
+    else w->has_clip = 0;
+}
+gboolean gtk_widget_intersect(GtkWidget *w, const GdkRectangle *area, GdkRectangle *intersection) {
+    if (!w || !area) return FALSE;
+    GdkRectangle r = { w->alloc_x, w->alloc_y, w->alloc_w, w->alloc_h };
+    gint x1 = r.x > area->x ? r.x : area->x;
+    gint y1 = r.y > area->y ? r.y : area->y;
+    gint x2 = (r.x + r.width) < (area->x + area->width) ? (r.x + r.width) : (area->x + area->width);
+    gint y2 = (r.y + r.height) < (area->y + area->height) ? (r.y + r.height) : (area->y + area->height);
+    if (x1 >= x2 || y1 >= y2) return FALSE;
+    if (intersection) { intersection->x = x1; intersection->y = y1; intersection->width = x2 - x1; intersection->height = y2 - y1; }
+    return TRUE;
+}
+static void widget_abs_origin(GtkWidget *w, gdouble *ax, gdouble *ay) {
+    gdouble x = 0, y = 0;
+    for (GtkWidget *cur = w; cur; cur = cur->parent) { x += cur->alloc_x; y += cur->alloc_y; }
+    *ax = x; *ay = y;
+}
+gboolean gtk_widget_translate_coordinates(GtkWidget *src, GtkWidget *dest, gdouble src_x, gdouble src_y,
+                                          gdouble *dest_x, gdouble *dest_y) {
+    if (!src) return FALSE;
+    gdouble sx, sy, dx = 0, dy = 0;
+    widget_abs_origin(src, &sx, &sy);
+    if (dest) widget_abs_origin(dest, &dx, &dy);
+    if (dest_x) *dest_x = sx + src_x - dx;
+    if (dest_y) *dest_y = sy + src_y - dy;
+    return TRUE;
+}
+gboolean gtk_widget_is_ancestor(GtkWidget *w, GtkWidget *ancestor) {
+    if (!w || !ancestor) return FALSE;
+    for (GtkWidget *cur = w->parent; cur; cur = cur->parent) if (cur == ancestor) return TRUE;
+    return FALSE;
+}
+void gtk_widget_queue_draw_area(GtkWidget *w, gint x, gint y, gint width, gint height) {
+    (void)x; (void)y; (void)width; (void)height;
+    okgtk_request_redraw(w);
+}
+void gtk_widget_queue_draw_region(GtkWidget *w, const cairo_region_t *region) { (void)region; okgtk_request_redraw(w); }
+void gtk_widget_queue_allocate(GtkWidget *w) { okgtk_request_redraw(w); }
+void gtk_widget_queue_resize_no_redraw(GtkWidget *w) { (void)w; }
+void gtk_widget_queue_compute_expand(GtkWidget *w) { (void)w; }
+void gtk_widget_freeze_child_notify(GtkWidget *w) { (void)w; }
+void gtk_widget_thaw_child_notify(GtkWidget *w) { (void)w; }
+void gtk_widget_child_notify(GtkWidget *w, const gchar *child_property) { (void)w; (void)child_property; }
+gboolean gtk_widget_activate(GtkWidget *w) {
+    if (!w || !w->sensitive || !w->visible) return FALSE;
+    if (w->kind == OKGTK_KIND_BUTTON || w->kind == OKGTK_KIND_TOGGLE_BUTTON ||
+        w->kind == OKGTK_KIND_CHECK_BUTTON || w->kind == OKGTK_KIND_RADIO_BUTTON) {
+        gtk_button_clicked((GtkButton *)w);
+        return TRUE;
+    }
+    okgtk_emit_void((GObject *)w, "activate");
+    return TRUE;
+}
+gboolean gtk_widget_can_activate_accel(GtkWidget *w, guint signal_id) { (void)signal_id; return w && w->sensitive && w->visible ? TRUE : FALSE; }
+gboolean gtk_widget_child_focus(GtkWidget *w, GtkDirectionType direction) { (void)w; (void)direction; return FALSE; }
+gboolean gtk_widget_keynav_failed(GtkWidget *w, GtkDirectionType direction) { (void)w; (void)direction; return FALSE; }
+gboolean gtk_widget_mnemonic_activate(GtkWidget *w, gboolean group_cycling) {
+    (void)group_cycling;
+    return gtk_widget_activate(w);
+}
+void gtk_widget_error_bell(GtkWidget *w) { (void)w; }
+gboolean gtk_widget_has_focus(GtkWidget *w) { return w && w->okw && w->okw->focused ? TRUE : FALSE; }
+gboolean gtk_widget_is_focus(GtkWidget *w) { return gtk_widget_has_focus(w); }
+gboolean gtk_widget_has_grab(GtkWidget *w) { (void)w; return FALSE; }
+gboolean gtk_widget_has_visible_focus(GtkWidget *w) { return gtk_widget_has_focus(w); }
+gboolean gtk_widget_event(GtkWidget *w, GdkEvent *event) { (void)w; (void)event; return FALSE; }
+gboolean gtk_widget_send_expose(GtkWidget *w, GdkEvent *event) { (void)event; okgtk_request_redraw(w); return FALSE; }
+gboolean gtk_widget_send_focus_change(GtkWidget *w, GdkEvent *event) { (void)w; (void)event; return FALSE; }
+void gtk_widget_destroyed(GtkWidget *w, GtkWidget **widget_pointer) {
+    if (widget_pointer && *widget_pointer == w) *widget_pointer = NULL;
+}
+PangoContext *gtk_widget_create_pango_context(GtkWidget *w) { (void)w; return NULL; }
+PangoLayout *gtk_widget_create_pango_layout(GtkWidget *w, const gchar *text) { (void)w; (void)text; return NULL; }
+PangoContext *gtk_widget_get_pango_context(GtkWidget *w) { (void)w; return NULL; }
+PangoFontMap *gtk_widget_get_font_map(GtkWidget *w) { (void)w; return NULL; }
+void gtk_widget_set_font_map(GtkWidget *w, PangoFontMap *font_map) { (void)w; (void)font_map; }
+GtkWidgetPath *gtk_widget_get_path(GtkWidget *w) { (void)w; return NULL; }
+void gtk_widget_reset_style(GtkWidget *w) { (void)w; }
+void gtk_widget_style_get_property(GtkWidget *w, const gchar *property, GValue *value) { (void)w; (void)property; (void)value; }
+void gtk_widget_style_get_valist(GtkWidget *w, const gchar *first_property_name, va_list var_args) {
+    (void)w; (void)first_property_name; (void)var_args;
+}
+void gtk_widget_style_get(GtkWidget *w, const gchar *first_property_name, ...) { (void)w; (void)first_property_name; }
+void gtk_widget_override_cursor(GtkWidget *w, GdkCursor *cursor, GdkCursor *secondary) { (void)w; (void)cursor; (void)secondary; }
+void gtk_widget_override_symbolic_color(GtkWidget *w, const gchar *name, const GdkRGBA *color) { (void)w; (void)name; (void)color; }
+void gtk_widget_set_accel_path(GtkWidget *w, const gchar *path, GtkAccelGroup *group) { (void)w; (void)path; (void)group; }
+void gtk_widget_register_window(GtkWidget *w, GdkWindow *window) { (void)w; (void)window; }
+void gtk_widget_unregister_window(GtkWidget *w, GdkWindow *window) { (void)w; (void)window; }
+void gtk_widget_input_shape_combine_region(GtkWidget *w, const cairo_region_t *region) { (void)w; (void)region; }
+void gtk_widget_shape_combine_region(GtkWidget *w, const cairo_region_t *region) { (void)w; (void)region; }
+GtkWidget *gtk_widget_render_icon_pixbuf(GtkWidget *w, const gchar *stock_id, GtkIconSize size) {
+    (void)w; (void)stock_id; (void)size;
+    return NULL;
+}
+void gtk_widget_push_composite_child(void) { g_widget_composite_depth++; }
+void gtk_widget_pop_composite_child(void) { if (g_widget_composite_depth > 0) g_widget_composite_depth--; }
+gchar *gtk_widget_get_composite_name(GtkWidget *w) {
+    if (!w) return NULL;
+    return g_strdup(g_widget_composite_depth > 0 ? gtk_widget_get_name(w) : gtk_widget_get_name(w));
+}
+void gtk_widget_set_composite_name(GtkWidget *w, const gchar *name) { gtk_widget_set_name(w, name); }

@@ -232,7 +232,27 @@ struct _GtkWidget {
     int can_focus;
     int hexpand, vexpand;
     GtkAlign halign, valign;
+    int hexpand_set, vexpand_set;
     int margin_start, margin_end, margin_top, margin_bottom;
+    /* Round 9: widget state / utility properties */
+    char *widget_name;
+    char *tooltip_text, *tooltip_markup;
+    GtkWidget *tooltip_window;
+    double opacity;
+    guint state_flags;
+    guint events;
+    GdkRectangle clip_rect;
+    int has_clip;
+    int child_visible;
+    int no_show_all;
+    int can_default, receives_default, app_paintable, focus_on_click;
+    int has_window, double_buffered, mapped, support_multidevice, redraw_on_allocate;
+    int has_tooltip;
+    int direction;              /* 0 none/inherit, 1 ltr, 2 rtl */
+    int allocated_baseline;
+    GtkWidget *default_widget;  /* cached owner window default */
+    int device_events;
+    int device_enabled;
     int width_req, height_req; /* -1 = unset */
     int alloc_x, alloc_y, alloc_w, alloc_h;
     int natural_w, natural_h;

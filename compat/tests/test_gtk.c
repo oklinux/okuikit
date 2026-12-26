@@ -2320,6 +2320,236 @@ static void test_round8_headless(void) {
           gtk_target_entry_get_type() == G_TYPE_GTK_TARGET_ENTRY, "clipboard GType tags");
 }
 
+
+static int r9_clicks = 0;
+static void r9_on_click(GtkButton *b, gpointer d) { (void)b; (void)d; r9_clicks++; }
+
+static void test_round9_headless(void) {
+    /* requisition helpers */
+    GtkRequisition *rq = gtk_requisition_new();
+    rq->width = 123; rq->height = 45;
+    GtkRequisition *rc = gtk_requisition_copy(rq);
+    CHECK(rc && rc->width == 123 && rc->height == 45 && rc != rq, "requisition new/copy");
+    gtk_requisition_free(rq); gtk_requisition_free(rc);
+    CHECK(gtk_widget_get_type() == GTK_TYPE_WIDGET && gtk_requisition_get_type() != 0, "widget/requisition GTypes");
+
+    /* basic property getters */
+    GtkWidget *l = gtk_label_new("Round9");
+    CHECK(strcmp(gtk_widget_get_name(l), "GtkWidget") == 0, "default widget name");
+    gtk_widget_set_name(l, "named-label");
+    CHECK(strcmp(gtk_widget_get_name(l), "named-label") == 0, "widget set/get name");
+    CHECK(gtk_widget_get_halign(l) == GTK_ALIGN_FILL && gtk_widget_get_valign(l) == GTK_ALIGN_FILL, "default align getters");
+    gtk_widget_set_halign(l, GTK_ALIGN_CENTER); gtk_widget_set_valign(l, GTK_ALIGN_END);
+    CHECK(gtk_widget_get_halign(l) == GTK_ALIGN_CENTER && gtk_widget_get_valign(l) == GTK_ALIGN_END, "align getters after set");
+    gtk_widget_set_hexpand(l, TRUE); gtk_widget_set_vexpand(l, TRUE);
+    gtk_widget_set_hexpand_set(l, TRUE); gtk_widget_set_vexpand_set(l, TRUE);
+    CHECK(gtk_widget_get_hexpand(l) && gtk_widget_get_vexpand(l) && gtk_widget_get_hexpand_set(l) && gtk_widget_get_vexpand_set(l), "expand flags roundtrip");
+    gtk_widget_set_margin_start(l, 3); gtk_widget_set_margin_end(l, 4);
+    gtk_widget_set_margin_top(l, 5); gtk_widget_set_margin_bottom(l, 6);
+    CHECK(gtk_widget_get_margin_start(l) == 3 && gtk_widget_get_margin_left(l) == 3 &&
+          gtk_widget_get_margin_end(l) == 4 && gtk_widget_get_margin_right(l) == 4 &&
+          gtk_widget_get_margin_top(l) == 5 && gtk_widget_get_margin_bottom(l) == 6, "margin getters");
+    CHECK(gtk_widget_get_opacity(l) == 1.0, "default opacity 1.0");
+    gtk_widget_set_opacity(l, 0.5); CHECK(gtk_widget_get_opacity(l) == 0.5, "opacity set 0.5");
+    gtk_widget_set_opacity(l, 2.0); CHECK(gtk_widget_get_opacity(l) == 1.0, "opacity clamp high");
+    gtk_widget_set_opacity(l, -1.0); CHECK(gtk_widget_get_opacity(l) == 0.0, "opacity clamp low");
+    gtk_widget_set_opacity(l, 1.0);
+    /* tooltips */
+    gtk_widget_set_tooltip_text(l, "提示文本");
+    CHECK(gtk_widget_get_has_tooltip(l) && strcmp(gtk_widget_get_tooltip_text(l), "提示文本") == 0 &&
+          gtk_widget_get_tooltip_markup(l) == NULL, "tooltip text set");
+    gtk_widget_set_tooltip_markup(l, "<b>标记</b>");
+    CHECK(strcmp(gtk_widget_get_tooltip_markup(l), "<b>标记</b>") == 0 && gtk_widget_get_tooltip_text(l) == NULL, "tooltip markup replaces text");
+    gtk_widget_set_tooltip_text(l, "");
+    CHECK(!gtk_widget_get_has_tooltip(l), "empty tooltip clears has_tooltip");
+    gtk_widget_set_has_tooltip(l, TRUE); CHECK(gtk_widget_get_has_tooltip(l), "set_has_tooltip");
+    GtkWidget *tw = gtk_label_new("tw");
+    gtk_widget_set_tooltip_window(l, GTK_WINDOW(tw));
+    CHECK(gtk_widget_get_tooltip_window(l) == GTK_WINDOW(tw), "tooltip window roundtrip");
+    gtk_widget_set_tooltip_window(l, NULL);
+    gtk_widget_trigger_tooltip_query(l);
+    /* size/allocation */
+    GtkRequisition minr = {0,0}, natr = {0,0};
+    CHECK(gtk_widget_get_preferred_size(l, &minr, &natr) && natr.width > 0 && natr.height > 0 &&
+          minr.width == natr.width, "preferred size fills requisitions");
+    GtkRequisition childr = {0,0};
+    gtk_widget_get_child_requisition(l, &childr);
+    CHECK(childr.width == natr.width && childr.height == natr.height, "child requisition matches measure");
+    gint mw = 0, nw = 0, mh = 0, nh = 0, mb = -2, nb = -2;
+    gtk_widget_get_preferred_width_for_height(l, 50, &mw, &nw);
+    gtk_widget_get_preferred_height_for_width(l, 60, &mh, &nh);
+    gtk_widget_get_preferred_height_and_baseline_for_width(l, 60, &mh, &nh, &mb, &nb);
+    CHECK(mw == natr.width && nw == natr.width && nh == natr.height && mb == -1 && nb == -1, "preferred for width/height");
+    CHECK(gtk_widget_get_request_mode(l) == GTK_SIZE_REQUEST_CONSTANT_SIZE, "request mode constant");
+    GtkAllocation al = { 5, 6, 70, 30 };
+    gtk_widget_set_allocation(l, &al);
+    GtkAllocation got_al = {0,0,0,0}; gint baseline = 99;
+    gtk_widget_get_allocated_size(l, &got_al, &baseline);
+    CHECK(got_al.x == 5 && got_al.y == 6 && got_al.width == 70 && got_al.height == 30 &&
+          gtk_widget_get_allocated_width(l) == 70 && gtk_widget_get_allocated_height(l) == 30, "set/get allocation");
+    CHECK(baseline == -1 && gtk_widget_get_allocated_baseline(l) == 0, "allocated baseline sentinel");
+    GdkRectangle clip = {0,0,0,0};
+    gtk_widget_get_clip(l, &clip);
+    CHECK(clip.x == 5 && clip.y == 6 && clip.width == 70 && clip.height == 30, "default clip equals allocation");
+    GdkRectangle custom_clip = { 7, 8, 20, 9 };
+    gtk_widget_set_clip(l, &custom_clip);
+    gtk_widget_get_clip(l, &clip);
+    CHECK(clip.x == 7 && clip.width == 20, "custom clip roundtrip");
+    gtk_widget_set_clip(l, NULL);
+    GdkRectangle area = { 0, 0, 10, 10 }, inter = {0,0,0,0};
+    CHECK(gtk_widget_intersect(l, &area, &inter) && inter.x == 5 && inter.y == 6 && inter.width == 5 && inter.height == 4, "widget intersect");
+    GdkRectangle far = { 200, 200, 10, 10 };
+    CHECK(!gtk_widget_intersect(l, &far, &inter), "widget intersect disjoint");
+    /* translation and ancestry */
+    GtkWidget *pb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    GtkWidget *ch = gtk_label_new("child");
+    gtk_widget_set_allocation(pb, &(GtkAllocation){ 10, 20, 200, 100 });
+    gtk_widget_set_allocation(ch, &(GtkAllocation){ 5, 7, 40, 20 });
+    gtk_box_pack_start(GTK_BOX(pb), ch, FALSE, FALSE, 0);
+    gdouble ox = 0, oy = 0;
+    CHECK(gtk_widget_translate_coordinates(ch, pb, 1, 2, &ox, &oy) && ox == 6 && oy == 9, "translate child to parent");
+    CHECK(gtk_widget_translate_coordinates(pb, ch, 6, 9, &ox, &oy) && ox == 1 && oy == 2, "translate parent to child");
+    CHECK(gtk_widget_is_ancestor(ch, pb) && !gtk_widget_is_ancestor(pb, ch), "is_ancestor");
+    CHECK(gtk_widget_get_parent(ch) == pb && gtk_widget_get_toplevel(ch) == pb, "parent/toplevel root getter");
+
+    /* show_all respects no_show_all and child_visible */
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    GtkWidget *c1 = gtk_label_new("c1"), *c2 = gtk_label_new("c2"), *c3 = gtk_label_new("c3");
+    gtk_box_pack_start(GTK_BOX(box), c1, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), c2, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), c3, FALSE, FALSE, 0);
+    gtk_widget_set_visible(c1, FALSE); gtk_widget_set_visible(c2, FALSE); gtk_widget_set_visible(c3, FALSE);
+    gtk_widget_set_no_show_all(c1, TRUE);
+    gtk_widget_set_child_visible(c2, FALSE);
+    CHECK(gtk_widget_get_no_show_all(c1) && !gtk_widget_get_child_visible(c2) && gtk_widget_get_child_visible(c3), "no_show_all/child_visible getters");
+    gtk_widget_show_all(box);
+    CHECK(gtk_widget_get_visible(box) && !gtk_widget_get_visible(c1) && !gtk_widget_get_visible(c2) && gtk_widget_get_visible(c3), "show_all skips no_show_all and hidden child");
+    gtk_widget_set_child_visible(c2, TRUE);
+    gtk_widget_show_all(box);
+    CHECK(gtk_widget_get_visible(c2) && !gtk_widget_get_visible(c1), "show_all includes restored child_visible");
+
+    /* defaults / states / direction */
+    GtkWidget *w = gtk_label_new("state");
+    CHECK(!gtk_widget_get_can_default(w) && !gtk_widget_get_receives_default(w) && !gtk_widget_has_default(w), "default flags initially false");
+    gtk_widget_set_can_default(w, TRUE); gtk_widget_set_receives_default(w, TRUE);
+    CHECK(gtk_widget_get_can_default(w) && gtk_widget_get_receives_default(w), "default flags set/get");
+    gtk_widget_set_focus_on_click(w, TRUE); CHECK(gtk_widget_get_focus_on_click(w), "focus_on_click getter");
+    gtk_widget_set_app_paintable(w, TRUE); CHECK(gtk_widget_get_app_paintable(w), "app_paintable getter");
+    gtk_widget_set_has_window(w, TRUE); CHECK(gtk_widget_get_has_window(w), "has_window getter");
+    CHECK(gtk_widget_get_double_buffered(w), "double_buffered default");
+    gtk_widget_set_double_buffered(w, FALSE); CHECK(!gtk_widget_get_double_buffered(w), "double_buffered setter");
+    gtk_widget_set_support_multidevice(w, TRUE); CHECK(gtk_widget_get_support_multidevice(w), "support_multidevice getter");
+    gtk_widget_set_redraw_on_allocate(w, TRUE); CHECK(gtk_widget_get_redraw_on_allocate(w), "redraw_on_allocate getter");
+    /* default widget chain */
+    GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    GtkWidget *dbtn = gtk_button_new_with_label("默认");
+    gtk_container_add(GTK_CONTAINER(win), dbtn);
+    gtk_widget_set_can_default(dbtn, TRUE);
+    gtk_widget_grab_default(dbtn);
+    CHECK(gtk_widget_has_default(dbtn) && gtk_widget_get_can_default(dbtn), "grab_default marks window default");
+    gtk_widget_destroy(win);
+    /* direction */
+    CHECK(gtk_widget_get_default_direction() == GTK_TEXT_DIR_LTR && gtk_widget_get_direction(w) == GTK_TEXT_DIR_LTR, "default direction LTR");
+    gtk_widget_set_default_direction(GTK_TEXT_DIR_RTL);
+    CHECK(gtk_widget_get_default_direction() == GTK_TEXT_DIR_RTL && gtk_widget_get_direction(w) == GTK_TEXT_DIR_RTL, "global direction RTL");
+    gtk_widget_set_direction(w, GTK_TEXT_DIR_LTR);
+    CHECK(gtk_widget_get_direction(w) == GTK_TEXT_DIR_LTR, "per-widget direction overrides");
+    gtk_widget_set_default_direction(GTK_TEXT_DIR_LTR);
+    gtk_widget_set_direction(w, GTK_TEXT_DIR_NONE);
+    /* state flags */
+    CHECK(gtk_widget_get_state(w) == GTK_STATE_NORMAL && gtk_widget_get_state_flags(w) == GTK_STATE_FLAG_NORMAL, "initial state normal");
+    gtk_widget_set_state_flags(w, GTK_STATE_FLAG_PRELIGHT | GTK_STATE_FLAG_SELECTED, FALSE);
+    CHECK(gtk_widget_get_state(w) == GTK_STATE_SELECTED && (gtk_widget_get_state_flags(w) & GTK_STATE_FLAG_PRELIGHT), "state flags OR in");
+    gtk_widget_unset_state_flags(w, GTK_STATE_FLAG_SELECTED);
+    CHECK(gtk_widget_get_state(w) == GTK_STATE_PRELIGHT, "unset state flag reveals remaining");
+    gtk_widget_set_state_flags(w, GTK_STATE_FLAG_INSENSITIVE, FALSE);
+    CHECK(!gtk_widget_get_sensitive(w) && gtk_widget_get_state(w) == GTK_STATE_INSENSITIVE, "INSENSITIVE flag syncs sensitivity");
+    gtk_widget_unset_state_flags(w, GTK_STATE_FLAG_INSENSITIVE);
+    CHECK(gtk_widget_get_sensitive(w), "unset INSENSITIVE restores sensitivity");
+    gtk_widget_set_state(w, GTK_STATE_ACTIVE);
+    CHECK(gtk_widget_get_state(w) == GTK_STATE_ACTIVE && gtk_widget_get_state_flags(w) == GTK_STATE_FLAG_ACTIVE, "set_state ACTIVE replaces flags");
+    gtk_widget_set_state(w, GTK_STATE_NORMAL);
+    gtk_widget_set_sensitive(w, FALSE);
+    CHECK(gtk_widget_get_state(w) == GTK_STATE_INSENSITIVE, "set_sensitive(FALSE) updates state");
+    gtk_widget_set_sensitive(w, TRUE);
+    /* events / devices */
+    gtk_widget_set_events(w, GDK_BUTTON_PRESS_MASK | GDK_KEY_PRESS_MASK);
+    gtk_widget_add_events(w, GDK_SCROLL_MASK);
+    CHECK(gtk_widget_get_events(w) == (GDK_BUTTON_PRESS_MASK | GDK_KEY_PRESS_MASK | GDK_SCROLL_MASK), "widget events mask");
+    gtk_widget_set_device_events(w, NULL, GDK_ENTER_NOTIFY_MASK);
+    gtk_widget_add_device_events(w, NULL, GDK_LEAVE_NOTIFY_MASK);
+    CHECK(gtk_widget_get_device_events(w, NULL) == (GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK), "device events mask");
+    gtk_widget_set_device_enabled(w, NULL, FALSE); CHECK(!gtk_widget_get_device_enabled(w, NULL), "device enabled roundtrip");
+    /* realize/map lifecycle */
+    CHECK(!gtk_widget_get_realized(w) && !gtk_widget_get_mapped(w) && !gtk_widget_is_drawable(w), "fresh widget unrealized/unmapped");
+    gtk_widget_map(w);
+    CHECK(gtk_widget_get_mapped(w) && gtk_widget_get_realized(w) && gtk_widget_is_drawable(w) && gtk_widget_is_visible(w), "map marks mapped/realized/drawable");
+    gtk_widget_unmap(w);
+    CHECK(!gtk_widget_get_mapped(w) && !gtk_widget_is_drawable(w), "unmap clears mapped");
+    gtk_widget_unrealize(w);
+    CHECK(!gtk_widget_get_realized(w), "unrealize clears realized");
+    gtk_widget_map(w); gtk_widget_unrealize(w);
+    /* display/screen helpers */
+    CHECK(gtk_widget_get_scale_factor(w) == 1 && gtk_widget_get_display(w) != NULL && gtk_widget_get_screen(w) != NULL &&
+          gtk_widget_has_screen(w), "display/screen/scale helpers");
+    CHECK(gtk_widget_get_settings(w) == NULL && gtk_widget_get_visual(w) == NULL &&
+          gtk_widget_get_parent_window(w) == NULL && gtk_widget_get_root_window(w) == NULL &&
+          gtk_widget_get_frame_clock(w) == NULL, "optional display objects return NULL");
+    CHECK(gtk_widget_get_clipboard(w, GDK_SELECTION_CLIPBOARD) == gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), "widget get_clipboard");
+    CHECK(!gtk_widget_is_toplevel(w) && !gtk_widget_is_composited(w) && gtk_widget_get_has_window(w), "toplevel/composited/has_window flags");
+    gint px = 7, py = 7; gtk_widget_get_pointer(w, &px, &py);
+    CHECK(px == 0 && py == 0, "get_pointer fallback");
+    CHECK(gtk_widget_get_modifier_mask(w, GDK_MODIFIER_INTENT_DEFAULT) == 0, "modifier mask fallback");
+    /* activation */
+    r9_clicks = 0;
+    GtkWidget *b = gtk_button_new_with_label("激活");
+    g_signal_connect(b, "clicked", G_CALLBACK(r9_on_click), NULL);
+    CHECK(gtk_widget_activate(b) && r9_clicks == 1, "widget activate clicks button");
+    CHECK(gtk_widget_mnemonic_activate(b, FALSE) && r9_clicks == 2, "mnemonic_activate clicks button");
+    gtk_widget_set_sensitive(b, FALSE);
+    CHECK(!gtk_widget_activate(b) && r9_clicks == 2, "inactive button refuses activation");
+    gtk_widget_set_sensitive(b, TRUE);
+    gtk_widget_set_visible(b, FALSE);
+    CHECK(!gtk_widget_activate(b), "hidden button refuses activation");
+    gtk_widget_set_visible(b, TRUE);
+    CHECK(gtk_widget_can_activate_accel(b, 0) && !gtk_widget_child_focus(b, GTK_DIR_TAB_FORWARD) &&
+          !gtk_widget_keynav_failed(b, GTK_DIR_DOWN), "accel/focus helper return values");
+    gtk_widget_error_bell(b);
+    /* queue/noop helpers */
+    gtk_widget_queue_draw_area(l, 0, 0, 10, 10);
+    gtk_widget_queue_draw_region(l, NULL);
+    gtk_widget_queue_allocate(l);
+    gtk_widget_queue_resize_no_redraw(l);
+    gtk_widget_queue_compute_expand(l);
+    gtk_widget_freeze_child_notify(l); gtk_widget_thaw_child_notify(l); gtk_widget_child_notify(l, "label");
+    gtk_widget_reset_style(l);
+    gtk_widget_style_get_property(l, "x", NULL);
+    gtk_widget_style_get(l, NULL);
+    gtk_widget_set_accel_path(l, "<Ctrl>a", NULL);
+    gtk_widget_register_window(l, NULL); gtk_widget_unregister_window(l, NULL);
+    gtk_widget_shape_combine_region(l, NULL); gtk_widget_input_shape_combine_region(l, NULL);
+    CHECK(gtk_widget_render_icon_pixbuf(l, "missing", GTK_ICON_SIZE_BUTTON) == NULL, "render_icon_pixbuf fallback NULL");
+    CHECK(gtk_widget_create_pango_layout(l, "x") == NULL && gtk_widget_get_pango_context(l) == NULL &&
+          gtk_widget_get_font_map(l) == NULL && gtk_widget_get_path(l) == NULL, "pango/path placeholders return NULL");
+    gtk_widget_push_composite_child();
+    gchar *cn = gtk_widget_get_composite_name(l);
+    gtk_widget_pop_composite_child();
+    CHECK(cn && strcmp(cn, "named-label") == 0, "composite name returns widget name");
+    g_free(cn);
+    gtk_widget_set_composite_name(l, "composite-x");
+    CHECK(strcmp(gtk_widget_get_name(l), "composite-x") == 0, "set_composite_name updates name");
+    CHECK(!gtk_widget_in_destruction(l), "not in destruction while alive");
+    GtkWidget *dp = l;
+    gtk_widget_destroyed(l, &dp);
+    CHECK(dp == NULL, "destroyed helper clears pointer");
+    l = NULL;
+    /* gtk_widget_new */
+    GtkWidget *created = gtk_widget_new(GTK_TYPE_LABEL, "label", "构造标签", NULL);
+    CHECK(created && created->kind == OKGTK_KIND_LABEL && strcmp(created->text, "构造标签") == 0, "gtk_widget_new forwards properties");
+    if (created) gtk_widget_destroy(created);
+    gtk_widget_destroy(box); gtk_widget_destroy(pb); gtk_widget_destroy(w); gtk_widget_destroy(tw);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -2340,6 +2570,7 @@ int main(void) {
     test_round6_headless();
     test_round7_headless();
     test_round8_headless();
+    test_round9_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
