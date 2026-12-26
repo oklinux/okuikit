@@ -4238,6 +4238,58 @@ static void test_round30_headless(void) {
     CHECK(gtk_assistant_get_page_header_image((GtkAssistant *)as, p1) == NULL && gtk_assistant_get_page_side_image((GtkAssistant *)as, p1) == NULL, "assistant images null");
 }
 
+static void test_round31_headless(void) {
+    GtkWidget *fb = gtk_font_chooser_widget_new();
+    CHECK(fb && gtk_font_chooser_get_type() != 0 && gtk_font_button_get_type() != 0 && gtk_font_chooser_widget_get_type() != 0 && gtk_font_chooser_dialog_get_type() != 0, "font chooser types");
+    gchar *f = gtk_font_chooser_get_font((GtkFontChooser *)fb);
+    CHECK(g_strcmp0(f, "Sans 12") == 0, "font chooser default font");
+    g_free(f);
+    gtk_font_chooser_set_font((GtkFontChooser *)fb, "DejaVu Serif 14");
+    gchar *fam = gtk_font_chooser_get_font_family((GtkFontChooser *)fb);
+    CHECK(g_strcmp0(fam, "DejaVu") == 0 && gtk_font_chooser_get_font_size((GtkFontChooser *)fb) == 14, "font chooser family/size");
+    g_free(fam);
+    f = gtk_font_chooser_get_font((GtkFontChooser *)fb);
+    CHECK(g_strcmp0(f, "DejaVu Serif 14") == 0, "font chooser set/get font");
+    g_free(f);
+    gtk_font_chooser_set_language((GtkFontChooser *)fb, "zh-cn");
+    gchar *lang = gtk_font_chooser_get_language((GtkFontChooser *)fb);
+    CHECK(g_strcmp0(lang, "zh-cn") == 0, "font chooser language");
+    g_free(lang);
+    gtk_font_chooser_set_level((GtkFontChooser *)fb, GTK_FONT_CHOOSER_LEVEL_FAMILY | GTK_FONT_CHOOSER_LEVEL_SIZE);
+    CHECK(gtk_font_chooser_get_level((GtkFontChooser *)fb) != 0, "font chooser level");
+    gtk_font_chooser_set_preview_text((GtkFontChooser *)fb, "预览文本");
+    gchar *pv = gtk_font_chooser_get_preview_text((GtkFontChooser *)fb);
+    CHECK(g_strcmp0(pv, "预览文本") == 0, "font chooser preview text");
+    g_free(pv);
+    CHECK(gtk_font_chooser_get_show_preview_entry((GtkFontChooser *)fb), "font chooser preview default");
+    gtk_font_chooser_set_show_preview_entry((GtkFontChooser *)fb, FALSE);
+    CHECK(!gtk_font_chooser_get_show_preview_entry((GtkFontChooser *)fb), "font chooser preview set");
+    gtk_font_chooser_set_filter_func((GtkFontChooser *)fb, (gpointer)1, NULL, NULL);
+    CHECK(gtk_font_chooser_get_font_face((GtkFontChooser *)fb) == NULL && gtk_font_chooser_get_font_desc((GtkFontChooser *)fb) == NULL, "font chooser null desc/face");
+    GtkWidget *fd = gtk_font_chooser_dialog_new("Pick font", NULL);
+    CHECK(fd != NULL, "font chooser dialog new");
+    GtkPaperSize *p = gtk_paper_size_new("A4");
+    CHECK(p && gtk_paper_size_get_type() != 0 && g_strcmp0(gtk_paper_size_get_name(p), "A4") == 0 && g_strcmp0(gtk_paper_size_get_display_name(p), "A4") == 0, "paper size new/name");
+    CHECK(gtk_paper_size_get_width(p, GTK_UNIT_MM) == 210.0 && gtk_paper_size_get_height(p, GTK_UNIT_MM) == 297.0, "paper size dimensions mm");
+    double wi = gtk_paper_size_get_width(p, GTK_UNIT_INCH);
+    CHECK(wi > 8.26 && wi < 8.27, "paper size width inch");
+    CHECK(!gtk_paper_size_is_custom(p) && !gtk_paper_size_is_ipp(p), "paper size flags");
+    GtkPaperSize *c = gtk_paper_size_new_custom("my", "My Paper", 5.0, 7.0, GTK_UNIT_INCH);
+    CHECK(c && gtk_paper_size_is_custom(c) && gtk_paper_size_get_width(c, GTK_UNIT_INCH) > 4.99 && gtk_paper_size_get_width(c, GTK_UNIT_INCH) < 5.01, "paper size custom inch");
+    gtk_paper_size_set_size(c, 100, 200, GTK_UNIT_MM);
+    CHECK(gtk_paper_size_get_width(c, GTK_UNIT_MM) == 100.0 && gtk_paper_size_get_height(c, GTK_UNIT_MM) == 200.0, "paper size set size");
+    GtkPaperSize *cp = gtk_paper_size_copy(p);
+    CHECK(cp && gtk_paper_size_is_equal(cp, p) && !gtk_paper_size_is_equal(cp, c), "paper size copy/equal");
+    CHECK(gtk_paper_size_get_default_left_margin(p, GTK_UNIT_MM) == 10.0 && gtk_paper_size_get_default_right_margin(p, GTK_UNIT_MM) == 10.0 && gtk_paper_size_get_default_top_margin(p, GTK_UNIT_MM) == 10.0 && gtk_paper_size_get_default_bottom_margin(p, GTK_UNIT_MM) == 10.0, "paper size default margins");
+    CHECK(g_strcmp0(gtk_paper_size_get_default(), "A4") == 0, "paper size default name");
+    GList *sizes = gtk_paper_size_get_paper_sizes(FALSE);
+    CHECK(sizes && g_list_length(sizes) >= 3, "paper sizes list");
+    GtkPaperSize *ipp = gtk_paper_size_new_from_ipp("ipp-a4", 210, 297);
+    CHECK(gtk_paper_size_is_ipp(ipp), "paper size ipp");
+    CHECK(gtk_paper_size_get_ppd_name(p) == NULL && gtk_paper_size_to_gvariant(p) == NULL && gtk_paper_size_to_key_file(p, NULL, "g"), "paper size aux");
+    gtk_paper_size_free(cp); gtk_paper_size_free(c); gtk_paper_size_free(p); gtk_paper_size_free(ipp);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -4280,6 +4332,7 @@ int main(void) {
     test_round28_headless();
     test_round29_headless();
     test_round30_headless();
+    test_round31_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

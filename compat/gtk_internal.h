@@ -569,6 +569,7 @@ struct _GtkWidget {
     int realized;
     guint accel_label_key; GdkModifierType accel_label_mods; gpointer accel_label_widget; gpointer accel_label_closure;
     GtkWidget *focus_child; GList *focus_chain; GtkAdjustment *focus_hadj, *focus_vadj; int resize_mode;
+    char *fc_preview_text, *fc_language; int fc_level, fc_show_preview; gpointer fc_filter_func, fc_filter_data;
     int assistant_current; gpointer assistant_forward_func, assistant_forward_data; GList *assistant_actions;
     GtkPolicyType sw_hpol, sw_vpol; int sw_shadow, sw_minw, sw_minh, sw_maxw, sw_maxh, sw_placement, sw_kinetic, sw_overlay, sw_capture, sw_propw, sw_proph; GtkAdjustment *sw_hadj, *sw_vadj; GtkWidget *sw_hscroll, *sw_vscroll;
 };

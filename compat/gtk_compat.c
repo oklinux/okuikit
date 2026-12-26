@@ -9638,6 +9638,7 @@ const gchar *gtk_color_button_get_title(GtkColorButton *button) {
 GtkWidget *gtk_font_button_new(void) {
     GtkWidget *w = gw_alloc(OKGTK_KIND_FONT_BUTTON);
     w->font_name = g_strdup("Sans 12");
+    w->fc_show_preview = 1;
     return w;
 }
 GtkWidget *gtk_font_button_new_with_font(const gchar *fontname) {
