@@ -874,6 +874,299 @@ static void test_tree_text_headless(void) {
     g_object_unref(buf);
 }
 
+static int r1_row_selected = 0, r1_row_activated = 0;
+static int r1_flow_activated = 0, r1_info_response = 0;
+static GtkWidget *r1_selected_row = NULL;
+static void r1_on_row_selected(GtkListBox *box, GtkListBoxRow *row, gpointer data) {
+    (void)box; (void)data; r1_row_selected++; r1_selected_row = (GtkWidget *)row;
+}
+static void r1_on_row_activated(GtkListBox *box, GtkListBoxRow *row, gpointer data) {
+    (void)box; (void)row; (void)data; r1_row_activated++;
+}
+static void r1_on_flow_activated(GtkFlowBox *box, GtkFlowBoxChild *child, gpointer data) {
+    (void)box; (void)child; (void)data; r1_flow_activated++;
+}
+static void r1_on_info_response(GtkInfoBar *bar, gint response, gpointer data) {
+    (void)bar; (void)data; r1_info_response = response;
+}
+
+static void click_widget(OkUiContext *ctx, GtkWidget *w) {
+    if (!w || !w->okw) return;
+    int x = w->okw->rect.x + w->okw->rect.w / 2;
+    int y = w->okw->rect.y + w->okw->rect.h / 2;
+    ok_ui_pointer_motion(ctx, x, y);
+    ok_ui_pointer_down(ctx, x, y);
+    ok_ui_pointer_up(ctx, x, y);
+}
+
+static void test_round1_headless(void) {
+    /* GtkPaned: position + drag capture */
+    GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 320, 220);
+    GtkWidget *paned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
+    GtkWidget *left = gtk_label_new("left");
+    GtkWidget *right = gtk_label_new("right");
+    gtk_paned_add1(GTK_PANED(paned), left);
+    gtk_paned_add2(GTK_PANED(paned), right);
+    CHECK(gtk_paned_get_child1(GTK_PANED(paned)) == left, "paned child1");
+    CHECK(gtk_paned_get_child2(GTK_PANED(paned)) == right, "paned child2");
+    gtk_paned_set_position(GTK_PANED(paned), 100);
+    gtk_paned_set_wide_handle(GTK_PANED(paned), TRUE);
+    CHECK(gtk_paned_get_wide_handle(GTK_PANED(paned)), "paned wide handle getter");
+    gtk_container_add(GTK_CONTAINER(win), paned);
+    OkUiContext *ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 320; ctx->height = 220;
+    win->uictx = ctx;
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    CHECK(paned->natural_w >= 80, "paned natural size");
+    CHECK(left->alloc_w == 100, "paned child1 allocated to position");
+    CHECK(gtk_paned_get_position(GTK_PANED(paned)) == 100, "paned get position");
+    int dx = paned->okw->rect.x + 105;
+    int dy = paned->okw->rect.y + 100;
+    ok_ui_pointer_motion(ctx, dx, dy);
+    ok_ui_pointer_down(ctx, dx, dy);
+    CHECK(paned->drag_active == 1, "paned drag starts on handle");
+    ok_ui_pointer_motion(ctx, dx + 40, dy);
+    CHECK(paned->drag_active == 1, "paned drag continues");
+    ok_ui_pointer_up(ctx, dx + 40, dy);
+    CHECK(paned->drag_active == 0, "paned drag ends");
+    CHECK(gtk_paned_get_position(GTK_PANED(paned)) > 130, "paned position moved by drag");
+    g_object_unref(win);
+    g_free(ctx);
+
+    /* GtkListBox */
+    win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 300, 240);
+    GtkWidget *lb = gtk_list_box_new();
+    GtkWidget *row0 = gtk_list_box_row_new();
+    gtk_list_box_row_set_child((GtkListBoxRow *)row0, gtk_label_new("first"));
+    GtkWidget *row1 = gtk_list_box_row_new();
+    gtk_list_box_row_set_child((GtkListBoxRow *)row1, gtk_label_new("second"));
+    gtk_list_box_append(GTK_LIST_BOX(lb), row0);
+    gtk_list_box_append(GTK_LIST_BOX(lb), row1);
+    GtkWidget *row2 = gtk_list_box_row_new();
+    gtk_list_box_row_set_child((GtkListBoxRow *)row2, gtk_label_new("third"));
+    gtk_list_box_insert(GTK_LIST_BOX(lb), row2, 1);
+    CHECK(gtk_list_box_row_get_index(GTK_LIST_BOX_ROW(row2)) == 1, "listbox row inserted index");
+    CHECK(gtk_list_box_get_row_at_index(GTK_LIST_BOX(lb), 2) == row1, "listbox row at index");
+    g_signal_connect(lb, "row-selected", G_CALLBACK(r1_on_row_selected), NULL);
+    g_signal_connect(lb, "row-activated", G_CALLBACK(r1_on_row_activated), NULL);
+    gtk_container_add(GTK_CONTAINER(win), lb);
+    ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 300; ctx->height = 240;
+    win->uictx = ctx;
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    CHECK(lb->natural_h == 96 && lb->natural_w >= 120, "listbox measures rows");
+    click_widget(ctx, row2);
+    CHECK(gtk_list_box_get_selected_row(GTK_LIST_BOX(lb)) == (GtkListBoxRow *)row2, "listbox click selects row");
+    CHECK(r1_row_selected == 1 && r1_selected_row == row2, "listbox row-selected signal");
+    CHECK(r1_row_activated == 1, "listbox single click activates");
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(lb), GTK_SELECTION_MULTIPLE);
+    gtk_list_box_select_row(GTK_LIST_BOX(lb), (GtkListBoxRow *)row0);
+    GList *sel_rows = gtk_list_box_get_selected_rows(GTK_LIST_BOX(lb));
+    CHECK(g_list_length(sel_rows) == 2, "listbox multiple selection");
+    g_list_free(sel_rows);
+    gtk_list_box_unselect_all(GTK_LIST_BOX(lb));
+    CHECK(gtk_list_box_get_selected_row(GTK_LIST_BOX(lb)) == NULL, "listbox unselect all");
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(lb), GTK_SELECTION_SINGLE);
+    gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(lb), FALSE);
+    CHECK(!gtk_list_box_get_activate_on_single_click(GTK_LIST_BOX(lb)), "listbox single click flag");
+    int before_act = r1_row_activated;
+    click_widget(ctx, row0);
+    CHECK(r1_row_activated == before_act, "listbox deferred activation");
+    click_widget(ctx, row0);
+    CHECK(r1_row_activated == before_act + 1, "listbox double click activates");
+    gtk_list_box_remove(GTK_LIST_BOX(lb), row2);
+    CHECK(gtk_list_box_get_row_at_index(GTK_LIST_BOX(lb), 1) == row1, "listbox remove row");
+    GtkWidget *box_placeholder = gtk_label_new("empty");
+    gtk_list_box_set_placeholder(GTK_LIST_BOX(lb), box_placeholder);
+    g_object_unref(win);
+    g_free(ctx);
+
+    /* GtkFlowBox */
+    win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 320, 220);
+    GtkWidget *fb = gtk_flow_box_new();
+    for (int i = 0; i < 4; i++) {
+        GtkWidget *fc = gtk_flow_box_child_new();
+        gtk_flow_box_child_set_child((GtkFlowBoxChild *)fc, gtk_label_new("item"));
+        gtk_flow_box_append(GTK_FLOW_BOX(fb), fc);
+    }
+    gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(fb), 6);
+    gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(fb), 6);
+    g_signal_connect(fb, "child-activated", G_CALLBACK(r1_on_flow_activated), NULL);
+    gtk_container_add(GTK_CONTAINER(win), fb);
+    ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 320; ctx->height = 220;
+    win->uictx = ctx;
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    CHECK(fb->n_children == 4, "flowbox children");
+    GtkFlowBoxChild *fc0 = gtk_flow_box_get_child_at_index(GTK_FLOW_BOX(fb), 0);
+    CHECK(fc0 && gtk_flow_box_child_get_index(fc0) == 0, "flowbox child index");
+    click_widget(ctx, (GtkWidget *)fc0);
+    CHECK(r1_flow_activated == 1, "flowbox child activated");
+    GList *fsel = gtk_flow_box_get_selected_children(GTK_FLOW_BOX(fb));
+    CHECK(g_list_length(fsel) == 1, "flowbox selected list");
+    g_list_free(fsel);
+    gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(fb), GTK_SELECTION_MULTIPLE);
+    gtk_flow_box_select_child(GTK_FLOW_BOX(fb), gtk_flow_box_get_child_at_index(GTK_FLOW_BOX(fb), 1));
+    fsel = gtk_flow_box_get_selected_children(GTK_FLOW_BOX(fb));
+    CHECK(g_list_length(fsel) == 2, "flowbox multi select");
+    g_list_free(fsel);
+    gtk_flow_box_unselect_all(GTK_FLOW_BOX(fb));
+    g_object_unref(win);
+    g_free(ctx);
+
+    /* GtkActionBar */
+    win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 400, 120);
+    GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    GtkWidget *abar = gtk_action_bar_new();
+    GtkWidget *ab_start = gtk_button_new_with_label("Start");
+    GtkWidget *ab_end = gtk_button_new_with_label("End");
+    GtkWidget *ab_center = gtk_label_new("Center");
+    gtk_action_bar_pack_start(GTK_ACTION_BAR(abar), ab_start);
+    gtk_action_bar_pack_end(GTK_ACTION_BAR(abar), ab_end);
+    gtk_action_bar_set_center_widget(GTK_ACTION_BAR(abar), ab_center);
+    CHECK(gtk_action_bar_get_center_widget(GTK_ACTION_BAR(abar)) == ab_center, "action bar center widget getter");
+    gtk_box_pack_start(GTK_BOX(vbox), gtk_label_new("page"), TRUE, TRUE, 0);
+    gtk_box_pack_end(GTK_BOX(vbox), abar, FALSE, FALSE, 0);
+    gtk_container_add(GTK_CONTAINER(win), vbox);
+    ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 400; ctx->height = 120;
+    win->uictx = ctx;
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    CHECK(abar->alloc_h == 44, "action bar height");
+    CHECK(ab_start->alloc_x <= abar->alloc_x + 12, "action bar start child left");
+    CHECK(ab_end->alloc_x + ab_end->alloc_w >= abar->alloc_x + abar->alloc_w - 12, "action bar end child right");
+    CHECK(ab_center->okw && ab_center->alloc_x > abar->alloc_x, "action bar center realized");
+    g_object_unref(win);
+    g_free(ctx);
+
+    /* GtkInfoBar */
+    win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 420, 160);
+    GtkWidget *info = gtk_info_bar_new_with_buttons("确定", GTK_RESPONSE_OK, NULL);
+    gtk_info_bar_set_message_type(GTK_INFO_BAR(info), GTK_MESSAGE_WARNING);
+    CHECK(gtk_info_bar_get_message_type(GTK_INFO_BAR(info)) == GTK_MESSAGE_WARNING, "infobar message type");
+    gtk_container_add(GTK_CONTAINER(gtk_info_bar_get_content_area(GTK_INFO_BAR(info))), gtk_label_new("warn"));
+    g_signal_connect(info, "response", G_CALLBACK(r1_on_info_response), NULL);
+    gtk_box_pack_start(GTK_BOX(vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)), info, FALSE, FALSE, 0);
+    gtk_container_add(GTK_CONTAINER(win), vbox);
+    ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 420; ctx->height = 160;
+    win->uictx = ctx;
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    GtkWidget *action_box = gtk_info_bar_get_action_area(GTK_INFO_BAR(info));
+    CHECK(action_box && action_box->n_children >= 2, "infobar action area has button");
+    GtkWidget *ok_btn = NULL;
+    for (int i = 0; i < action_box->n_children; i++) {
+        if (action_box->children[i] &&
+            g_object_get_data((GObject *)action_box->children[i], "ok-response-id")) {
+            ok_btn = action_box->children[i];
+            break;
+        }
+    }
+    CHECK(ok_btn != NULL, "infobar button response data");
+    click_widget(ctx, ok_btn);
+    CHECK(r1_info_response == GTK_RESPONSE_OK, "infobar response signal");
+    gtk_info_bar_set_show_close_button(GTK_INFO_BAR(info), TRUE);
+    CHECK(gtk_info_bar_get_show_close_button(GTK_INFO_BAR(info)), "infobar close button flag");
+    okgtk_layout_and_sync(win);
+    GtkWidget *close_btn = info->row_header;
+    CHECK(close_btn && close_btn->okw && close_btn->visible, "infobar close button visible");
+    click_widget(ctx, close_btn);
+    CHECK(r1_info_response == GTK_RESPONSE_CLOSE, "infobar close response");
+    CHECK(!gtk_info_bar_get_revealed(GTK_INFO_BAR(info)), "infobar close hides bar");
+    gtk_info_bar_set_revealed(GTK_INFO_BAR(info), TRUE);
+    CHECK(gtk_info_bar_get_revealed(GTK_INFO_BAR(info)), "infobar revealed setter");
+    g_object_unref(win);
+    g_free(ctx);
+
+    /* GtkSearchBar / GtkSearchEntry */
+    win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 340, 100);
+    GtkWidget *sbar = gtk_search_bar_new();
+    GtkEntry *sentry = gtk_search_bar_get_entry(GTK_SEARCH_BAR(sbar));
+    CHECK(sentry != NULL, "search bar default entry");
+    gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(sentry), "搜索文件");
+    CHECK(strcmp(sentry->subtitle, "搜索文件") == 0, "search entry placeholder");
+    gtk_search_bar_set_show_close_button(GTK_SEARCH_BAR(sbar), TRUE);
+    CHECK(gtk_search_bar_get_show_close_button(GTK_SEARCH_BAR(sbar)), "search bar close button getter");
+    gtk_container_add(GTK_CONTAINER(win), sbar);
+    ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 340; ctx->height = 100;
+    win->uictx = ctx;
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    CHECK(sbar->natural_h >= 36, "search bar height");
+    gtk_search_bar_set_search_mode(GTK_SEARCH_BAR(sbar), FALSE);
+    CHECK(!gtk_search_bar_get_search_mode(GTK_SEARCH_BAR(sbar)), "search bar mode off");
+    CHECK(!sentry->visible && sentry->okw && !sentry->okw->visible, "search bar hides entry");
+    gtk_search_bar_set_search_mode(GTK_SEARCH_BAR(sbar), TRUE);
+    CHECK(gtk_search_bar_get_search_mode(GTK_SEARCH_BAR(sbar)) && sentry->visible, "search bar mode on");
+    CHECK(!gtk_search_bar_handle_event(GTK_SEARCH_BAR(sbar), NULL), "search bar handle_event null");
+    g_object_unref(win);
+    g_free(ctx);
+
+    /* GtkSpinner + GtkLevelBar + GtkStatusbar */
+    GtkWidget *spinner = gtk_spinner_new();
+    CHECK(!gtk_spinner_get_spinning(GTK_SPINNER(spinner)), "spinner initial stopped");
+    gtk_spinner_start(GTK_SPINNER(spinner));
+    CHECK(gtk_spinner_get_spinning(GTK_SPINNER(spinner)) && spinner->spinner_timer != 0, "spinner start");
+    gtk_spinner_stop(GTK_SPINNER(spinner));
+    CHECK(!gtk_spinner_get_spinning(GTK_SPINNER(spinner)) && spinner->spinner_timer == 0, "spinner stop");
+    gtk_spinner_set_spinning(GTK_SPINNER(spinner), TRUE);
+    CHECK(gtk_spinner_get_spinning(GTK_SPINNER(spinner)), "spinner set spinning");
+    gtk_spinner_stop(GTK_SPINNER(spinner));
+    g_object_unref(spinner);
+
+    GtkWidget *level = gtk_level_bar_new_for_interval(0, 10);
+    CHECK(gtk_level_bar_get_min_value(GTK_LEVEL_BAR(level)) == 0, "levelbar min");
+    CHECK(gtk_level_bar_get_max_value(GTK_LEVEL_BAR(level)) == 10, "levelbar max");
+    gtk_level_bar_set_value(GTK_LEVEL_BAR(level), 4.5);
+    CHECK(gtk_level_bar_get_value(GTK_LEVEL_BAR(level)) == 4.5, "levelbar value");
+    gtk_level_bar_set_mode(GTK_LEVEL_BAR(level), GTK_LEVEL_BAR_MODE_DISCRETE);
+    CHECK(gtk_level_bar_get_mode(GTK_LEVEL_BAR(level)) == GTK_LEVEL_BAR_MODE_DISCRETE, "levelbar mode");
+    gtk_level_bar_add_offset_value(GTK_LEVEL_BAR(level), "high", 8.0);
+    gdouble off = 0;
+    CHECK(gtk_level_bar_get_offset_value(GTK_LEVEL_BAR(level), "high", &off) && off == 8.0, "levelbar offset get");
+    gtk_level_bar_remove_offset_value(GTK_LEVEL_BAR(level), "high");
+    CHECK(!gtk_level_bar_get_offset_value(GTK_LEVEL_BAR(level), "high", &off), "levelbar offset removed");
+    g_object_unref(level);
+
+    GtkWidget *status = gtk_statusbar_new();
+    CHECK(gtk_statusbar_get_message_area(GTK_STATUSBAR(status)) != NULL, "statusbar message area");
+    guint cid1 = gtk_statusbar_get_context_id(GTK_STATUSBAR(status), "main");
+    guint cid1b = gtk_statusbar_get_context_id(GTK_STATUSBAR(status), "main");
+    guint cid2 = gtk_statusbar_get_context_id(GTK_STATUSBAR(status), "other");
+    CHECK(cid1 == cid1b && cid1 != cid2, "statusbar context ids");
+    guint m1 = gtk_statusbar_push(GTK_STATUSBAR(status), cid1, "first");
+    guint m2 = gtk_statusbar_push(GTK_STATUSBAR(status), cid1, "second");
+    CHECK(status->text && strcmp(status->text, "second") == 0, "statusbar push updates text");
+    gtk_statusbar_pop(GTK_STATUSBAR(status), cid1);
+    CHECK(strcmp(status->text, "first") == 0, "statusbar pop restores previous");
+    gtk_statusbar_remove(GTK_STATUSBAR(status), cid1, m1);
+    CHECK(status->text && status->text[0] == 0, "statusbar remove message");
+    gtk_statusbar_push(GTK_STATUSBAR(status), cid2, "other-msg");
+    CHECK(strcmp(status->text, "other-msg") == 0, "statusbar second context");
+    gtk_statusbar_remove_all(GTK_STATUSBAR(status), cid2);
+    CHECK(status->text && status->text[0] == 0, "statusbar remove_all");
+    (void)m2;
+    g_object_unref(status);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -886,6 +1179,7 @@ int main(void) {
     test_dialog_layout_headless();
     test_new_widgets_headless();
     test_tree_text_headless();
+    test_round1_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

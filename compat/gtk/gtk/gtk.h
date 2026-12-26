@@ -54,6 +54,18 @@ typedef GtkWidget GtkHeaderBar;
 typedef GtkWidget GtkSpinButton;
 typedef GtkWidget GtkTreeView;
 typedef GtkWidget GtkTextView;
+typedef GtkWidget GtkPaned;
+typedef GtkWidget GtkListBox;
+typedef GtkWidget GtkListBoxRow;
+typedef GtkWidget GtkFlowBox;
+typedef GtkWidget GtkFlowBoxChild;
+typedef GtkWidget GtkActionBar;
+typedef GtkWidget GtkInfoBar;
+typedef GtkWidget GtkSearchBar;
+typedef GtkWidget GtkSearchEntry;
+typedef GtkWidget GtkSpinner;
+typedef GtkWidget GtkLevelBar;
+typedef GtkWidget GtkStatusbar;
 
 typedef struct _GtkAdjustment GtkAdjustment;
 typedef struct _GtkListStore GtkListStore;
@@ -70,7 +82,6 @@ typedef struct _GtkMenu GtkMenu;
 typedef struct _GtkMenuBar GtkMenuBar;
 typedef struct _GtkMenuItem GtkMenuItem;
 typedef struct _GtkToolbar GtkToolbar;
-typedef struct _GtkListBox GtkListBox;
 typedef struct _GtkPopover GtkPopover;
 typedef struct _GtkFileChooser GtkFileChooser;
 typedef struct _GtkFileFilter GtkFileFilter;
@@ -315,6 +326,18 @@ typedef enum {
 #define GTK_SPIN_BUTTON(obj) ((GtkSpinButton *)(obj))
 #define GTK_TREE_VIEW(obj) ((GtkTreeView *)(obj))
 #define GTK_TEXT_VIEW(obj) ((GtkTextView *)(obj))
+#define GTK_PANED(obj) ((GtkPaned *)(obj))
+#define GTK_LIST_BOX(obj) ((GtkListBox *)(obj))
+#define GTK_LIST_BOX_ROW(obj) ((GtkListBoxRow *)(obj))
+#define GTK_FLOW_BOX(obj) ((GtkFlowBox *)(obj))
+#define GTK_FLOW_BOX_CHILD(obj) ((GtkFlowBoxChild *)(obj))
+#define GTK_ACTION_BAR(obj) ((GtkActionBar *)(obj))
+#define GTK_INFO_BAR(obj) ((GtkInfoBar *)(obj))
+#define GTK_SEARCH_BAR(obj) ((GtkSearchBar *)(obj))
+#define GTK_SEARCH_ENTRY(obj) ((GtkSearchEntry *)(obj))
+#define GTK_SPINNER(obj) ((GtkSpinner *)(obj))
+#define GTK_LEVEL_BAR(obj) ((GtkLevelBar *)(obj))
+#define GTK_STATUSBAR(obj) ((GtkStatusbar *)(obj))
 #define GTK_TREE_MODEL(obj) ((GtkTreeModel *)(obj))
 #define GTK_LIST_STORE(obj) ((GtkListStore *)(obj))
 #define GTK_TREE_STORE(obj) ((GtkTreeStore *)(obj))
@@ -928,6 +951,145 @@ GtkWidget *gtk_message_dialog_new_with_markup(GtkWindow *parent, GtkDialogFlags 
                                               const gchar *message_format, ...);
 void gtk_message_dialog_set_markup(GtkMessageDialog *message_dialog, const gchar *str);
 void gtk_message_dialog_format_secondary_text(GtkMessageDialog *message_dialog, const gchar *message_format, ...);
+
+/* paned / list box / flow box / action bar / info bar / search / spinner / level bar / statusbar */
+GtkWidget *gtk_paned_new(GtkOrientation orientation);
+void gtk_paned_add1(GtkPaned *paned, GtkWidget *child);
+void gtk_paned_add2(GtkPaned *paned, GtkWidget *child);
+void gtk_paned_pack1(GtkPaned *paned, GtkWidget *child, gboolean resize, gboolean shrink);
+void gtk_paned_pack2(GtkPaned *paned, GtkWidget *child, gboolean resize, gboolean shrink);
+void gtk_paned_set_position(GtkPaned *paned, gint position);
+gint gtk_paned_get_position(GtkPaned *paned);
+void gtk_paned_set_wide_handle(GtkPaned *paned, gboolean wide);
+gboolean gtk_paned_get_wide_handle(GtkPaned *paned);
+GtkWidget *gtk_paned_get_child1(GtkPaned *paned);
+GtkWidget *gtk_paned_get_child2(GtkPaned *paned);
+
+GtkWidget *gtk_list_box_new(void);
+GtkWidget *gtk_list_box_row_new(void);
+void gtk_list_box_row_set_child(GtkListBoxRow *row, GtkWidget *child);
+GtkWidget *gtk_list_box_row_get_child(GtkListBoxRow *row);
+gint gtk_list_box_row_get_index(GtkListBoxRow *row);
+void gtk_list_box_row_set_activatable(GtkListBoxRow *row, gboolean setting);
+gboolean gtk_list_box_row_get_activatable(GtkListBoxRow *row);
+void gtk_list_box_row_set_selectable(GtkListBoxRow *row, gboolean setting);
+gboolean gtk_list_box_row_get_selectable(GtkListBoxRow *row);
+void gtk_list_box_row_changed(GtkListBoxRow *row);
+void gtk_list_box_append(GtkListBox *box, GtkWidget *child);
+void gtk_list_box_prepend(GtkListBox *box, GtkWidget *child);
+void gtk_list_box_insert(GtkListBox *box, GtkWidget *child, gint position);
+void gtk_list_box_remove(GtkListBox *box, GtkWidget *child);
+GtkListBoxRow *gtk_list_box_get_row_at_index(GtkListBox *box, gint index_);
+GtkListBoxRow *gtk_list_box_get_row_at_y(GtkListBox *box, gint y);
+GtkListBoxRow *gtk_list_box_get_selected_row(GtkListBox *box);
+GtkListBoxRow *gtk_list_box_get_active_row(GtkListBox *box);
+void gtk_list_box_select_row(GtkListBox *box, GtkListBoxRow *row);
+void gtk_list_box_select_all(GtkListBox *box);
+void gtk_list_box_unselect_all(GtkListBox *box);
+void gtk_list_box_unselect_row(GtkListBox *box, GtkListBoxRow *row);
+void gtk_list_box_set_selection_mode(GtkListBox *box, GtkSelectionMode mode);
+GtkSelectionMode gtk_list_box_get_selection_mode(GtkListBox *box);
+void gtk_list_box_set_activate_on_single_click(GtkListBox *box, gboolean single);
+gboolean gtk_list_box_get_activate_on_single_click(GtkListBox *box);
+void gtk_list_box_set_placeholder(GtkListBox *box, GtkWidget *placeholder);
+GList *gtk_list_box_get_selected_rows(GtkListBox *box);
+void gtk_list_box_invalidate_filter(GtkListBox *box);
+void gtk_list_box_invalidate_sort(GtkListBox *box);
+void gtk_list_box_row_set_header(GtkListBoxRow *row, GtkWidget *header);
+GtkWidget *gtk_list_box_row_get_header(GtkListBoxRow *row);
+
+GtkWidget *gtk_flow_box_new(void);
+GtkWidget *gtk_flow_box_child_new(void);
+void gtk_flow_box_child_set_child(GtkFlowBoxChild *child, GtkWidget *widget);
+GtkWidget *gtk_flow_box_child_get_child(GtkFlowBoxChild *child);
+gint gtk_flow_box_child_get_index(GtkFlowBoxChild *child);
+void gtk_flow_box_append(GtkFlowBox *box, GtkWidget *child);
+void gtk_flow_box_prepend(GtkFlowBox *box, GtkWidget *child);
+void gtk_flow_box_insert(GtkFlowBox *box, GtkWidget *child, gint position);
+void gtk_flow_box_remove(GtkFlowBox *box, GtkWidget *child);
+void gtk_flow_box_set_selection_mode(GtkFlowBox *box, GtkSelectionMode mode);
+GtkSelectionMode gtk_flow_box_get_selection_mode(GtkFlowBox *box);
+void gtk_flow_box_set_homogeneous(GtkFlowBox *box, gboolean homogeneous);
+gboolean gtk_flow_box_get_homogeneous(GtkFlowBox *box);
+void gtk_flow_box_set_min_children_per_line(GtkFlowBox *box, guint n_children);
+void gtk_flow_box_set_max_children_per_line(GtkFlowBox *box, guint n_children);
+void gtk_flow_box_set_column_spacing(GtkFlowBox *box, guint spacing);
+void gtk_flow_box_set_row_spacing(GtkFlowBox *box, guint spacing);
+void gtk_flow_box_select_child(GtkFlowBox *box, GtkFlowBoxChild *child);
+void gtk_flow_box_unselect_child(GtkFlowBox *box, GtkFlowBoxChild *child);
+void gtk_flow_box_select_all(GtkFlowBox *box);
+void gtk_flow_box_unselect_all(GtkFlowBox *box);
+GtkFlowBoxChild *gtk_flow_box_get_child_at_index(GtkFlowBox *box, gint idx);
+GtkFlowBoxChild *gtk_flow_box_get_child_at_pos(GtkFlowBox *box, gint x, gint y);
+GList *gtk_flow_box_get_selected_children(GtkFlowBox *box);
+void gtk_flow_box_invalidate_filter(GtkFlowBox *box);
+void gtk_flow_box_invalidate_sort(GtkFlowBox *box);
+
+GtkWidget *gtk_action_bar_new(void);
+void gtk_action_bar_pack_start(GtkActionBar *bar, GtkWidget *child);
+void gtk_action_bar_pack_end(GtkActionBar *bar, GtkWidget *child);
+void gtk_action_bar_set_center_widget(GtkActionBar *bar, GtkWidget *center_widget);
+GtkWidget *gtk_action_bar_get_center_widget(GtkActionBar *bar);
+
+GtkWidget *gtk_info_bar_new(void);
+GtkWidget *gtk_info_bar_new_with_buttons(const gchar *first_button_text, ...);
+GtkWidget *gtk_info_bar_get_content_area(GtkInfoBar *info_bar);
+GtkWidget *gtk_info_bar_get_action_area(GtkInfoBar *info_bar);
+void gtk_info_bar_add_button(GtkInfoBar *info_bar, const gchar *button_text, gint response_id);
+void gtk_info_bar_add_action_widget(GtkInfoBar *info_bar, GtkWidget *child, gint response_id);
+void gtk_info_bar_set_response_sensitive(GtkInfoBar *info_bar, gint response_id, gboolean setting);
+void gtk_info_bar_set_default_response(GtkInfoBar *info_bar, gint response_id);
+void gtk_info_bar_response(GtkInfoBar *info_bar, gint response_id);
+void gtk_info_bar_set_message_type(GtkInfoBar *info_bar, GtkMessageType message_type);
+GtkMessageType gtk_info_bar_get_message_type(GtkInfoBar *info_bar);
+void gtk_info_bar_set_show_close_button(GtkInfoBar *info_bar, gboolean setting);
+gboolean gtk_info_bar_get_show_close_button(GtkInfoBar *info_bar);
+void gtk_info_bar_set_revealed(GtkInfoBar *info_bar, gboolean revealed);
+gboolean gtk_info_bar_get_revealed(GtkInfoBar *info_bar);
+
+GtkWidget *gtk_search_bar_new(void);
+void gtk_search_bar_connect_entry(GtkSearchBar *bar, GtkEntry *entry);
+GtkEntry *gtk_search_bar_get_entry(GtkSearchBar *bar);
+void gtk_search_bar_set_search_mode(GtkSearchBar *bar, gboolean search_mode);
+gboolean gtk_search_bar_get_search_mode(GtkSearchBar *bar);
+void gtk_search_bar_set_show_close_button(GtkSearchBar *bar, gboolean visible);
+gboolean gtk_search_bar_get_show_close_button(GtkSearchBar *bar);
+gboolean gtk_search_bar_handle_event(GtkSearchBar *bar, GdkEvent *event);
+GtkWidget *gtk_search_entry_new(void);
+void gtk_search_entry_set_placeholder_text(GtkSearchEntry *entry, const gchar *text);
+
+GtkWidget *gtk_spinner_new(void);
+void gtk_spinner_start(GtkSpinner *spinner);
+void gtk_spinner_stop(GtkSpinner *spinner);
+gboolean gtk_spinner_get_spinning(GtkSpinner *spinner);
+void gtk_spinner_set_spinning(GtkSpinner *spinner, gboolean spinning);
+
+typedef enum {
+    GTK_LEVEL_BAR_MODE_CONTINUOUS,
+    GTK_LEVEL_BAR_MODE_DISCRETE
+} GtkLevelBarMode;
+
+GtkWidget *gtk_level_bar_new(void);
+GtkWidget *gtk_level_bar_new_for_interval(gdouble min_value, gdouble max_value);
+void gtk_level_bar_set_value(GtkLevelBar *bar, gdouble value);
+gdouble gtk_level_bar_get_value(GtkLevelBar *bar);
+void gtk_level_bar_set_min_value(GtkLevelBar *bar, gdouble value);
+gdouble gtk_level_bar_get_min_value(GtkLevelBar *bar);
+void gtk_level_bar_set_max_value(GtkLevelBar *bar, gdouble value);
+gdouble gtk_level_bar_get_max_value(GtkLevelBar *bar);
+void gtk_level_bar_set_mode(GtkLevelBar *bar, GtkLevelBarMode mode);
+GtkLevelBarMode gtk_level_bar_get_mode(GtkLevelBar *bar);
+void gtk_level_bar_add_offset_value(GtkLevelBar *bar, const gchar *name, gdouble value);
+void gtk_level_bar_remove_offset_value(GtkLevelBar *bar, const gchar *name);
+gboolean gtk_level_bar_get_offset_value(GtkLevelBar *bar, const gchar *name, gdouble *value);
+
+GtkWidget *gtk_statusbar_new(void);
+guint gtk_statusbar_get_context_id(GtkStatusbar *statusbar, const gchar *context_description);
+guint gtk_statusbar_push(GtkStatusbar *statusbar, guint context_id, const gchar *text);
+void gtk_statusbar_pop(GtkStatusbar *statusbar, guint context_id);
+void gtk_statusbar_remove(GtkStatusbar *statusbar, guint context_id, guint message_id);
+void gtk_statusbar_remove_all(GtkStatusbar *statusbar, guint context_id);
+GtkWidget *gtk_statusbar_get_message_area(GtkStatusbar *statusbar);
 
 /* accelerator / misc no-op compatibility hooks */
 GtkAccelGroup *gtk_accel_group_new(void);

@@ -64,7 +64,19 @@ typedef enum OkGtkKind {
     OKGTK_KIND_TREE_VIEW,
     OKGTK_KIND_TEXT_VIEW,
     OKGTK_KIND_DIALOG,
-    OKGTK_KIND_APPLICATION
+    OKGTK_KIND_APPLICATION,
+    OKGTK_KIND_PANED,
+    OKGTK_KIND_LIST_BOX,
+    OKGTK_KIND_LIST_BOX_ROW,
+    OKGTK_KIND_FLOW_BOX,
+    OKGTK_KIND_FLOW_BOX_CHILD,
+    OKGTK_KIND_ACTION_BAR,
+    OKGTK_KIND_INFO_BAR,
+    OKGTK_KIND_SEARCH_BAR,
+    OKGTK_KIND_SEARCH_ENTRY,
+    OKGTK_KIND_SPINNER,
+    OKGTK_KIND_LEVEL_BAR,
+    OKGTK_KIND_STATUSBAR
 } OkGtkKind;
 
 typedef struct OkGtkGridChild {
@@ -254,6 +266,45 @@ struct _GtkWidget {
     int monospace;
     int accepts_tab;
     int pixels_above_lines, pixels_below_lines;
+
+    /* paned / listbox / flowbox / bars / search / spinner / levelbar / statusbar */
+    int paned_pos;
+    int paned_wide;
+    int drag_active;
+    int drag_offset;
+    int search_mode;
+    int selected_flag;
+    int activatable;
+    int selectable;
+    int activate_on_single_click;
+    GtkSelectionMode list_selection_mode;
+    GtkWidget *placeholder;
+    GtkWidget *row_header;
+    GtkWidget *center_widget;
+    GtkWidget *action_area;
+    int info_message_type;
+    int info_show_close;
+    int info_revealed;
+    GtkWidget *search_entry;
+    int search_show_close;
+    int spinner_spinning;
+    guint spinner_timer;
+    int spinner_frame;
+    double level_min, level_max, level_value;
+    GtkLevelBarMode level_mode;
+    char *level_offset_names[8];
+    double level_offset_values[8];
+    int n_level_offsets;
+    char *status_contexts[8];
+    int n_status_contexts;
+    char *status_messages[32];
+    int status_msg_context[32];
+    guint status_msg_id[32];
+    int n_status_messages;
+    guint next_status_id;
+    int flow_homogeneous;
+    int flow_col_spacing, flow_row_spacing;
+    int flow_min_children, flow_max_children;
 
     GtkStyleContext style;
     int realized;

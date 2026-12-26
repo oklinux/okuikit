@@ -281,6 +281,10 @@ void ok_ui_pointer_motion(OkUiContext *ctx, int x, int y) {
         slider_update_from_x(ctx->capture, x);
         return;
     }
+    if (ctx->capture && ctx->capture->on_mouse_move) {
+        ctx->capture->on_mouse_move(ctx->capture, x, y);
+        return;
+    }
     if (ctx->popup) {
         ctx->popup->hover_index = combo_popup_index(ctx->popup, x, y);
         return;
@@ -326,6 +330,14 @@ void ok_ui_pointer_up(OkUiContext *ctx, int x, int y) {
         ctx->capture->pressed = 0;
         ctx->capture = NULL;
         ctx->pressed_widget = NULL;
+        return;
+    }
+    if (ctx->capture && ctx->capture->on_mouse_up) {
+        OkWidget *cw = ctx->capture;
+        cw->pressed = 0;
+        ctx->capture = NULL;
+        ctx->pressed_widget = NULL;
+        cw->on_mouse_up(cw, x, y);
         return;
     }
     OkWidget *pw = ctx->pressed_widget;
