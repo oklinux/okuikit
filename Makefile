@@ -21,7 +21,7 @@ GTK_PC := build/pkgconfig/gtk+-3.0.pc
 OKGTK_PC := build/pkgconfig/okuikit-gtk.pc
 
 all: $(LIB) $(GTK_LIB) $(GTK_PC) $(OKGTK_PC) \
-     build/okuikit-demo build/okde-demo build/formal-demo build/gtk-settings build/gtk-gallery build/gtk-editor build/gtk-containers build/gtk-menus build/gtk-drawing build/gtk-pickers build/gtk-round5
+     build/okuikit-demo build/okde-demo build/formal-demo build/gtk-settings build/gtk-gallery build/gtk-editor build/gtk-containers build/gtk-menus build/gtk-drawing build/gtk-pickers build/gtk-round5 build/gtk-round6
 
 build/obj:
 	@mkdir -p build/obj
@@ -89,6 +89,10 @@ build/gtk-pickers: compat/examples/gtk_pickers.c $(GTK_LIB)
 build/gtk-round5: compat/examples/gtk_round5.c $(GTK_LIB)
 	$(CC) $(CFLAGS) -Icompat/gtk -Icompat/glib -Icompat/gobject -Icompat \
 		compat/examples/gtk_round5.c $(GTK_LIB) -o $@ $(LDLIBS)
+
+build/gtk-round6: compat/examples/gtk_round6.c $(GTK_LIB)
+	$(CC) $(CFLAGS) -Icompat/gtk -Icompat/glib -Icompat/gobject -Icompat \
+		compat/examples/gtk_round6.c $(GTK_LIB) -o $@ $(LDLIBS)
 
 build/test_core: tests/test_core.c $(LIB)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDLIBS)

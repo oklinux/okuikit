@@ -2,6 +2,8 @@
 #include "gtk_internal.h"
 #include <math.h>
 #include <unistd.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #include <limits.h>
 #include <time.h>
 
@@ -539,19 +541,35 @@ static void draw_entry_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
     ok_surface_frame(s, r.x, r.y, r.w, r.h, ow->focused ? t->rf_mid : t->entry_border);
     OkFont *f = ctx->font;
     if (f) {
+        int has_p = gw && gw->entry_icon_primary && gw->entry_icon_primary[0];
+        int has_s = gw && gw->entry_icon_secondary && gw->entry_icon_secondary[0];
+        int tx = r.x + (has_p ? 20 : 7);
+        int clip_x = r.x + (has_p ? 18 : 3);
+        int clip_w = r.w - (has_p ? 18 : 3) - (has_s ? 20 : 3);
+        if (clip_w < 4) clip_w = 4;
         int baseline = r.y + r.h / 2 + (ok_font_px(f) * 2) / 5;
         if (ow->text[0]) {
-            ok__font_draw_clipped(s, f, r.x + 7, baseline, ow->text, t->panel_text,
-                                  r.x + 3, r.y + 3, r.w - 6, r.h - 6);
+            ok__font_draw_clipped(s, f, tx, baseline, ow->text, t->panel_text,
+                                  clip_x, r.y + 3, clip_w, r.h - 6);
         } else if (gw && gw->subtitle && gw->subtitle[0]) {
-            ok__font_draw_clipped(s, f, r.x + 7, baseline, gw->subtitle, t->text_muted,
-                                  r.x + 3, r.y + 3, r.w - 6, r.h - 6);
+            ok__font_draw_clipped(s, f, tx, baseline, gw->subtitle, t->text_muted,
+                                  clip_x, r.y + 3, clip_w, r.h - 6);
         }
         if (ow->focused) {
             int tw = ow->text[0] ? ok_font_text_width(f, ow->text) : 0;
-            int xx = r.x + 7 + tw + 1;
-            if (xx < r.x + r.w - 3)
+            int xx = tx + tw + 1;
+            if (xx < clip_x + clip_w)
                 ok_surface_vline(s, xx, r.y + 6, r.h - 12, t->panel_text);
+        }
+        if (gw && gw->entry_icon_primary && gw->entry_icon_primary[0]) {
+            int ix = r.x + 5, iy = r.y + r.h / 2 - 5;
+            ok_surface_fill_round(s, ix, iy, 10, 10, 2, t->accent_dark);
+            ok_surface_frame(s, ix, iy, 10, 10, t->entry_border);
+        }
+        if (gw && gw->entry_icon_secondary && gw->entry_icon_secondary[0]) {
+            int ix = r.x + r.w - 16, iy = r.y + r.h / 2 - 5;
+            ok_surface_fill_round(s, ix, iy, 10, 10, 2, t->accent_dark);
+            ok_surface_frame(s, ix, iy, 10, 10, t->entry_border);
         }
     }
 }
@@ -1894,6 +1912,139 @@ static void on_scale_button_down_cb(OkWidget *ow, int x, int y) {
     }
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Round-6 widgets: GtkFileChooserDialog, GtkFileChooserButton         */
+/* ------------------------------------------------------------------ */
+static void fc_set_entry_text(GtkWidget *w, const char *path) {
+    if (w && w->chooser_entry && path)
+        gtk_entry_set_text(GTK_ENTRY(w->chooser_entry), path);
+}
+static void fc_populate(GtkWidget *w);
+static void fc_on_row_activated(GtkListBox *box, GtkListBoxRow *row, gpointer data) {
+    (void)box;
+    GtkWidget *w = data;
+    if (!w || !row) return;
+    const char *path = g_object_get_data((GObject *)row, "fc-path");
+    if (!path) return;
+    struct stat st;
+    if (stat(path, &st) == 0 && S_ISDIR(st.st_mode)) {
+        set_string(&w->chooser_folder, path);
+        fc_set_entry_text(w, path);
+        fc_populate(w);
+        return;
+    }
+    set_string(&w->chooser_name, path);
+    fc_set_entry_text(w, path);
+}
+static void fc_on_response(GtkDialog *dlg, gint response_id, gpointer data) {
+    (void)data;
+    GtkWidget *w = (GtkWidget *)dlg;
+    if (!w || !w->chooser_entry) return;
+    if (response_id != GTK_RESPONSE_ACCEPT && response_id != GTK_RESPONSE_OK) return;
+    const char *txt = gtk_entry_get_text(GTK_ENTRY(w->chooser_entry));
+    if (!txt) return;
+    char buf[1024];
+    if (txt[0] == '/') g_snprintf(buf, sizeof(buf), "%s", txt);
+    else g_snprintf(buf, sizeof(buf), "%s/%s",
+                    w->chooser_folder && w->chooser_folder[0] ? w->chooser_folder : ".",
+                    txt);
+    set_string(&w->chooser_name, buf);
+}
+static void fc_add_row(GtkWidget *w, const char *label, const char *fullpath) {
+    GtkWidget *row = gtk_list_box_row_new();
+    GtkWidget *lab = gtk_label_new(label);
+    gtk_widget_set_halign(lab, GTK_ALIGN_START);
+    gtk_widget_set_margin_start(row, 8);
+    gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), lab);
+    g_object_set_data((GObject *)row, "fc-path", g_strdup(fullpath));
+    gtk_container_add(GTK_CONTAINER(w->chooser_list), row);
+}
+static void fc_populate(GtkWidget *w) {
+    if (!w || !w->chooser_list || !w->chooser_folder) return;
+    GtkWidget *list = w->chooser_list;
+    while (list->n_children > 0)
+        gtk_container_remove(GTK_CONTAINER(list), list->children[0]);
+    GtkWidget *top = okgtk_window_of(w);
+    if (top && top->shown && top->uictx) {
+        /* list stays realized; new rows are realized on add */
+    }
+    fc_add_row(w, "..", w->chooser_folder);
+    DIR *d = opendir(w->chooser_folder);
+    if (!d) return;
+    struct dirent *de;
+    char names[128][128];
+    int nd = 0;
+    char files[256][128];
+    int nf = 0;
+    while ((de = readdir(d)) != NULL) {
+        if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0) continue;
+        char full[1024];
+        g_snprintf(full, sizeof(full), "%s/%s", w->chooser_folder, de->d_name);
+        struct stat st;
+        int isdir = (stat(full, &st) == 0 && S_ISDIR(st.st_mode));
+        if (isdir) { if (nd < 128) g_snprintf(names[nd++], 128, "%s", de->d_name); }
+        else { if (nf < 256) g_snprintf(files[nf++], 128, "%s", de->d_name); }
+    }
+    closedir(d);
+    for (int i = 0; i < nd; i++) {
+        char full[1024], lab[160];
+        g_snprintf(full, sizeof(full), "%s/%s", w->chooser_folder, names[i]);
+        g_snprintf(lab, sizeof(lab), "%s/", names[i]);
+        fc_add_row(w, lab, full);
+    }
+    for (int i = 0; i < nf; i++) {
+        char full[1024];
+        g_snprintf(full, sizeof(full), "%s/%s", w->chooser_folder, files[i]);
+        fc_add_row(w, files[i], full);
+    }
+    if (list->shown) gtk_widget_show_all(list);
+    okgtk_request_redraw(w);
+    GtkWidget *top2 = okgtk_window_of(w);
+    if (top2) okgtk_layout_and_sync(top2);
+}
+
+static void draw_file_chooser_button_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    OkRect r = ow->rect;
+    ok_surface_fill_round(s, r.x, r.y, r.w, r.h, 4, t->btn_top);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, t->btn_border);
+    const char *show = (gw && gw->chooser_name && gw->chooser_name[0]) ? gw->chooser_name :
+                       (gw && gw->chooser_folder) ? gw->chooser_folder : "";
+    draw_text_in(s, ctx, (OkRect){ r.x + 8, r.y, r.w - 30, r.h }, show, t->btn_text, OK_ALIGN_LEFT, 0);
+    int ax = r.x + r.w - 14, ay = r.y + r.h / 2;
+    ok_surface_fill(s, ax, ay - 1, 6, 1, t->btn_text);
+    ok_surface_fill(s, ax + 1, ay, 4, 1, t->btn_text);
+    ok_surface_fill(s, ax + 2, ay + 1, 2, 1, t->btn_text);
+}
+static void on_fc_button_down_cb(OkWidget *ow, int x, int y) {
+    (void)x; (void)y;
+    GtkWidget *w = ow ? ow->user_data : NULL;
+    if (!w) return;
+    const char *title = w->text ? w->text : "选择文件";
+    const char *ok_label = (w->chooser_action == GTK_FILE_CHOOSER_ACTION_SAVE) ? "保存" : "打开";
+    GtkWidget *dlg = gtk_file_chooser_dialog_new(title, NULL,
+        (GtkFileChooserAction)w->chooser_action, "取消", GTK_RESPONSE_CANCEL, ok_label, GTK_RESPONSE_ACCEPT, NULL);
+    if (w->chooser_folder) gtk_file_chooser_set_current_folder((GtkFileChooser *)dlg, w->chooser_folder);
+    if (w->chooser_name && w->chooser_name[0]) gtk_file_chooser_set_filename((GtkFileChooser *)dlg, w->chooser_name);
+    int resp = gtk_dialog_run(GTK_DIALOG(dlg));
+    if (resp == GTK_RESPONSE_ACCEPT || resp == GTK_RESPONSE_OK) {
+        char *fn = gtk_file_chooser_get_filename((GtkFileChooser *)dlg);
+        if (fn && fn[0]) {
+            set_string(&w->chooser_name, fn);
+            char *fld = gtk_file_chooser_get_current_folder((GtkFileChooser *)dlg);
+            if (fld) set_string(&w->chooser_folder, fld);
+            g_free(fld);
+        }
+        g_free(fn);
+        okgtk_emit_void((GObject *)w, "file-set");
+    }
+    gtk_widget_destroy(dlg);
+    okgtk_request_redraw(w);
+    okgtk_layout_and_sync(okgtk_window_of(w));
+}
+
 static gboolean spinner_tick(gpointer data) {
     GtkWidget *w = data;
     if (!w || w->closed || !w->spinner_spinning) {
@@ -2417,6 +2568,12 @@ static void realize_widget_self(GtkWidget *w, OkUiContext *ctx) {
                 ow->focusable = 1;
                 ow->draw = draw_scale_button_custom;
                 ow->on_mouse_down = on_scale_button_down_cb;
+                break;
+            case OKGTK_KIND_FILE_CHOOSER_BUTTON:
+                ow->interactive = 1;
+                ow->focusable = 1;
+                ow->draw = draw_file_chooser_button_custom;
+                ow->on_mouse_down = on_fc_button_down_cb;
                 break;
             default:
                 break;
@@ -3048,6 +3205,9 @@ void okgtk_measure(GtkWidget *w) {
         case OKGTK_KIND_SCALE_BUTTON:
         case OKGTK_KIND_VOLUME_BUTTON:
             nw = 180; nh = 30;
+            break;
+        case OKGTK_KIND_FILE_CHOOSER_BUTTON:
+            nw = 240; nh = 30;
             break;
         case OKGTK_KIND_TREE_VIEW:
             nw = treeview_natural_width(w);
@@ -4192,8 +4352,14 @@ void gtk_window_set_default(GtkWindow *window, GtkWidget *default_widget) { (voi
 void gtk_window_add_accel_group(GtkWindow *window, GtkAccelGroup *accel_group) { (void)window; (void)accel_group; }
 void gtk_window_set_keep_above(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
 void gtk_window_maximize(GtkWindow *window) { (void)window; }
-void gtk_window_set_modal(GtkWindow *window, gboolean modal) { (void)window; (void)modal; }
-void gtk_window_set_icon_name(GtkWindow *window, const gchar *name) { (void)window; (void)name; }
+void gtk_window_set_modal(GtkWindow *window, gboolean modal) {
+    GtkWidget *w = (GtkWidget *)window;
+    if (w) w->window_modal = modal ? 1 : 0;
+}
+void gtk_window_set_icon_name(GtkWindow *window, const gchar *name) {
+    GtkWidget *w = (GtkWidget *)window;
+    if (w) set_string(&w->icon_name, name ? name : "");
+}
 void gtk_window_set_type_hint(GtkWindow *window, gint hint) { (void)window; (void)hint; }
 void gtk_window_set_skip_taskbar_hint(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
 void gtk_window_set_visual(GtkWindow *window, gpointer visual) { (void)window; (void)visual; }
@@ -4792,7 +4958,11 @@ GSList *gtk_radio_button_get_group(GtkRadioButton *radio_button) {
 /* ------------------------------------------------------------------ */
 /* Entry / Switch                                                      */
 /* ------------------------------------------------------------------ */
-GtkWidget *gtk_entry_new(void) { return gw_alloc(OKGTK_KIND_ENTRY); }
+GtkWidget *gtk_entry_new(void) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_ENTRY);
+    w->entry_icon_pos = 1;
+    return w;
+}
 void gtk_entry_set_text(GtkEntry *entry, const gchar *text) {
     GtkWidget *w = (GtkWidget *)entry;
     if (!w) return;
@@ -5507,6 +5677,9 @@ static GtkWidget *new_by_type(GType t) {
         case GTK_TYPE_RADIO_TOOL_BUTTON: return gtk_radio_tool_button_new(NULL);
         case GTK_TYPE_POPOVER_MENU: return gtk_popover_menu_new();
         case GTK_TYPE_ABOUT_DIALOG: return gtk_about_dialog_new();
+        case GTK_TYPE_LAYOUT: return gtk_layout_new(NULL, NULL);
+        case GTK_TYPE_FILE_CHOOSER_DIALOG: return gtk_file_chooser_dialog_new("选择文件", NULL, GTK_FILE_CHOOSER_ACTION_OPEN, NULL);
+        case GTK_TYPE_FILE_CHOOSER_BUTTON: return gtk_file_chooser_button_new("选择文件", GTK_FILE_CHOOSER_ACTION_OPEN);
         default: return NULL;
     }
 }
@@ -9888,3 +10061,306 @@ gboolean gtk_about_dialog_get_wrap_license(GtkAboutDialog *about) {
     (void)about;
     return FALSE;
 }
+
+/* Round-6 API: GtkLayout */
+GtkWidget *gtk_layout_new(GtkAdjustment *hadjustment, GtkAdjustment *vadjustment) {
+    (void)hadjustment; (void)vadjustment;
+    GtkWidget *w = gtk_fixed_new();
+    w->layout_width = 0;
+    w->layout_height = 0;
+    return w;
+}
+void gtk_layout_put(GtkLayout *layout, GtkWidget *child_widget, gint x, gint y) {
+    gtk_fixed_put((GtkFixed *)layout, child_widget, x, y);
+}
+void gtk_layout_move(GtkLayout *layout, GtkWidget *child_widget, gint x, gint y) {
+    gtk_fixed_move((GtkFixed *)layout, child_widget, x, y);
+}
+void gtk_layout_set_size(GtkLayout *layout, guint width, guint height) {
+    GtkWidget *w = (GtkWidget *)layout;
+    if (!w) return;
+    w->layout_width = (int)width;
+    w->layout_height = (int)height;
+    okgtk_request_redraw(w);
+}
+void gtk_layout_get_size(GtkLayout *layout, guint *width, guint *height) {
+    GtkWidget *w = (GtkWidget *)layout;
+    if (width) *width = w ? (guint)w->layout_width : 0;
+    if (height) *height = w ? (guint)w->layout_height : 0;
+}
+GtkAdjustment *gtk_layout_get_hadjustment(GtkLayout *layout) { (void)layout; return NULL; }
+GtkAdjustment *gtk_layout_get_vadjustment(GtkLayout *layout) { (void)layout; return NULL; }
+
+/* Round-6 API: GtkFileChooserDialog / GtkFileChooser / GtkFileFilter */
+static char *fc_cwd(void) {
+    char buf[PATH_MAX];
+    if (getcwd(buf, sizeof(buf))) return g_strdup(buf);
+    return g_strdup("/");
+}
+GtkWidget *gtk_file_chooser_dialog_new(const gchar *title, GtkWindow *parent,
+                                       GtkFileChooserAction action,
+                                       const gchar *first_button_text, ...) {
+    GtkWidget *dlg = dialog_alloc(title ? title : "选择文件");
+    if (parent) dlg->transient_for = (GtkWidget *)parent;
+    dlg->chooser_action = (int)action;
+    dlg->chooser_select_multiple = 0;
+    dlg->chooser_local_only = 1;
+    dlg->chooser_folder = fc_cwd();
+    dlg->chooser_name = g_strdup("");
+    int added = 0;
+    if (first_button_text) {
+        va_list ap;
+        va_start(ap, first_button_text);
+        const char *label = first_button_text;
+        while (label) {
+            int resp = va_arg(ap, int);
+            dialog_add_action_button(dlg, label, resp);
+            added++;
+            label = va_arg(ap, const char *);
+        }
+        va_end(ap);
+    }
+    if (added == 0) {
+        dialog_add_action_button(dlg, "取消", GTK_RESPONSE_CANCEL);
+        dialog_add_action_button(dlg,
+            action == GTK_FILE_CHOOSER_ACTION_SAVE ? "保存" : "打开",
+            GTK_RESPONSE_ACCEPT);
+    }
+    GtkWidget *box = box_alloc(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_widget_set_margin_start(box, 14); gtk_widget_set_margin_end(box, 14);
+    gtk_widget_set_margin_top(box, 12); gtk_widget_set_margin_bottom(box, 12);
+    GtkWidget *hint = gtk_label_new("位置（可直接输入路径，或点击列表进入目录 / 选择文件）：");
+    gtk_widget_set_halign(hint, GTK_ALIGN_START);
+    GtkWidget *entry = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(entry), dlg->chooser_folder);
+    GtkWidget *list = gtk_list_box_new();
+    list->hexpand = 1;
+    list->vexpand = 1;
+    gtk_widget_set_size_request(list, 480, 250);
+    g_signal_connect(list, "row-activated", G_CALLBACK(fc_on_row_activated), dlg);
+    gtk_box_pack_start(GTK_BOX(box), hint, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), entry, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), list, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(dlg->dialog_content), box, TRUE, TRUE, 0);
+    dlg->chooser_entry = entry;
+    dlg->chooser_list = list;
+    g_signal_connect(dlg, "response", G_CALLBACK(fc_on_response), NULL);
+    dlg->default_w = 560;
+    dlg->default_h = 440;
+    fc_populate(dlg);
+    return dlg;
+}
+void gtk_file_chooser_set_current_folder(GtkFileChooser *chooser, const gchar *filename) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    if (!w || !filename) return;
+    set_string(&w->chooser_folder, filename);
+    fc_set_entry_text(w, filename);
+    fc_populate(w);
+}
+gchar *gtk_file_chooser_get_current_folder(GtkFileChooser *chooser) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    return g_strdup(w && w->chooser_folder ? w->chooser_folder : "");
+}
+void gtk_file_chooser_set_filename(GtkFileChooser *chooser, const gchar *filename) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    if (!w || !filename) return;
+    const char *slash = strrchr(filename, '/');
+    if (slash) {
+        char dir[PATH_MAX];
+        size_t n = (size_t)(slash - filename);
+        if (n == 0) { dir[0] = '/'; dir[1] = 0; }
+        else { if (n >= sizeof(dir)) n = sizeof(dir) - 1; memcpy(dir, filename, n); dir[n] = 0; }
+        set_string(&w->chooser_folder, dir);
+    }
+    set_string(&w->chooser_name, filename);
+    fc_set_entry_text(w, filename);
+    fc_populate(w);
+}
+gchar *gtk_file_chooser_get_filename(GtkFileChooser *chooser) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    if (!w) return NULL;
+    const char *n = (w->chooser_name && w->chooser_name[0]) ? w->chooser_name : "";
+    return g_strdup(n);
+}
+void gtk_file_chooser_set_current_name(GtkFileChooser *chooser, const gchar *name) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    if (!w || !name) return;
+    char full[PATH_MAX];
+    if (name[0] == '/') g_snprintf(full, sizeof(full), "%s", name);
+    else g_snprintf(full, sizeof(full), "%s/%s", w->chooser_folder ? w->chooser_folder : ".", name);
+    set_string(&w->chooser_name, full);
+    fc_set_entry_text(w, full);
+}
+gchar *gtk_file_chooser_get_current_name(GtkFileChooser *chooser) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    if (!w || !w->chooser_name) return g_strdup("");
+    const char *slash = strrchr(w->chooser_name, '/');
+    return g_strdup(slash ? slash + 1 : w->chooser_name);
+}
+void gtk_file_chooser_set_select_multiple(GtkFileChooser *chooser, gboolean select_multiple) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    if (w) w->chooser_select_multiple = select_multiple ? 1 : 0;
+}
+gboolean gtk_file_chooser_get_select_multiple(GtkFileChooser *chooser) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    return w && w->chooser_select_multiple ? TRUE : FALSE;
+}
+GSList *gtk_file_chooser_get_filenames(GtkFileChooser *chooser) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    GSList *list = NULL;
+    if (w && w->chooser_name && w->chooser_name[0])
+        list = g_slist_append(list, g_strdup(w->chooser_name));
+    return list;
+}
+void gtk_file_chooser_set_local_only(GtkFileChooser *chooser, gboolean local_only) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    if (w) w->chooser_local_only = local_only ? 1 : 0;
+}
+gboolean gtk_file_chooser_get_local_only(GtkFileChooser *chooser) {
+    GtkWidget *w = (GtkWidget *)chooser;
+    return w ? (w->chooser_local_only ? TRUE : FALSE) : FALSE;
+}
+void gtk_file_chooser_add_filter(GtkFileChooser *chooser, GtkFileFilter *filter) {
+    (void)chooser; (void)filter;
+}
+void gtk_file_chooser_set_filter(GtkFileChooser *chooser, GtkFileFilter *filter) {
+    (void)chooser; (void)filter;
+}
+GtkFileFilter *gtk_file_chooser_get_filter(GtkFileChooser *chooser) {
+    (void)chooser;
+    return NULL;
+}
+GtkFileFilter *gtk_file_filter_new(void) { return g_malloc0(sizeof(GtkFileFilter)); }
+void gtk_file_filter_set_name(GtkFileFilter *filter, const gchar *name) {
+    if (filter) { g_free(filter->name); filter->name = g_strdup(name ? name : ""); }
+}
+const gchar *gtk_file_filter_get_name(GtkFileFilter *filter) {
+    return (filter && filter->name) ? filter->name : "";
+}
+void gtk_file_filter_add_pattern(GtkFileFilter *filter, const gchar *pattern) {
+    if (filter && pattern) filter->patterns = g_list_append(filter->patterns, g_strdup(pattern));
+}
+GtkWidget *gtk_file_chooser_button_new(const gchar *title, GtkFileChooserAction action) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_FILE_CHOOSER_BUTTON);
+    w->text = g_strdup(title ? title : "选择文件");
+    w->chooser_action = (int)action;
+    w->chooser_folder = fc_cwd();
+    w->chooser_name = g_strdup("");
+    w->layout_width = 20;
+    return w;
+}
+GtkWidget *gtk_file_chooser_button_new_with_dialog(GtkWidget *dialog) {
+    GtkFileChooserAction action = GTK_FILE_CHOOSER_ACTION_OPEN;
+    const char *title = "选择文件";
+    if (dialog) {
+        action = (GtkFileChooserAction)dialog->chooser_action;
+        if (dialog->text) title = dialog->text;
+    }
+    return gtk_file_chooser_button_new(title, action);
+}
+void gtk_file_chooser_button_set_title(GtkFileChooserButton *button, const gchar *title) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (w) set_string(&w->text, title ? title : "");
+}
+const gchar *gtk_file_chooser_button_get_title(GtkFileChooserButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return (w && w->text) ? w->text : "";
+}
+gint gtk_file_chooser_button_get_width_chars(GtkFileChooserButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return w ? w->layout_width : 20;
+}
+void gtk_file_chooser_button_set_width_chars(GtkFileChooserButton *button, gint n_chars) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (w) { w->layout_width = n_chars; okgtk_request_redraw(w); }
+}
+
+/* Round-6 API: entry completion and icons */
+void gtk_entry_set_completion(GtkEntry *entry, GtkEntryCompletion *completion) {
+    GtkWidget *w = (GtkWidget *)entry;
+    if (w) w->entry_completion = completion;
+}
+GtkEntryCompletion *gtk_entry_get_completion(GtkEntry *entry) {
+    GtkWidget *w = (GtkWidget *)entry;
+    return w ? w->entry_completion : NULL;
+}
+static void entry_set_icon(GtkEntry *entry, GtkEntryIconPosition pos, const gchar *name) {
+    GtkWidget *w = (GtkWidget *)entry;
+    if (!w) return;
+    if (pos == GTK_ENTRY_ICON_PRIMARY) set_string(&w->entry_icon_primary, name ? name : "");
+    else set_string(&w->entry_icon_secondary, name ? name : "");
+    okgtk_request_redraw(w);
+}
+void gtk_entry_set_icon_from_icon_name(GtkEntry *entry, GtkEntryIconPosition icon_pos, const gchar *icon_name) {
+    entry_set_icon(entry, icon_pos, icon_name);
+}
+void gtk_entry_set_icon_from_pixbuf(GtkEntry *entry, GtkEntryIconPosition icon_pos, gpointer pixbuf) {
+    (void)pixbuf;
+    entry_set_icon(entry, icon_pos, "pixbuf");
+}
+void gtk_entry_set_icon_tooltip_text(GtkEntry *entry, GtkEntryIconPosition icon_pos, const gchar *tooltip) {
+    (void)entry; (void)icon_pos; (void)tooltip;
+}
+gchar *gtk_entry_get_icon_name(GtkEntry *entry, GtkEntryIconPosition icon_pos) {
+    GtkWidget *w = (GtkWidget *)entry;
+    if (!w) return NULL;
+    const char *n = icon_pos == GTK_ENTRY_ICON_PRIMARY ? w->entry_icon_primary : w->entry_icon_secondary;
+    return n ? g_strdup(n) : NULL;
+}
+GtkImageType gtk_entry_get_icon_storage_type(GtkEntry *entry, GtkEntryIconPosition icon_pos) {
+    GtkWidget *w = (GtkWidget *)entry;
+    if (!w) return GTK_IMAGE_EMPTY;
+    const char *n = icon_pos == GTK_ENTRY_ICON_PRIMARY ? w->entry_icon_primary : w->entry_icon_secondary;
+    return (n && n[0]) ? GTK_IMAGE_ICON_NAME : GTK_IMAGE_EMPTY;
+}
+gboolean gtk_entry_get_icon_activatable(GtkEntry *entry, GtkEntryIconPosition icon_pos) {
+    (void)icon_pos;
+    GtkWidget *w = (GtkWidget *)entry;
+    return (w && w->entry_icon_pos) ? TRUE : FALSE;
+}
+void gtk_entry_set_icon_activatable(GtkEntry *entry, GtkEntryIconPosition icon_pos, gboolean activatable) {
+    (void)icon_pos;
+    GtkWidget *w = (GtkWidget *)entry;
+    if (w) w->entry_icon_pos = activatable ? 1 : 0;
+}
+
+/* Round-6 API: extra window helpers */
+void gtk_window_set_transient_for(GtkWindow *window, GtkWindow *parent) {
+    GtkWidget *w = (GtkWidget *)window;
+    if (w) w->transient_for = (GtkWidget *)parent;
+}
+GtkWindow *gtk_window_get_transient_for(GtkWindow *window) {
+    GtkWidget *w = (GtkWidget *)window;
+    return w ? (GtkWindow *)w->transient_for : NULL;
+}
+gboolean gtk_window_get_modal(GtkWindow *window) {
+    GtkWidget *w = (GtkWidget *)window;
+    return w && w->window_modal ? TRUE : FALSE;
+}
+gboolean gtk_window_get_decorated(GtkWindow *window) {
+    GtkWidget *w = (GtkWidget *)window;
+    return w && w->decorated ? TRUE : FALSE;
+}
+void gtk_window_get_default_size(GtkWindow *window, gint *width, gint *height) {
+    GtkWidget *w = (GtkWidget *)window;
+    if (width) *width = w ? w->default_w : 0;
+    if (height) *height = w ? w->default_h : 0;
+}
+void gtk_window_set_role(GtkWindow *window, const gchar *role) {
+    GtkWidget *w = (GtkWidget *)window;
+    if (w) set_string(&w->window_role, role ? role : "");
+}
+const gchar *gtk_window_get_role(GtkWindow *window) {
+    GtkWidget *w = (GtkWidget *)window;
+    return (w && w->window_role) ? w->window_role : "";
+}
+void gtk_window_set_skip_pager_hint(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
+void gtk_window_set_accept_focus(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
+void gtk_window_set_focus_on_map(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
+void gtk_window_set_urgency_hint(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
+void gtk_window_set_gravity(GtkWindow *window, gint gravity) { (void)window; (void)gravity; }
+void gtk_window_set_icon_from_file(GtkWindow *window, const gchar *filename, GError **err) {
+    (void)window; (void)filename; if (err) *err = NULL;
+}
+void gtk_window_set_default_icon_name(const gchar *name) { (void)name; }
+void gtk_window_set_auto_startup_notification(gboolean setting) { (void)setting; }

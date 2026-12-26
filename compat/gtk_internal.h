@@ -100,12 +100,17 @@ typedef enum OkGtkKind {
     OKGTK_KIND_VIEWPORT,
     OKGTK_KIND_ARROW,
     OKGTK_KIND_SCALE_BUTTON,
-    OKGTK_KIND_VOLUME_BUTTON
+    OKGTK_KIND_VOLUME_BUTTON,
+    OKGTK_KIND_FILE_CHOOSER_BUTTON
 } OkGtkKind;
 
 struct _GtkSizeGroup {
     GtkSizeGroupMode mode;
     GList *widgets;
+};
+struct _GtkFileFilter {
+    char *name;
+    GList *patterns;
 };
 struct _GtkEntryCompletion {
     GtkTreeModel *model;
@@ -399,6 +404,19 @@ struct _GtkWidget {
     GtkWidget *about_name_label, *about_ver_label, *about_text_label;
     char *about_program_name, *about_version_s, *about_comments_s, *about_copyright_s;
     char *about_website_s, *about_website_label_s, *about_license_s, *about_authors_s;
+
+    /* Round-6: file chooser, layout, entry completion/icons */
+    int chooser_action, chooser_select_multiple, chooser_local_only;
+    char *chooser_folder, *chooser_name;
+    GtkWidget *chooser_entry, *chooser_list, *chooser_fb_label;
+    int layout_width, layout_height;
+    GtkEntryCompletion *entry_completion;
+    char *entry_icon_primary, *entry_icon_secondary;
+    int entry_icon_pos;
+    char *transient_window; /* unused placeholder kept for ABI-free struct */
+    GtkWidget *transient_for;
+    char *window_role;
+    int window_modal, window_decorated, window_resizable;
 
     GtkStyleContext style;
     int realized;

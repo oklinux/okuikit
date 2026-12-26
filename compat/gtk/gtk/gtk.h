@@ -98,6 +98,10 @@ typedef GtkWidget GtkVolumeButton;
 typedef GtkWidget GtkRadioToolButton;
 typedef GtkWidget GtkPopoverMenu;
 typedef GtkWidget GtkAboutDialog;
+typedef GtkWidget GtkLayout;
+typedef GtkWidget GtkFileChooserDialog;
+typedef GtkWidget GtkFileChooserButton;
+typedef struct _GtkFileFilter GtkFileFilter;
 typedef struct _GtkSizeGroup GtkSizeGroup;
 typedef struct _GtkEntryCompletion GtkEntryCompletion;
 
@@ -521,6 +525,9 @@ typedef enum {
 #define GTK_RADIO_TOOL_BUTTON(obj) ((GtkRadioToolButton *)(obj))
 #define GTK_POPOVER_MENU(obj) ((GtkPopoverMenu *)(obj))
 #define GTK_ABOUT_DIALOG(obj) ((GtkAboutDialog *)(obj))
+#define GTK_LAYOUT(obj) ((GtkLayout *)(obj))
+#define GTK_FILE_CHOOSER_DIALOG(obj) ((GtkFileChooserDialog *)(obj))
+#define GTK_FILE_CHOOSER_BUTTON(obj) ((GtkFileChooserButton *)(obj))
 #define GTK_TREE_MODEL(obj) ((GtkTreeModel *)(obj))
 #define GTK_LIST_STORE(obj) ((GtkListStore *)(obj))
 #define GTK_TREE_STORE(obj) ((GtkTreeStore *)(obj))
@@ -590,7 +597,10 @@ enum {
     GTK_TYPE_VOLUME_BUTTON,
     GTK_TYPE_RADIO_TOOL_BUTTON,
     GTK_TYPE_POPOVER_MENU,
-    GTK_TYPE_ABOUT_DIALOG
+    GTK_TYPE_ABOUT_DIALOG,
+    GTK_TYPE_LAYOUT,
+    GTK_TYPE_FILE_CHOOSER_DIALOG,
+    GTK_TYPE_FILE_CHOOSER_BUTTON
 };
 
 /* main loop and init */
@@ -1303,6 +1313,27 @@ void gtk_statusbar_remove_all(GtkStatusbar *statusbar, guint context_id);
 GtkWidget *gtk_statusbar_get_message_area(GtkStatusbar *statusbar);
 
 typedef enum {
+    GTK_FILE_CHOOSER_ACTION_OPEN,
+    GTK_FILE_CHOOSER_ACTION_SAVE,
+    GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER,
+    GTK_FILE_CHOOSER_ACTION_CREATE_FOLDER
+} GtkFileChooserAction;
+
+typedef enum {
+    GTK_ENTRY_ICON_PRIMARY,
+    GTK_ENTRY_ICON_SECONDARY
+} GtkEntryIconPosition;
+
+typedef enum {
+    GTK_IMAGE_EMPTY,
+    GTK_IMAGE_PIXBUF,
+    GTK_IMAGE_STOCK,
+    GTK_IMAGE_ICON_NAME,
+    GTK_IMAGE_GICON,
+    GTK_IMAGE_ANIMATION
+} GtkImageType;
+
+typedef enum {
     GTK_ARROW_UP,
     GTK_ARROW_DOWN,
     GTK_ARROW_LEFT,
@@ -1494,6 +1525,72 @@ const gchar *gtk_about_dialog_get_license(GtkAboutDialog *about);
 void gtk_about_dialog_set_logo_icon_name(GtkAboutDialog *about, const gchar *icon_name);
 void gtk_about_dialog_set_wrap_license(GtkAboutDialog *about, gboolean wrap_license);
 gboolean gtk_about_dialog_get_wrap_license(GtkAboutDialog *about);
+
+/* layout (fixed-position container with size bookkeeping) */
+GtkWidget *gtk_layout_new(GtkAdjustment *hadjustment, GtkAdjustment *vadjustment);
+void gtk_layout_put(GtkLayout *layout, GtkWidget *child_widget, gint x, gint y);
+void gtk_layout_move(GtkLayout *layout, GtkWidget *child_widget, gint x, gint y);
+void gtk_layout_set_size(GtkLayout *layout, guint width, guint height);
+void gtk_layout_get_size(GtkLayout *layout, guint *width, guint *height);
+GtkAdjustment *gtk_layout_get_hadjustment(GtkLayout *layout);
+GtkAdjustment *gtk_layout_get_vadjustment(GtkLayout *layout);
+
+/* file chooser */
+GtkWidget *gtk_file_chooser_dialog_new(const gchar *title, GtkWindow *parent,
+                                       GtkFileChooserAction action,
+                                       const gchar *first_button_text, ...);
+void gtk_file_chooser_set_current_folder(GtkFileChooser *chooser, const gchar *filename);
+gchar *gtk_file_chooser_get_current_folder(GtkFileChooser *chooser);
+void gtk_file_chooser_set_filename(GtkFileChooser *chooser, const gchar *filename);
+gchar *gtk_file_chooser_get_filename(GtkFileChooser *chooser);
+void gtk_file_chooser_set_current_name(GtkFileChooser *chooser, const gchar *name);
+gchar *gtk_file_chooser_get_current_name(GtkFileChooser *chooser);
+void gtk_file_chooser_set_select_multiple(GtkFileChooser *chooser, gboolean select_multiple);
+gboolean gtk_file_chooser_get_select_multiple(GtkFileChooser *chooser);
+GSList *gtk_file_chooser_get_filenames(GtkFileChooser *chooser);
+void gtk_file_chooser_set_local_only(GtkFileChooser *chooser, gboolean local_only);
+gboolean gtk_file_chooser_get_local_only(GtkFileChooser *chooser);
+void gtk_file_chooser_add_filter(GtkFileChooser *chooser, GtkFileFilter *filter);
+void gtk_file_chooser_set_filter(GtkFileChooser *chooser, GtkFileFilter *filter);
+GtkFileFilter *gtk_file_chooser_get_filter(GtkFileChooser *chooser);
+GtkFileFilter *gtk_file_filter_new(void);
+void gtk_file_filter_set_name(GtkFileFilter *filter, const gchar *name);
+const gchar *gtk_file_filter_get_name(GtkFileFilter *filter);
+void gtk_file_filter_add_pattern(GtkFileFilter *filter, const gchar *pattern);
+GtkWidget *gtk_file_chooser_button_new(const gchar *title, GtkFileChooserAction action);
+GtkWidget *gtk_file_chooser_button_new_with_dialog(GtkWidget *dialog);
+void gtk_file_chooser_button_set_title(GtkFileChooserButton *button, const gchar *title);
+const gchar *gtk_file_chooser_button_get_title(GtkFileChooserButton *button);
+gint gtk_file_chooser_button_get_width_chars(GtkFileChooserButton *button);
+void gtk_file_chooser_button_set_width_chars(GtkFileChooserButton *button, gint n_chars);
+
+/* entry completion and icons */
+void gtk_entry_set_completion(GtkEntry *entry, GtkEntryCompletion *completion);
+GtkEntryCompletion *gtk_entry_get_completion(GtkEntry *entry);
+void gtk_entry_set_icon_from_icon_name(GtkEntry *entry, GtkEntryIconPosition icon_pos, const gchar *icon_name);
+void gtk_entry_set_icon_from_pixbuf(GtkEntry *entry, GtkEntryIconPosition icon_pos, gpointer pixbuf);
+void gtk_entry_set_icon_tooltip_text(GtkEntry *entry, GtkEntryIconPosition icon_pos, const gchar *tooltip);
+gchar *gtk_entry_get_icon_name(GtkEntry *entry, GtkEntryIconPosition icon_pos);
+GtkImageType gtk_entry_get_icon_storage_type(GtkEntry *entry, GtkEntryIconPosition icon_pos);
+gboolean gtk_entry_get_icon_activatable(GtkEntry *entry, GtkEntryIconPosition icon_pos);
+void gtk_entry_set_icon_activatable(GtkEntry *entry, GtkEntryIconPosition icon_pos, gboolean activatable);
+
+/* extra window helpers */
+void gtk_window_set_transient_for(GtkWindow *window, GtkWindow *parent);
+GtkWindow *gtk_window_get_transient_for(GtkWindow *window);
+gboolean gtk_window_get_modal(GtkWindow *window);
+gboolean gtk_window_get_decorated(GtkWindow *window);
+void gtk_window_get_default_size(GtkWindow *window, gint *width, gint *height);
+void gtk_window_set_role(GtkWindow *window, const gchar *role);
+const gchar *gtk_window_get_role(GtkWindow *window);
+void gtk_window_set_skip_pager_hint(GtkWindow *window, gboolean setting);
+void gtk_window_set_accept_focus(GtkWindow *window, gboolean setting);
+void gtk_window_set_focus_on_map(GtkWindow *window, gboolean setting);
+void gtk_window_set_urgency_hint(GtkWindow *window, gboolean setting);
+void gtk_window_set_gravity(GtkWindow *window, gint gravity);
+void gtk_window_set_icon_from_file(GtkWindow *window, const gchar *filename, GError **err);
+void gtk_window_set_default_icon_name(const gchar *name);
+void gtk_window_set_auto_startup_notification(gboolean setting);
 
 /* drawing area and widget allocation helpers */
 GtkWidget *gtk_drawing_area_new(void);

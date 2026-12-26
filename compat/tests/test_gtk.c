@@ -1855,6 +1855,142 @@ static void test_round5_headless(void) {
     gtk_widget_destroy(ps); gtk_widget_destroy(pvol); gtk_widget_destroy(pabout);
 }
 
+
+static void test_round6_headless(void) {
+    /* GtkLayout */
+    GtkWidget *lay = gtk_layout_new(NULL, NULL);
+    CHECK(lay && lay->kind == OKGTK_KIND_FIXED, "layout uses fixed container kind");
+    GtkWidget *lc = gtk_label_new("布局子项");
+    gtk_layout_put(GTK_LAYOUT(lay), lc, 20, 30);
+    CHECK(lc->fixed_x == 20 && lc->fixed_y == 30 && lc->parent == lay, "layout put sets child position");
+    gtk_layout_move(GTK_LAYOUT(lay), lc, 7, 9);
+    CHECK(lc->fixed_x == 7 && lc->fixed_y == 9, "layout move updates position");
+    gtk_layout_set_size(GTK_LAYOUT(lay), 320, 240);
+    guint lw = 0, lh = 0;
+    gtk_layout_get_size(GTK_LAYOUT(lay), &lw, &lh);
+    CHECK(lw == 320 && lh == 240, "layout size roundtrip");
+    CHECK(gtk_layout_get_hadjustment(GTK_LAYOUT(lay)) == NULL &&
+          gtk_layout_get_vadjustment(GTK_LAYOUT(lay)) == NULL, "layout adjustments return NULL");
+
+    /* GtkFileFilter */
+    GtkFileFilter *ff = gtk_file_filter_new();
+    gtk_file_filter_set_name(ff, "文本文件");
+    CHECK(strcmp(gtk_file_filter_get_name(ff), "文本文件") == 0, "file filter name");
+    gtk_file_filter_add_pattern(ff, "*.txt");
+    gtk_file_filter_add_pattern(ff, "*.md");
+    CHECK(ff->patterns && g_list_length(ff->patterns) == 2, "file filter patterns appended");
+
+    /* GtkFileChooserDialog API + directory listing */
+    GtkWidget *fcd = gtk_file_chooser_dialog_new("打开文件", NULL, GTK_FILE_CHOOSER_ACTION_OPEN,
+        "取消", GTK_RESPONSE_CANCEL, "打开", GTK_RESPONSE_ACCEPT, NULL);
+    CHECK(fcd && fcd->kind == OKGTK_KIND_DIALOG, "file chooser dialog constructed");
+    CHECK(fcd->chooser_entry && fcd->chooser_list, "file chooser has location entry and list");
+    gtk_file_chooser_set_current_folder((GtkFileChooser *)fcd, "/tmp");
+    char *cf = gtk_file_chooser_get_current_folder((GtkFileChooser *)fcd);
+    CHECK(cf && strcmp(cf, "/tmp") == 0, "file chooser current folder getter");
+    g_free(cf);
+    CHECK(fcd->chooser_list->n_children >= 1, "file chooser lists directory entries");
+    gtk_file_chooser_set_filename((GtkFileChooser *)fcd, "/tmp/okuikit-demo.txt");
+    char *fn = gtk_file_chooser_get_filename((GtkFileChooser *)fcd);
+    CHECK(fn && strcmp(fn, "/tmp/okuikit-demo.txt") == 0, "file chooser filename getter");
+    g_free(fn);
+    char *cn = gtk_file_chooser_get_current_name((GtkFileChooser *)fcd);
+    CHECK(cn && strcmp(cn, "okuikit-demo.txt") == 0, "file chooser current_name basename");
+    g_free(cn);
+    gtk_file_chooser_set_current_name((GtkFileChooser *)fcd, "新文件.txt");
+    char *fn2 = gtk_file_chooser_get_filename((GtkFileChooser *)fcd);
+    CHECK(fn2 && strcmp(fn2, "/tmp/新文件.txt") == 0, "file chooser set_current_name joins folder");
+    g_free(fn2);
+    gtk_file_chooser_set_select_multiple((GtkFileChooser *)fcd, TRUE);
+    CHECK(gtk_file_chooser_get_select_multiple((GtkFileChooser *)fcd) == TRUE, "file chooser select_multiple");
+    gtk_file_chooser_set_local_only((GtkFileChooser *)fcd, FALSE);
+    CHECK(gtk_file_chooser_get_local_only((GtkFileChooser *)fcd) == FALSE, "file chooser local_only");
+    GSList *fns = gtk_file_chooser_get_filenames((GtkFileChooser *)fcd);
+    CHECK(fns && g_slist_length(fns) == 1 && strcmp((char *)fns->data, "/tmp/新文件.txt") == 0,
+          "file chooser get_filenames list");
+    g_slist_free_full(fns, g_free);
+    gtk_file_chooser_add_filter((GtkFileChooser *)fcd, ff);
+    gtk_file_chooser_set_filter((GtkFileChooser *)fcd, ff);
+    CHECK(gtk_file_chooser_get_filter((GtkFileChooser *)fcd) == NULL, "file chooser filter getter");
+    g_free(ff->name);
+    g_list_free_full(ff->patterns, g_free);
+    g_free(ff);
+    gtk_widget_destroy(fcd);
+
+    /* GtkFileChooserButton */
+    GtkWidget *fcb = gtk_file_chooser_button_new("选择附件", GTK_FILE_CHOOSER_ACTION_OPEN);
+    CHECK(fcb && fcb->kind == OKGTK_KIND_FILE_CHOOSER_BUTTON, "file chooser button constructed");
+    CHECK(strcmp(gtk_file_chooser_button_get_title(GTK_FILE_CHOOSER_BUTTON(fcb)), "选择附件") == 0,
+          "file chooser button title getter");
+    gtk_file_chooser_button_set_title(GTK_FILE_CHOOSER_BUTTON(fcb), "选个文件");
+    CHECK(strcmp(gtk_file_chooser_button_get_title(GTK_FILE_CHOOSER_BUTTON(fcb)), "选个文件") == 0,
+          "file chooser button set_title");
+    gtk_file_chooser_button_set_width_chars(GTK_FILE_CHOOSER_BUTTON(fcb), 28);
+    CHECK(gtk_file_chooser_button_get_width_chars(GTK_FILE_CHOOSER_BUTTON(fcb)) == 28, "file chooser button width chars");
+    gtk_file_chooser_set_current_folder((GtkFileChooser *)fcb, "/tmp");
+    gtk_file_chooser_set_filename((GtkFileChooser *)fcb, "/tmp/attach.pdf");
+    char *bfn = gtk_file_chooser_get_filename((GtkFileChooser *)fcb);
+    CHECK(bfn && strcmp(bfn, "/tmp/attach.pdf") == 0, "file chooser button shares chooser fields");
+    g_free(bfn);
+    gtk_widget_destroy(fcb);
+
+    /* Entry completion + icons */
+    GtkWidget *en = gtk_entry_new();
+    GtkEntryCompletion *ec = gtk_entry_completion_new();
+    gtk_entry_set_completion(GTK_ENTRY(en), ec);
+    CHECK(gtk_entry_get_completion(GTK_ENTRY(en)) == ec, "entry completion roundtrip");
+    gtk_entry_set_icon_from_icon_name(GTK_ENTRY(en), GTK_ENTRY_ICON_PRIMARY, "edit-find");
+    gtk_entry_set_icon_from_icon_name(GTK_ENTRY(en), GTK_ENTRY_ICON_SECONDARY, "edit-clear");
+    char *ic = gtk_entry_get_icon_name(GTK_ENTRY(en), GTK_ENTRY_ICON_PRIMARY);
+    CHECK(ic && strcmp(ic, "edit-find") == 0, "entry primary icon name");
+    g_free(ic);
+    ic = gtk_entry_get_icon_name(GTK_ENTRY(en), GTK_ENTRY_ICON_SECONDARY);
+    CHECK(ic && strcmp(ic, "edit-clear") == 0, "entry secondary icon name");
+    g_free(ic);
+    CHECK(gtk_entry_get_icon_storage_type(GTK_ENTRY(en), GTK_ENTRY_ICON_PRIMARY) == GTK_IMAGE_ICON_NAME,
+          "entry icon storage type ICON_NAME");
+    CHECK(gtk_entry_get_icon_activatable(GTK_ENTRY(en), GTK_ENTRY_ICON_PRIMARY) == TRUE,
+          "entry icon activatable default");
+    gtk_entry_set_icon_activatable(GTK_ENTRY(en), GTK_ENTRY_ICON_PRIMARY, FALSE);
+    CHECK(gtk_entry_get_icon_activatable(GTK_ENTRY(en), GTK_ENTRY_ICON_PRIMARY) == FALSE,
+          "entry icon activatable setter");
+    gtk_entry_set_icon_from_icon_name(GTK_ENTRY(en), GTK_ENTRY_ICON_PRIMARY, NULL);
+    CHECK(gtk_entry_get_icon_storage_type(GTK_ENTRY(en), GTK_ENTRY_ICON_PRIMARY) == GTK_IMAGE_EMPTY,
+          "clearing entry icon reports EMPTY");
+    g_free(ec);
+    gtk_widget_destroy(en);
+
+    /* extra window helpers */
+    GtkWidget *w1 = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    GtkWidget *w2 = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(w1), 640, 480);
+    int dw = 0, dh = 0;
+    gtk_window_get_default_size(GTK_WINDOW(w1), &dw, &dh);
+    CHECK(dw == 640 && dh == 480, "window get_default_size");
+    gtk_window_set_modal(GTK_WINDOW(w2), TRUE);
+    CHECK(gtk_window_get_modal(GTK_WINDOW(w2)) == TRUE, "window modal getter");
+    CHECK(gtk_window_get_decorated(GTK_WINDOW(w1)) == TRUE, "window decorated default");
+    gtk_window_set_transient_for(GTK_WINDOW(w2), GTK_WINDOW(w1));
+    CHECK(gtk_window_get_transient_for(GTK_WINDOW(w2)) == GTK_WINDOW(w1), "window transient_for roundtrip");
+    gtk_window_set_role(GTK_WINDOW(w1), "main-window");
+    CHECK(strcmp(gtk_window_get_role(GTK_WINDOW(w1)), "main-window") == 0, "window role getter");
+    gtk_window_set_skip_pager_hint(GTK_WINDOW(w1), TRUE);
+    gtk_window_set_accept_focus(GTK_WINDOW(w1), FALSE);
+    gtk_window_set_focus_on_map(GTK_WINDOW(w1), FALSE);
+    gtk_window_set_urgency_hint(GTK_WINDOW(w1), TRUE);
+    gtk_window_set_gravity(GTK_WINDOW(w1), 5);
+    gtk_window_set_default_icon_name("okuikit");
+    gtk_window_set_auto_startup_notification(FALSE);
+    gtk_widget_destroy(w1); gtk_widget_destroy(w2);
+
+    GtkWidget *gl = g_object_new(GTK_TYPE_LAYOUT, NULL);
+    GtkWidget *gf = g_object_new(GTK_TYPE_FILE_CHOOSER_BUTTON, NULL);
+    GtkWidget *gd = g_object_new(GTK_TYPE_FILE_CHOOSER_DIALOG, NULL);
+    CHECK(gl && gl->kind == OKGTK_KIND_FIXED && gf && gf->kind == OKGTK_KIND_FILE_CHOOSER_BUTTON &&
+          gd && gd->kind == OKGTK_KIND_DIALOG, "g_object_new supports Round-6 GTypes");
+    gtk_widget_destroy(gl); gtk_widget_destroy(gf); gtk_widget_destroy(gd);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -1872,6 +2008,7 @@ int main(void) {
     test_round3_headless();
     test_round4_headless();
     test_round5_headless();
+    test_round6_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
