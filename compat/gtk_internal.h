@@ -394,6 +394,9 @@ struct _GtkWidget {
     int tool_is_important;
     int tool_use_underline;
     char *stock_id;
+    int tool_icon_size, tool_use_drag, tool_ellipsize, tool_orientation, tool_text_orientation, tool_text_align, tool_relief;
+    int tool_visible_h, tool_visible_v;
+    GtkWidget *tool_proxy, *tool_label_widget, *tool_icon_widget, *tool_text_size_group;
 
     /* GtkDrawingArea */
     int da_last_w, da_last_h;

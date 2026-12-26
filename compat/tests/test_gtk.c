@@ -3658,6 +3658,57 @@ static void test_round18_headless(void) {
     gtk_cell_area_context_reset(ctx);
 }
 
+static void test_round19_headless(void) {
+    GtkWidget *tb = gtk_toolbar_new();
+    GtkToolItem *ti = gtk_tool_item_new();
+    CHECK(tb && ti && gtk_tool_item_get_type() != 0 && gtk_toolbar_get_type() != 0, "toolbar/tool item new");
+    gtk_toolbar_insert(GTK_TOOLBAR(tb), ti, -1);
+    CHECK(gtk_toolbar_get_item_index(GTK_TOOLBAR(tb), ti) == 0 && gtk_toolbar_get_n_items(GTK_TOOLBAR(tb)) == 1, "toolbar item index");
+    CHECK(gtk_toolbar_get_drop_index(GTK_TOOLBAR(tb), 5, 5) == 1, "toolbar drop index");
+    gtk_toolbar_set_icon_size(GTK_TOOLBAR(tb), 2);
+    CHECK(gtk_toolbar_get_icon_size(GTK_TOOLBAR(tb)) == 2 && gtk_tool_shell_get_icon_size(tb) == 2, "toolbar icon size");
+    gtk_toolbar_unset_icon_size(GTK_TOOLBAR(tb));
+    CHECK(gtk_toolbar_get_icon_size(GTK_TOOLBAR(tb)) == 0, "toolbar unset icon size");
+    GtkWidget *proxy = gtk_label_new("proxy");
+    gtk_tool_item_set_proxy_menu_item(ti, "id", proxy);
+    CHECK(gtk_tool_item_get_proxy_menu_item(ti, "id") == proxy && gtk_tool_item_retrieve_proxy_menu_item(ti) == proxy, "tool item proxy menu item");
+    gtk_tool_item_set_use_drag_window(ti, TRUE);
+    CHECK(gtk_tool_item_get_use_drag_window(ti), "tool item drag window");
+    CHECK(gtk_tool_item_get_visible_horizontal(ti) && gtk_tool_item_get_visible_vertical(ti), "tool item visible defaults");
+    gtk_tool_item_set_visible_horizontal(ti, FALSE);
+    CHECK(!gtk_tool_item_get_visible_horizontal(ti), "tool item visible horizontal false");
+    CHECK(gtk_tool_item_get_ellipsize_mode(ti) == 0 && gtk_tool_item_get_toolbar_style(ti) == GTK_TOOLBAR_ICONS, "tool item style getters");
+    CHECK(gtk_tool_item_get_orientation(ti) == GTK_ORIENTATION_HORIZONTAL && gtk_tool_item_get_text_orientation(ti) == GTK_ORIENTATION_HORIZONTAL, "tool item orientation");
+    CHECK(gtk_tool_item_get_relief_style(ti) == GTK_RELIEF_NORMAL && gtk_tool_item_get_text_size_group(ti) == NULL, "tool item relief/group");
+    GtkWidget *btn = gtk_tool_button_new(NULL, "Open");
+    CHECK(gtk_tool_button_get_type() != 0 && gtk_toggle_tool_button_get_type() != 0 && gtk_menu_tool_button_get_type() != 0 && gtk_radio_tool_button_get_type() != 0, "tool button subtypes types");
+    GtkWidget *lw = gtk_label_new("lw");
+    gtk_tool_button_set_label_widget(GTK_TOOL_BUTTON(btn), lw);
+    CHECK(gtk_tool_button_get_label_widget(GTK_TOOL_BUTTON(btn)) == lw, "tool button label widget");
+    CHECK(gtk_tool_shell_get_type() != 0 && gtk_tool_shell_get_style(tb) == GTK_TOOLBAR_ICONS, "tool shell getters");
+    GtkToolItemGroup *grp = gtk_tool_item_group_new("Group");
+    GtkToolItem *a = gtk_tool_item_new(), *b = gtk_tool_item_new(), *c = gtk_tool_item_new();
+    gtk_tool_item_group_insert(grp, a, -1);
+    gtk_tool_item_group_insert(grp, b, -1);
+    gtk_tool_item_group_insert(grp, c, 0);
+    CHECK(gtk_tool_item_group_get_n_items(grp) == 3 && gtk_tool_item_group_get_nth_item(grp, 0) == c, "tool item group insert");
+    gtk_tool_item_group_set_item_position(grp, a, 2);
+    CHECK(gtk_tool_item_group_get_item_position(grp, a) == 2, "tool item group set position");
+    gtk_tool_item_group_set_label(grp, "新组");
+    CHECK(g_strcmp0(gtk_tool_item_group_get_label(grp), "新组") == 0, "tool item group label");
+    gtk_tool_item_group_set_collapsed(grp, TRUE);
+    gtk_tool_item_group_set_header_relief(grp, 1);
+    CHECK(gtk_tool_item_group_get_collapsed(grp) && gtk_tool_item_group_get_header_relief(grp) == 1, "tool item group collapsed/relief");
+    GtkWidget *pal = gtk_tool_palette_new();
+    gtk_tool_palette_set_expand(pal, TRUE);
+    gtk_tool_palette_set_exclusive(pal, TRUE);
+    gtk_tool_palette_set_icon_size(pal, 3);
+    gtk_tool_palette_set_style(pal, GTK_TOOLBAR_BOTH);
+    CHECK(gtk_tool_palette_get_expand(pal) && gtk_tool_palette_get_exclusive(pal), "tool palette flags");
+    CHECK(gtk_tool_palette_get_icon_size(pal) == 3 && gtk_tool_palette_get_style(pal) == GTK_TOOLBAR_BOTH, "tool palette size/style");
+    CHECK(gtk_tooltip_get_type() != 0 && gtk_tool_palette_get_type() != 0 && gtk_tool_item_group_get_type() != 0, "tool palette/tip types");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3688,6 +3739,7 @@ int main(void) {
     test_round16_headless();
     test_round17_headless();
     test_round18_headless();
+    test_round19_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

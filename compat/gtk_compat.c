@@ -9149,14 +9149,14 @@ gboolean gtk_toolbar_get_show_arrow(GtkToolbar *toolbar) {
     GtkWidget *w = (GtkWidget *)toolbar;
     return w && w->toolbar_show_arrow ? TRUE : FALSE;
 }
-void gtk_toolbar_set_icon_size(GtkToolbar *toolbar, gint icon_size) { (void)toolbar; (void)icon_size; }
+void gtk_toolbar_set_icon_size(GtkToolbar *toolbar, gint icon_size) { GtkWidget *w = (GtkWidget *)toolbar; if (w) w->tool_icon_size = icon_size; }
 void gtk_toolbar_set_orientation(GtkToolbar *toolbar, GtkOrientation orientation) {
     GtkWidget *w = (GtkWidget *)toolbar;
     if (w) w->orientation = orientation;
 }
 void gtk_toolbar_unset_style(GtkToolbar *toolbar) { gtk_toolbar_set_style(toolbar, GTK_TOOLBAR_ICONS); }
 
-GtkWidget *gtk_tool_item_new(void) { return gw_alloc(OKGTK_KIND_TOOL_ITEM); }
+GtkWidget *gtk_tool_item_new(void) { GtkWidget *w = gw_alloc(OKGTK_KIND_TOOL_ITEM); if (w) { w->tool_visible_h = 1; w->tool_visible_v = 1; } return w; }
 void gtk_tool_item_set_expand(GtkToolItem *tool_item, gboolean expand) {
     GtkWidget *w = (GtkWidget *)tool_item;
     if (w) { w->hexpand = expand ? 1 : 0; okgtk_request_redraw(w); }
@@ -9183,8 +9183,8 @@ gboolean gtk_tool_item_get_is_important(GtkToolItem *tool_item) {
 }
 void gtk_tool_item_set_tooltip_text(GtkToolItem *tool_item, const gchar *text) { (void)tool_item; (void)text; }
 void gtk_tool_item_set_tooltip_markup(GtkToolItem *tool_item, const gchar *markup) { (void)tool_item; (void)markup; }
-void gtk_tool_item_set_visible_horizontal(GtkToolItem *tool_item, gboolean visible_horizontal) { (void)tool_item; (void)visible_horizontal; }
-void gtk_tool_item_set_visible_vertical(GtkToolItem *tool_item, gboolean visible_vertical) { (void)tool_item; (void)visible_vertical; }
+void gtk_tool_item_set_visible_horizontal(GtkToolItem *tool_item, gboolean visible_horizontal) { GtkWidget *w = (GtkWidget *)tool_item; if (w) w->tool_visible_h = visible_horizontal ? 1 : 0; }
+void gtk_tool_item_set_visible_vertical(GtkToolItem *tool_item, gboolean visible_vertical) { GtkWidget *w = (GtkWidget *)tool_item; if (w) w->tool_visible_v = visible_vertical ? 1 : 0; }
 
 GtkWidget *gtk_tool_button_new(GtkWidget *icon_widget, const gchar *label) {
     (void)icon_widget;
