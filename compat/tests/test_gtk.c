@@ -3038,6 +3038,262 @@ static void test_round11_headless(void) {
     gtk_window_set_interactive_debugging(FALSE);
 }
 
+static gboolean pred_is_digit(gunichar ch, gpointer data) {
+    (void)data;
+    return ch >= '0' && ch <= '9';
+}
+static void test_round12_headless(void) {
+    GtkTextBuffer *b = gtk_text_buffer_new(NULL);
+    CHECK(gtk_text_buffer_get_type() == GTK_TYPE_TEXT_BUFFER, "text buffer GType");
+    GtkTextIter it;
+    gtk_text_buffer_get_start_iter(b, &it);
+    gtk_text_buffer_insert(b, &it, "Hello world. Second line!\nThird line 42", -1);
+    /* buffer helpers */
+    CHECK(gtk_text_buffer_get_text(b, &(GtkTextIter){b,0}, &(GtkTextIter){b,5}, TRUE) != NULL, "buffer get_text baseline");
+    CHECK(gtk_text_buffer_get_modified(b), "buffer modified after insert");
+    gtk_text_buffer_set_modified(b, TRUE);
+    CHECK(gtk_text_buffer_get_modified(b), "buffer set_modified true");
+    gtk_text_buffer_set_modified(b, FALSE);
+    CHECK(!gtk_text_buffer_get_modified(b), "buffer set_modified false");
+    CHECK(!gtk_text_buffer_get_has_selection(b), "buffer initially no selection");
+    GtkTextIter a, z;
+    gtk_text_buffer_get_iter_at_offset(b, &a, 0); gtk_text_buffer_get_iter_at_offset(b, &z, 5);
+    gtk_text_buffer_select_range(b, &a, &z);
+    CHECK(gtk_text_buffer_get_has_selection(b), "buffer has_selection after select_range");
+    gchar *sl = gtk_text_buffer_get_slice(b, &a, &z, TRUE);
+    CHECK(sl && strcmp(sl, "Hello") == 0, "buffer get_slice");
+    g_free(sl);
+
+    /* marks: add / move / get / delete */
+    GtkTextIter at2; gtk_text_buffer_get_iter_at_offset(b, &at2, 2);
+    GtkTextMark *m = gtk_text_buffer_add_mark(b, "m1", &at2);
+    CHECK(m != NULL, "buffer add_mark returns mark");
+    gtk_text_buffer_get_iter_at_mark(b, &at2, m);
+    CHECK(gtk_text_iter_get_offset(&at2) == 2, "mark placed at offset 2");
+    GtkTextIter mv; gtk_text_buffer_get_iter_at_offset(b, &mv, 4);
+    gtk_text_buffer_move_mark_by_name(b, "m1", &mv);
+    gtk_text_buffer_get_iter_at_mark(b, &at2, m);
+    CHECK(gtk_text_iter_get_offset(&at2) == 4, "mark moved by name");
+    gtk_text_buffer_delete_mark_by_name(b, "m1");
+    CHECK(gtk_text_buffer_get_mark(b, "m1") == NULL, "mark deleted by name");
+    GtkTextMark *m2 = gtk_text_buffer_create_mark(b, "m2", &mv, FALSE);
+    gtk_text_buffer_delete_mark(b, m2);
+    CHECK(gtk_text_buffer_get_mark(b, "m2") == NULL, "mark deleted direct");
+
+    /* clipboard copy/cut/paste uses process clipboard */
+    GtkClipboard *cb = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    gtk_text_buffer_select_range(b, &a, &z);
+    gtk_text_buffer_copy_clipboard(b, cb);
+    gchar *ct = gtk_clipboard_wait_for_text(cb);
+    CHECK(ct && strcmp(ct, "Hello") == 0, "buffer copy_clipboard sets clipboard");
+    g_free(ct);
+    GtkTextIter endit; gtk_text_buffer_get_end_iter(b, &endit);
+    gtk_text_buffer_paste_clipboard(b, cb, &endit, TRUE);
+    gchar *bt = gtk_text_buffer_get_text(b, &a, &endit, TRUE);
+    CHECK(bt && strstr(bt, "Hello") != NULL, "buffer paste_clipboard inserts text");
+    g_free(bt);
+    /* reset buffer text for clean iterator tests */
+    GtkTextBuffer *tb = gtk_text_buffer_new(NULL);
+    GtkTextIter ti; gtk_text_buffer_get_start_iter(tb, &ti);
+    gtk_text_buffer_insert(tb, &ti, "Hello world. Second line!\nThird line 42", -1);
+
+    /* iterator copy/free/assign/get_buffer */
+    GtkTextIter i1, i2;
+    gtk_text_buffer_get_iter_at_offset(tb, &i1, 3);
+    GtkTextIter *ic = gtk_text_iter_copy(&i1);
+    CHECK(ic && gtk_text_iter_get_offset(ic) == 3 && gtk_text_iter_get_buffer(ic) == tb, "iter copy/get_buffer");
+    gtk_text_iter_assign(&i2, ic);
+    CHECK(gtk_text_iter_equal(&i1, &i2), "iter assign");
+    gtk_text_iter_free(ic);
+    CHECK(gtk_text_iter_get_type() != 0, "iter get_type");
+    gtk_text_buffer_get_start_iter(tb, &i1);
+    CHECK(gtk_text_iter_is_start(&i1), "iter is_start");
+    gtk_text_buffer_get_end_iter(tb, &i2);
+    CHECK(gtk_text_iter_is_end(&i2), "iter is_end");
+    GtkTextIter r1, r2;
+    gtk_text_buffer_get_iter_at_offset(tb, &r1, 2); gtk_text_buffer_get_iter_at_offset(tb, &r2, 8);
+    GtkTextIter rmid; gtk_text_buffer_get_iter_at_offset(tb, &rmid, 5);
+    CHECK(gtk_text_iter_in_range(&rmid, &r1, &r2), "iter in_range true");
+    CHECK(!gtk_text_iter_in_range(&r1, &r1, &r2), "iter in_range excludes start");
+    GtkTextIter o1, o2; gtk_text_buffer_get_iter_at_offset(tb, &o1, 9); gtk_text_buffer_get_iter_at_offset(tb, &o2, 2);
+    gtk_text_iter_order(&o1, &o2);
+    CHECK(gtk_text_iter_get_offset(&o1) == 2 && gtk_text_iter_get_offset(&o2) == 9, "iter order swaps");
+
+    /* forward/backward chars and lines */
+    gtk_text_buffer_get_start_iter(tb, &i1);
+    CHECK(gtk_text_iter_forward_chars(&i1, 5) && gtk_text_iter_get_offset(&i1) == 5, "iter forward_chars 5");
+    CHECK(gtk_text_iter_backward_chars(&i1, 2) && gtk_text_iter_get_offset(&i1) == 3, "iter backward_chars 2");
+    CHECK(gtk_text_iter_forward_lines(&i1, 2) == FALSE || gtk_text_iter_get_line(&i1) >= 1, "iter forward_lines bounded");
+    gtk_text_buffer_get_start_iter(tb, &i1);
+    CHECK(gtk_text_iter_forward_line(&i1) && gtk_text_iter_get_line(&i1) == 1, "iter forward_line");
+    CHECK(gtk_text_iter_backward_lines(&i1, 1) && gtk_text_iter_get_line(&i1) == 0, "iter backward_lines");
+    CHECK(gtk_text_iter_forward_visible_lines(&i1, 1) && gtk_text_iter_get_line(&i1) == 1, "iter forward_visible_lines");
+    CHECK(gtk_text_iter_backward_visible_lines(&i1, 1) && gtk_text_iter_get_line(&i1) == 0, "iter backward_visible_lines");
+    gtk_text_buffer_get_iter_at_line(tb, &i1, 0);
+    gtk_text_iter_forward_to_line_end(&i1);
+    CHECK(gtk_text_iter_ends_line(&i1), "iter forward_to_line_end -> ends_line");
+    CHECK(gtk_text_iter_starts_line(&i1) == FALSE, "iter starts_line false mid-line");
+    gtk_text_buffer_get_start_iter(tb, &i1);
+    CHECK(gtk_text_iter_starts_line(&i1), "iter starts_line at line start");
+    gtk_text_iter_set_line_index(&i1, 4);
+    CHECK(gtk_text_iter_get_line_index(&i1) == 4 && gtk_text_iter_get_visible_line_index(&i1) == 4, "iter set/get line_index");
+    gtk_text_buffer_get_start_iter(tb, &i1);
+    CHECK(gtk_text_iter_get_bytes_in_line(&i1) == 26, "iter bytes_in_line includes newline");
+    CHECK(gtk_text_iter_get_chars_in_line(&i1) == 26, "iter chars_in_line includes newline");
+    gtk_text_buffer_get_start_iter(tb, &i1);
+    gtk_text_iter_set_line_offset(&i1, 6);
+    CHECK(gtk_text_iter_get_visible_line_offset(&i1) == 6, "iter visible_line_offset");
+    gtk_text_iter_set_visible_line_offset(&i1, 2);
+    CHECK(gtk_text_iter_get_visible_line_index(&i1) == 2, "iter set_visible_line_offset");
+    gtk_text_iter_set_visible_line_index(&i1, 5);
+    CHECK(gtk_text_iter_get_offset(&i1) == 5, "iter set_visible_line_index");
+    gtk_text_buffer_get_iter_at_offset(tb, &i1, 1);
+    CHECK(gtk_text_iter_is_cursor_position(&i1), "iter is_cursor_position ascii");
+    gtk_text_buffer_get_start_iter(tb, &i1);
+    CHECK(gtk_text_iter_forward_cursor_position(&i1) && gtk_text_iter_get_offset(&i1) == 1, "iter forward_cursor_position");
+    CHECK(gtk_text_iter_forward_cursor_positions(&i1, 2) && gtk_text_iter_get_offset(&i1) == 3, "iter forward_cursor_positions 2");
+    CHECK(gtk_text_iter_backward_cursor_position(&i1) && gtk_text_iter_get_offset(&i1) == 2, "iter backward_cursor_position");
+    CHECK(gtk_text_iter_backward_cursor_positions(&i1, 2) && gtk_text_iter_get_offset(&i1) == 0, "iter backward_cursor_positions 2");
+    gtk_text_buffer_get_start_iter(tb, &i1);
+    CHECK(gtk_text_iter_forward_visible_cursor_position(&i1) && gtk_text_iter_get_offset(&i1) == 1, "iter forward_visible_cursor_position");
+    CHECK(gtk_text_iter_forward_visible_cursor_positions(&i1, 1) && gtk_text_iter_get_offset(&i1) == 2, "iter forward_visible_cursor_positions");
+    CHECK(gtk_text_iter_backward_visible_cursor_position(&i1) && gtk_text_iter_get_offset(&i1) == 1, "iter backward_visible_cursor_position");
+    CHECK(gtk_text_iter_backward_visible_cursor_positions(&i1, 1) && gtk_text_iter_get_offset(&i1) == 0, "iter backward_visible_cursor_positions");
+
+    /* words */
+    GtkTextIter w; gtk_text_buffer_get_iter_at_offset(tb, &w, 0);
+    CHECK(gtk_text_iter_inside_word(&w) && gtk_text_iter_starts_word(&w), "iter starts/inside word at 0");
+    CHECK(gtk_text_iter_forward_word_end(&w) && gtk_text_iter_get_offset(&w) == 5, "iter forward_word_end Hello");
+    CHECK(gtk_text_iter_ends_word(&w), "iter ends_word after Hello");
+    CHECK(!gtk_text_iter_inside_word(&w), "iter inside_word false at space");
+    CHECK(gtk_text_iter_backward_word_start(&w) && gtk_text_iter_get_offset(&w) == 0, "iter backward_word_start");
+    CHECK(gtk_text_iter_forward_word_ends(&w, 2) && gtk_text_iter_get_offset(&w) == 11, "iter forward_word_ends 2");
+    CHECK(gtk_text_iter_backward_word_starts(&w, 2) && gtk_text_iter_get_offset(&w) == 0, "iter backward_word_starts 2");
+    GtkTextIter vw; gtk_text_buffer_get_start_iter(tb, &vw);
+    CHECK(gtk_text_iter_forward_visible_word_end(&vw) && gtk_text_iter_get_offset(&vw) == 5, "iter forward_visible_word_end");
+    CHECK(gtk_text_iter_backward_visible_word_start(&vw) && gtk_text_iter_get_offset(&vw) == 0, "iter backward_visible_word_start");
+    CHECK(gtk_text_iter_forward_visible_word_ends(&vw, 1) && gtk_text_iter_get_offset(&vw) == 5, "iter forward_visible_word_ends");
+    CHECK(gtk_text_iter_backward_visible_word_starts(&vw, 1) && gtk_text_iter_get_offset(&vw) == 0, "iter backward_visible_word_starts");
+
+    /* sentences */
+    GtkTextIter s1; gtk_text_buffer_get_start_iter(tb, &s1);
+    CHECK(gtk_text_iter_starts_sentence(&s1), "iter starts_sentence at 0");
+    CHECK(gtk_text_iter_forward_sentence_end(&s1), "iter forward_sentence_end");
+    CHECK(gtk_text_iter_get_offset(&s1) >= 12, "iter forward_sentence_end past first period");
+    CHECK(gtk_text_iter_ends_sentence(&(GtkTextIter){tb, 12}), "iter ends_sentence after period offset 12");
+    GtkTextIter s2; gtk_text_buffer_get_iter_at_offset(tb, &s2, 14);
+    CHECK(gtk_text_iter_inside_sentence(&s2), "iter inside_sentence");
+    CHECK(gtk_text_iter_backward_sentence_start(&s2), "iter backward_sentence_start");
+    CHECK(gtk_text_iter_get_offset(&s2) >= 13, "iter backward_sentence_start advanced past first sentence");
+    gtk_text_buffer_get_start_iter(tb, &s1);
+    CHECK(gtk_text_iter_forward_sentence_ends(&s1, 1), "iter forward_sentence_ends");
+    GtkTextIter s3; gtk_text_buffer_get_iter_at_offset(tb, &s3, 20);
+    CHECK(gtk_text_iter_backward_sentence_starts(&s3, 1), "iter backward_sentence_starts");
+
+    /* text/slices/search/find char */
+    gchar *tx = gtk_text_iter_get_text(&(GtkTextIter){tb,0}, &(GtkTextIter){tb,5});
+    CHECK(tx && strcmp(tx, "Hello") == 0, "iter get_text");
+    g_free(tx);
+    gchar *sl2 = gtk_text_iter_get_slice(&(GtkTextIter){tb,6}, &(GtkTextIter){tb,11});
+    CHECK(sl2 && strcmp(sl2, "world") == 0, "iter get_slice");
+    g_free(sl2);
+    gchar *vt = gtk_text_iter_get_visible_text(&(GtkTextIter){tb,0}, &(GtkTextIter){tb,5});
+    gchar *vs = gtk_text_iter_get_visible_slice(&(GtkTextIter){tb,0}, &(GtkTextIter){tb,5});
+    CHECK(vt && strcmp(vt, "Hello") == 0 && vs && strcmp(vs, "Hello") == 0, "iter visible text/slice");
+    g_free(vt); g_free(vs);
+    gchar *nl = gtk_text_iter_get_text(&(GtkTextIter){tb,11}, &(GtkTextIter){tb,13});
+    CHECK(nl && nl[0] == '.' && nl[1] == ' ', "iter get_text includes punctuation");
+    g_free(nl);
+    GtkTextIter ms, me, st0; gtk_text_buffer_get_start_iter(tb, &st0);
+    CHECK(gtk_text_iter_forward_search(&st0, "world", 0, &ms, &me, NULL) && gtk_text_iter_get_offset(&ms) == 6 && gtk_text_iter_get_offset(&me) == 11, "iter forward_search");
+    gchar *found = gtk_text_iter_get_text(&ms, &me);
+    CHECK(found && strcmp(found, "world") == 0, "iter forward_search match text");
+    g_free(found);
+    CHECK(gtk_text_iter_forward_search(&st0, "WORLD", GTK_TEXT_SEARCH_CASE_INSENSITIVE, &ms, &me, NULL) && gtk_text_iter_get_offset(&ms) == 6, "iter forward_search case-insensitive");
+    GtkTextIter lim; gtk_text_buffer_get_iter_at_offset(tb, &lim, 4);
+    CHECK(!gtk_text_iter_forward_search(&st0, "world", 0, &ms, &me, &lim), "iter forward_search respects limit");
+    GtkTextIter bs; gtk_text_buffer_get_iter_at_offset(tb, &bs, 11);
+    CHECK(gtk_text_iter_backward_search(&bs, "Hello", 0, &ms, &me, NULL) && gtk_text_iter_get_offset(&ms) == 0 && gtk_text_iter_get_offset(&me) == 5, "iter backward_search");
+    GtkTextIter fc; gtk_text_buffer_get_start_iter(tb, &fc);
+    CHECK(gtk_text_iter_forward_find_char(&fc, pred_is_digit, NULL, NULL) && gtk_text_iter_get_char(&fc) == '4', "iter forward_find_char digit");
+    GtkTextIter bc; gtk_text_buffer_get_end_iter(tb, &bc);
+    CHECK(gtk_text_iter_backward_find_char(&bc, pred_is_digit, NULL, NULL) && gtk_text_iter_get_char(&bc) == '2', "iter backward_find_char digit");
+    GtkTextIter fc0; gtk_text_buffer_get_start_iter(tb, &fc0);
+    CHECK(!gtk_text_iter_forward_find_char(&fc0, pred_is_digit, NULL, NULL) || gtk_text_iter_get_char(&fc0) == '4', "iter find_char agrees");
+    CHECK(gtk_text_iter_editable(&st0, TRUE) && !gtk_text_iter_editable(&st0, FALSE), "iter editable reflects default");
+    CHECK(gtk_text_iter_can_insert(&st0, TRUE) && !gtk_text_iter_can_insert(&st0, FALSE), "iter can_insert reflects default");
+
+    /* tags/attrs placeholders and marks list */
+    CHECK(gtk_text_iter_get_tags(&st0) == NULL && gtk_text_iter_get_toggled_tags(&st0, TRUE) == NULL, "iter tags lists empty");
+    CHECK(!gtk_text_iter_has_tag(&st0, NULL) && !gtk_text_iter_toggles_tag(&st0, NULL) && !gtk_text_iter_begins_tag(&st0, NULL) && !gtk_text_iter_ends_tag(&st0, NULL), "iter tag query false");
+    GtkTextIter tt; gtk_text_buffer_get_iter_at_offset(tb, &tt, 5);
+    CHECK(!gtk_text_iter_forward_to_tag_toggle(&tt, NULL) && !gtk_text_iter_backward_to_tag_toggle(&tt, NULL), "iter tag toggle false");
+    CHECK(gtk_text_iter_get_attributes(&st0) == NULL && gtk_text_iter_get_language(&st0) == NULL && gtk_text_iter_get_pixbuf(&st0) == NULL && gtk_text_iter_get_child_anchor(&st0) == NULL, "iter attributes/language/pixbuf/anchor null");
+    GtkTextIter mk; gtk_text_buffer_get_iter_at_offset(tb, &mk, 5);
+    GtkTextMark *m3 = gtk_text_buffer_create_mark(tb, "m3", &mk, FALSE);
+    GList *ml = gtk_text_iter_get_marks(&mk);
+    CHECK(gtk_text_iter_get_offset(&mk) == 5 && gtk_text_iter_get_buffer(&mk) == tb && ml != NULL, "iter get_marks at mark offset");
+    g_list_free(ml); gtk_text_buffer_delete_mark(tb, m3);
+
+    /* buffer insert range / tags variants / child anchor / interactive */
+    GtkTextBuffer *tb2 = gtk_text_buffer_new(NULL);
+    GtkTextIter j; gtk_text_buffer_get_start_iter(tb2, &j);
+    GtkTextIter ss; gtk_text_buffer_get_iter_at_offset(tb, &ss, 0);
+    GtkTextIter ee; gtk_text_buffer_get_iter_at_offset(tb, &ee, 5);
+    gtk_text_buffer_insert_range(tb2, &j, &ss, &ee);
+    gtk_text_buffer_get_bounds(tb2, &ss, &ee);
+    gchar *rng = gtk_text_buffer_get_text(tb2, &ss, &ee, TRUE);
+    CHECK(rng && strcmp(rng, "Hello") == 0, "buffer insert_range copies range");
+    g_free(rng);
+    CHECK(gtk_text_buffer_insert_range_interactive(tb2, &j, &ss, &ee, FALSE) == FALSE, "buffer insert_range_interactive false when not editable");
+    CHECK(gtk_text_buffer_insert_range_interactive(tb2, &j, &ss, &ee, TRUE), "buffer insert_range_interactive true");
+    gtk_text_buffer_get_end_iter(tb2, &j);
+    gtk_text_buffer_insert_with_tags(tb2, &j, " t", -1, NULL);
+    gtk_text_buffer_insert_with_tags_by_name(tb2, &j, " b", -1, "bold", NULL);
+    gtk_text_buffer_get_bounds(tb2, &ss, &ee);
+    rng = gtk_text_buffer_get_text(tb2, &ss, &ee, TRUE);
+    CHECK(rng && strstr(rng, " t b") != NULL, "buffer insert_with_tags variants");
+    g_free(rng);
+    gtk_text_buffer_get_end_iter(tb2, &j);
+    gtk_text_buffer_insert_pixbuf(tb2, &j, NULL);
+    gtk_text_buffer_insert_child_anchor(tb2, &j, NULL);
+    gtk_text_buffer_insert_child_anchor(tb2, &j, NULL);
+    CHECK(gtk_text_buffer_create_child_anchor(tb2, &j) == NULL, "buffer create_child_anchor placeholder null");
+    gtk_text_buffer_get_iter_at_child_anchor(tb2, &ss, NULL);
+    CHECK(gtk_text_iter_get_offset(&ss) == 0, "buffer get_iter_at_child_anchor at start");
+    gtk_text_buffer_get_end_iter(tb2, &j);
+    gtk_text_buffer_insert_interactive(tb2, &j, " no", -1, FALSE);
+    gtk_text_buffer_insert_interactive(tb2, &j, " yes", -1, TRUE);
+    gtk_text_buffer_insert_interactive_at_cursor(tb2, " cur", -1, TRUE);
+    gtk_text_buffer_get_bounds(tb2, &ss, &ee);
+    rng = gtk_text_buffer_get_text(tb2, &ss, &ee, TRUE);
+    CHECK(rng && strstr(rng, " yes cur") != NULL && strstr(rng, " no") == NULL, "buffer insert_interactive variants");
+    g_free(rng);
+    gtk_text_buffer_get_bounds(tb2, &ss, &ee);
+    CHECK(gtk_text_buffer_delete_interactive(tb2, &ss, &ee, FALSE) == FALSE, "buffer delete_interactive false when not editable");
+    gtk_text_buffer_get_end_iter(tb2, &ee);
+    gtk_text_buffer_get_start_iter(tb2, &ss);
+    CHECK(gtk_text_buffer_delete_interactive(tb2, &ss, &ee, TRUE), "buffer delete_interactive deletes all");
+    gtk_text_buffer_get_bounds(tb2, &ss, &ee);
+    CHECK(gtk_text_iter_equal(&ss, &ee), "buffer empty after delete_interactive");
+
+    /* tags no-op + tag table */
+    CHECK(gtk_text_buffer_get_tag_table(tb2) == NULL && gtk_text_buffer_get_copy_target_list(tb2) == NULL && gtk_text_buffer_get_paste_target_list(tb2) == NULL, "buffer tag table/target lists null");
+    GtkTextTag *tag = gtk_text_buffer_create_tag(tb2, "bold", "weight", 700, NULL);
+    CHECK(tag != NULL, "buffer create_tag returns non-null");
+    g_free(tag);
+    gtk_text_buffer_apply_tag(tb2, NULL, &ss, &ee);
+    gtk_text_buffer_remove_tag(tb2, NULL, &ss, &ee);
+    gtk_text_buffer_apply_tag_by_name(tb2, "bold", &ss, &ee);
+    gtk_text_buffer_remove_tag_by_name(tb2, "bold", &ss, &ee);
+    gtk_text_buffer_remove_all_tags(tb2, &ss, &ee);
+    gtk_text_buffer_begin_user_action(tb2);
+    gtk_text_buffer_end_user_action(tb2);
+    gtk_text_buffer_add_selection_clipboard(tb2, cb);
+    gtk_text_buffer_remove_selection_clipboard(tb2, cb);
+    CHECK(TRUE, "buffer tag/action/clipboard helpers no crash");
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3061,6 +3317,7 @@ int main(void) {
     test_round9_headless();
     test_round10_headless();
     test_round11_headless();
+    test_round12_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
