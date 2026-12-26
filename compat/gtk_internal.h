@@ -450,6 +450,76 @@ struct _GtkWidget {
     char *window_role;
     int window_modal, window_decorated, window_resizable;
 
+
+    /* Round 11: GtkLabel / GtkEntry / GtkComboBox / GtkWindow extra properties */
+    int label_angle;
+    int label_ellipsize;
+    int label_justify;
+    int label_wrap;
+    int label_wrap_mode;
+    int label_lines;
+    int label_max_width_chars;
+    guint label_mnemonic_keyval;
+    GtkWidget *label_mnemonic_widget;
+    int label_selectable;
+    int label_selection_start, label_selection_end;
+    int label_single_line_mode;
+    int label_track_visited_links;
+    int label_use_markup;
+    int label_use_underline;
+    float label_yalign;
+    gpointer label_attrs;
+    char *label_pattern;
+    char *label_current_uri;
+    int label_width_chars;
+
+    int entry_activates_default;
+    int entry_has_frame;
+    float entry_alignment;
+    gpointer entry_buffer;
+    gpointer entry_cursor_hadjustment;
+    int entry_invisible_char;
+    int entry_invisible_set;
+    int entry_max_width_chars;
+    int entry_overwrite_mode;
+    double entry_progress;
+    double entry_pulse_step;
+    gpointer entry_tabs;
+    int entry_visibility;
+    gpointer entry_layout;
+    gpointer entry_inner_border;
+    gpointer entry_attrs;
+    int entry_icon_drag_source;
+    int entry_input_hints;
+    int entry_input_purpose;
+
+    int combo_wrap_width, combo_row_span, combo_col_span;
+    int combo_add_tearoffs, combo_focus_on_click, combo_button_sensitivity;
+    int combo_popup_fixed_width;
+    int combo_id_column, combo_entry_text_col;
+    int combo_has_entry;
+    GtkTreeModel *combo_model;
+    gpointer combo_row_sep_func, combo_row_sep_data;
+    char *combo_title;
+    int combo_active_iter_set;
+    GtkTreeIter combo_active_iter;
+
+    int win_accept_focus, win_deletable, win_destroy_with_parent;
+    int win_focus_on_map, win_focus_visible, win_gravity, win_type_hint;
+    int win_skip_pager, win_skip_taskbar, win_urgency, win_mnemonics_visible;
+    int win_mnemonic_modifier;
+    int win_resize_grip, win_hide_titlebar_when_max, win_keep_below, win_keep_above;
+    int win_stick, win_iconify, win_maximized, win_fullscreen;
+    int win_fullscreen_monitor;
+    double win_opacity;
+    GtkWidget *win_default_widget;
+    GtkWidget *win_focus_widget;
+    int win_pos_x, win_pos_y;
+    GtkWidget *win_attached_to;
+    guint win_default_icon_list; /* placeholder for GList* pointers kept in app */
+    char *win_icon_name_cached;
+    gpointer win_group;
+
     GtkStyleContext style;
     int realized;
 };

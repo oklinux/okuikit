@@ -417,6 +417,23 @@ static GtkWidget *gw_alloc(OkGtkKind kind) {
     w->default_w = 400;
     w->default_h = 300;
     w->decorated = 1;
+    w->entry_visibility = 1;
+    w->entry_has_frame = 1;
+    w->entry_pulse_step = 0.1;
+    w->entry_invisible_char = '*';
+    w->label_yalign = 0.5f;
+    w->label_wrap_mode = 2;
+    w->combo_focus_on_click = 1;
+    w->combo_button_sensitivity = 1;
+    w->combo_popup_fixed_width = 1;
+    w->combo_row_span = 1;
+    w->combo_col_span = 1;
+    w->win_opacity = 1.0;
+    w->win_deletable = 1;
+    w->win_accept_focus = 1;
+    w->win_focus_on_map = 1;
+    w->win_gravity = 5;
+    w->win_type_hint = 0;
     w->resizable = 1;
     w->label_xalign = 0.0f;
     w->range_min = 0;
@@ -4351,17 +4368,13 @@ void gtk_window_close(GtkWindow *window) {
 }
 void gtk_window_move(GtkWindow *window, gint x, gint y) {
     GtkWidget *w = (GtkWidget *)window;
+    if (w) { w->win_pos_x = x; w->win_pos_y = y; }
     if (w && w->okwin) ok_window_move(w->okwin, x, y);
 }
 void gtk_window_resize(GtkWindow *window, gint width, gint height) {
     gtk_window_set_default_size(window, width, height);
 }
-gboolean gtk_window_set_focus(GtkWindow *window, GtkWidget *focus) { (void)window; (void)focus; return FALSE; }
-GtkWidget *gtk_window_get_focus(GtkWindow *window) { (void)window; return NULL; }
-void gtk_window_set_default(GtkWindow *window, GtkWidget *default_widget) { (void)window; (void)default_widget; }
 void gtk_window_add_accel_group(GtkWindow *window, GtkAccelGroup *accel_group) { (void)window; (void)accel_group; }
-void gtk_window_set_keep_above(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
-void gtk_window_maximize(GtkWindow *window) { (void)window; }
 void gtk_window_set_modal(GtkWindow *window, gboolean modal) {
     GtkWidget *w = (GtkWidget *)window;
     if (w) w->window_modal = modal ? 1 : 0;
@@ -4370,8 +4383,6 @@ void gtk_window_set_icon_name(GtkWindow *window, const gchar *name) {
     GtkWidget *w = (GtkWidget *)window;
     if (w) set_string(&w->icon_name, name ? name : "");
 }
-void gtk_window_set_type_hint(GtkWindow *window, gint hint) { (void)window; (void)hint; }
-void gtk_window_set_skip_taskbar_hint(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
 void gtk_window_set_visual(GtkWindow *window, gpointer visual) { (void)window; (void)visual; }
 void gtk_window_set_screen(GtkWindow *window, gpointer screen) { (void)window; (void)screen; }
 
@@ -4839,22 +4850,12 @@ const gchar *gtk_label_get_text(GtkLabel *label) {
     return w && w->text ? w->text : "";
 }
 void gtk_label_set_markup(GtkLabel *label, const gchar *str) {
+    GtkWidget *w = (GtkWidget *)label;
     char *plain = strip_markup(str);
     gtk_label_set_text(label, plain);
+    if (w) w->label_use_markup = 1;
     g_free(plain);
 }
-void gtk_label_set_mnemonic_widget(GtkLabel *label, GtkWidget *widget) { (void)label; (void)widget; }
-void gtk_label_set_xalign(GtkLabel *label, gfloat xalign) {
-    GtkWidget *w = (GtkWidget *)label;
-    if (w) { w->label_xalign = xalign; okgtk_request_redraw(w); }
-}
-void gtk_label_set_yalign(GtkLabel *label, gfloat yalign) { (void)label; (void)yalign; }
-void gtk_label_set_justify(GtkLabel *label, GtkJustification jtype) { (void)label; (void)jtype; }
-void gtk_label_set_line_wrap(GtkLabel *label, gboolean wrap) { (void)label; (void)wrap; }
-void gtk_label_set_selectable(GtkLabel *label, gboolean setting) { (void)label; (void)setting; }
-void gtk_label_set_ellipsize(GtkLabel *label, gint mode) { (void)label; (void)mode; }
-void gtk_label_set_max_width_chars(GtkLabel *label, gint n_chars) { (void)label; (void)n_chars; }
-void gtk_label_set_width_chars(GtkLabel *label, gint n_chars) { (void)label; (void)n_chars; }
 
 /* ------------------------------------------------------------------ */
 /* Buttons / toggles / checks / radios                                 */
@@ -5015,13 +5016,6 @@ void gtk_entry_set_width_chars(GtkEntry *entry, gint n_chars) {
     GtkWidget *w = (GtkWidget *)entry;
     if (w) { w->width_chars = n_chars > 0 ? n_chars : 0; okgtk_request_redraw(w); }
 }
-void gtk_entry_set_max_width_chars(GtkEntry *entry, gint n_chars) { (void)entry; (void)n_chars; }
-void gtk_entry_set_max_length(GtkEntry *entry, gint max) { (void)entry; (void)max; }
-gint gtk_entry_get_max_length(GtkEntry *entry) { (void)entry; return 0; }
-void gtk_entry_set_visibility(GtkEntry *entry, gboolean visible) { (void)entry; (void)visible; }
-void gtk_entry_set_invisible_char(GtkEntry *entry, gunichar ch) { (void)entry; (void)ch; }
-void gtk_entry_set_activates_default(GtkEntry *entry, gboolean setting) { (void)entry; (void)setting; }
-void gtk_entry_set_alignment(GtkEntry *entry, gfloat xalign) { (void)entry; (void)xalign; }
 void gtk_entry_set_editable(GtkEntry *entry, gboolean editable) {
     gtk_widget_set_sensitive((GtkWidget *)entry, editable);
 }
@@ -5393,7 +5387,6 @@ void gtk_combo_box_set_active(GtkComboBox *combo_box, gint index_) {
     }
     okgtk_request_redraw(w);
 }
-void gtk_combo_box_set_entry_text_column(GtkComboBox *combo_box, gint text_column) { (void)combo_box; (void)text_column; }
 
 /* ------------------------------------------------------------------ */
 /* Image                                                               */
@@ -10382,15 +10375,9 @@ const gchar *gtk_window_get_role(GtkWindow *window) {
     GtkWidget *w = (GtkWidget *)window;
     return (w && w->window_role) ? w->window_role : "";
 }
-void gtk_window_set_skip_pager_hint(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
-void gtk_window_set_accept_focus(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
-void gtk_window_set_focus_on_map(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
-void gtk_window_set_urgency_hint(GtkWindow *window, gboolean setting) { (void)window; (void)setting; }
-void gtk_window_set_gravity(GtkWindow *window, gint gravity) { (void)window; (void)gravity; }
 void gtk_window_set_icon_from_file(GtkWindow *window, const gchar *filename, GError **err) {
     (void)window; (void)filename; if (err) *err = NULL;
 }
-void gtk_window_set_default_icon_name(const gchar *name) { (void)name; }
 void gtk_window_set_auto_startup_notification(gboolean setting) { (void)setting; }
 
 /* ------------------------------------------------------------------ */
