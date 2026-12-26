@@ -1408,6 +1408,347 @@ static GtkWidget *menu_item_alloc(OkGtkKind kind, const char *label) {
     return w;
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Round-4 widgets: popover, calendar, color/font/link buttons          */
+/* ------------------------------------------------------------------ */
+static int cal_month_days(int year, int month0) {
+    static const int dm[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (month0 < 0) month0 = 0;
+    if (month0 > 11) month0 = 11;
+    int d = dm[month0];
+    if (month0 == 1 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0)) d = 29;
+    return d;
+}
+static int cal_first_weekday(int year, int month0) {
+    struct tm t;
+    memset(&t, 0, sizeof(t));
+    t.tm_year = year - 1900;
+    t.tm_mon = month0;
+    t.tm_mday = 1;
+    t.tm_hour = 12;
+    mktime(&t);
+    return (t.tm_wday + 6) % 7;
+}
+static double cal_now_seconds(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+}
+
+static void draw_popover_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    OkRect r = ow->rect;
+    ok_surface_fill_round(s, r.x, r.y, r.w, r.h, 6, t->window_bg);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, t->window_border);
+    ok_surface_hline(s, r.x + 1, r.y + 1, r.w - 2, t->window_bg);
+}
+
+static void draw_calendar_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw) return;
+    OkRect r = ow->rect;
+    ok_surface_fill(s, r.x, r.y, r.w, r.h, t->window_bg);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, t->window_border);
+    /* header */
+    int hh = 30;
+    char title[64];
+    g_snprintf(title, sizeof(title), "%d年%d月", gw->cal_year, gw->cal_month + 1);
+    draw_text_in(s, ctx, (OkRect){ r.x + 26, r.y + 2, r.w - 52, hh }, title,
+                 t->panel_text, OK_ALIGN_CENTER, 0);
+    int ax = r.x + 12, ay = r.y + hh / 2;
+    ok_surface_fill(s, ax - 1, ay, 7, 2, t->accent_dark);
+    ok_surface_fill(s, ax, ay - 3, 2, 2, t->accent_dark);
+    ok_surface_fill(s, ax + 1, ay + 1, 2, 2, t->accent_dark);
+    int bx = r.x + r.w - 18, by = ay;
+    ok_surface_fill(s, bx - 1, by, 7, 2, t->accent_dark);
+    ok_surface_fill(s, bx + 3, by - 3, 2, 2, t->accent_dark);
+    ok_surface_fill(s, bx + 2, by + 1, 2, 2, t->accent_dark);
+    ok_surface_hline(s, r.x + 1, r.y + hh, r.w - 2, t->panel_border);
+    /* weekdays */
+    static const char *wd[7] = {"一", "二", "三", "四", "五", "六", "日"};
+    int wy = r.y + hh + 2;
+    int wh = 20;
+    int cw = (r.w - 8) / 7;
+    if (cw < 20) cw = 20;
+    for (int c = 0; c < 7; c++) {
+        int x = r.x + 4 + c * cw;
+        draw_text_in(s, ctx, (OkRect){ x, wy, cw, wh }, wd[c], t->text_muted, OK_ALIGN_CENTER, 0);
+    }
+    /* days grid */
+    int grid_y = wy + wh + 2;
+    int rows = 6;
+    int rh = (r.y + r.h - 4 - grid_y) / rows;
+    if (rh < 18) rh = 18;
+    int first = cal_first_weekday(gw->cal_year, gw->cal_month);
+    int ndays = cal_month_days(gw->cal_year, gw->cal_month);
+    for (int idx = 0; idx < 42; idx++) {
+        int day = idx - first + 1;
+        if (day < 1 || day > ndays) continue;
+        int row = idx / 7, col = idx % 7;
+        int x = r.x + 4 + col * cw;
+        int y = grid_y + row * rh;
+        int sel = (day == gw->cal_sel_day);
+        if (sel) {
+            ok_surface_fill_round(s, x + 2, y + 1, cw - 4, rh - 2, 4, t->accent);
+        }
+        char dbuf[8];
+        g_snprintf(dbuf, sizeof(dbuf), "%d", day);
+        OkColor dc = sel ? t->header_text : t->panel_text;
+        draw_text_in(s, ctx, (OkRect){ x, y, cw, rh }, dbuf, dc, OK_ALIGN_CENTER, 0);
+        if (day >= 1 && day <= 31 && (gw->cal_marks_mask & (1u << (day - 1)))) {
+            int dx = x + cw / 2;
+            ok_surface_fill(s, dx - 1, y + rh - 5, 3, 3, sel ? t->header_text : t->accent_dark);
+        }
+    }
+}
+
+static const unsigned char color_palette[30][3] = {
+    {0,0,0}, {68,68,68}, {136,136,136}, {204,204,204}, {238,238,238}, {255,255,255},
+    {198,40,40}, {229,57,53}, {244,143,177}, {255,112,67}, {255,167,38}, {255,235,59},
+    {156,204,101}, {102,187,106}, {67,160,71}, {38,166,154}, {0,172,193}, {3,169,244},
+    {30,136,229}, {33,150,243}, {66,165,245}, {94,53,177}, {123,31,162}, {142,36,170},
+    {121,85,72}, {141,110,99}, {161,136,127}, {109,76,65}, {93,64,55}, {78,52,46}
+};
+
+static void draw_color_button_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    OkRect r = ow->rect;
+    ok_surface_fill_round(s, r.x, r.y, r.w, r.h, 4, t->btn_top);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, t->btn_border);
+    int sx = r.x + 8, sy = r.y + 6, sw = r.w - 16, sh = r.h - 12;
+    if (sw > 4 && sh > 4 && gw) {
+        GdkRGBA c = gw->color_rgba;
+        ok_surface_fill(s, sx, sy, sw, sh, OK_COLOR((int)(c.red * 255.0 + 0.5),
+                                                    (int)(c.green * 255.0 + 0.5),
+                                                    (int)(c.blue * 255.0 + 0.5), 255));
+        ok_surface_frame(s, sx, sy, sw, sh, t->entry_border);
+    }
+}
+
+static gboolean color_palette_draw(GtkWidget *w, cairo_t *cr, gpointer data) {
+    (void)data;
+    int ww = gtk_widget_get_allocated_width(w);
+    int wh = gtk_widget_get_allocated_height(w);
+    cairo_set_source_rgb(cr, 0.98, 0.98, 0.97);
+    cairo_rectangle(cr, 0, 0, ww, wh);
+    cairo_fill(cr);
+    for (int i = 0; i < 30; i++) {
+        int col = i % 6, row = i / 6;
+        int x = 12 + col * 28, y = 10 + row * 22;
+        cairo_set_source_rgb(cr, color_palette[i][0] / 255.0,
+                             color_palette[i][1] / 255.0, color_palette[i][2] / 255.0);
+        cairo_rectangle(cr, x, y, 24, 18);
+        cairo_fill(cr);
+        cairo_set_source_rgb(cr, 0.45, 0.45, 0.45);
+        cairo_set_line_width(cr, 1);
+        cairo_rectangle(cr, x, y, 24, 18);
+        cairo_stroke(cr);
+    }
+    return TRUE;
+}
+
+static void gtk_popover_popdown_internal(GtkWidget *pop);
+
+static gboolean color_palette_press(GtkWidget *w, GdkEvent *event, gpointer data) {
+    (void)w;
+    GtkWidget *btn = data;
+    if (!btn) return FALSE;
+    int col = ((int)event->button.x - 12) / 28;
+    int row = ((int)event->button.y - 10) / 22;
+    if (col < 0 || col >= 6 || row < 0 || row >= 5) return FALSE;
+    int idx = row * 6 + col;
+    btn->color_rgba.red = color_palette[idx][0] / 255.0;
+    btn->color_rgba.green = color_palette[idx][1] / 255.0;
+    btn->color_rgba.blue = color_palette[idx][2] / 255.0;
+    if (!btn->color_use_alpha) btn->color_rgba.alpha = 1.0;
+    okgtk_emit_void((GObject *)btn, "color-set");
+    okgtk_request_redraw(btn);
+    if (btn->menu_popup) gtk_popover_popdown_internal(btn->menu_popup);
+    return TRUE;
+}
+
+static void color_button_show_palette(GtkWidget *btn) {
+    if (!btn) return;
+    GtkWidget *pop = btn->menu_popup;
+    if (!pop) {
+        pop = gtk_popover_new(btn);
+        GtkWidget *area = gtk_drawing_area_new();
+        gtk_widget_set_size_request(area, 192, 128);
+        g_signal_connect(area, "draw", G_CALLBACK(color_palette_draw), NULL);
+        g_signal_connect(area, "button-press-event", G_CALLBACK(color_palette_press), btn);
+        gtk_container_add(GTK_CONTAINER(pop), area);
+        btn->menu_popup = pop;
+    }
+    gtk_popover_popup(GTK_POPOVER(pop));
+}
+
+static void draw_font_button_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    OkRect r = ow->rect;
+    ok_surface_fill_round(s, r.x, r.y, r.w, r.h, 4, t->btn_top);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, t->btn_border);
+    const char *fn = (gw && gw->font_name) ? gw->font_name : "Sans 12";
+    char buf[96];
+    g_snprintf(buf, sizeof(buf), "字体：%s", fn);
+    draw_text_in(s, ctx, (OkRect){ r.x + 6, r.y, r.w - 22, r.h }, buf, t->btn_text, OK_ALIGN_LEFT, 0);
+    int ax = r.x + r.w - 12, ay = r.y + r.h / 2;
+    ok_surface_fill(s, ax, ay - 1, 6, 1, t->btn_text);
+    ok_surface_fill(s, ax + 1, ay, 4, 1, t->btn_text);
+    ok_surface_fill(s, ax + 2, ay + 1, 2, 1, t->btn_text);
+}
+
+static void on_font_choice_clicked(GtkButton *button, gpointer data) {
+    (void)data;
+    GtkWidget *b = (GtkWidget *)button;
+    GtkWidget *target = g_object_get_data((GObject *)b, "font-target");
+    const char *name = g_object_get_data((GObject *)b, "font-name");
+    if (!target || !name) return;
+    set_string(&target->font_name, name);
+    okgtk_request_redraw(target);
+    okgtk_emit_void((GObject *)target, "font-set");
+    if (target->menu_popup) gtk_popover_popdown_internal(target->menu_popup);
+}
+
+static void font_button_show_choices(GtkWidget *btn) {
+    if (!btn) return;
+    GtkWidget *pop = btn->menu_popup;
+    if (!pop) {
+        pop = gtk_popover_new(btn);
+        GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+        gtk_widget_set_margin_start(box, 8); gtk_widget_set_margin_end(box, 8);
+        gtk_widget_set_margin_top(box, 8); gtk_widget_set_margin_bottom(box, 8);
+        static const char *fonts[] = {
+            "Sans 10", "Sans 12", "Sans 14", "Sans 16",
+            "Serif 14", "Serif 18", "Monospace 11", "Monospace 14"
+        };
+        for (int i = 0; i < 8; i++) {
+            GtkWidget *b = gtk_button_new_with_label(fonts[i]);
+            g_object_set_data((GObject *)b, "font-target", btn);
+            g_object_set_data((GObject *)b, "font-name", (gpointer)fonts[i]);
+            g_signal_connect(b, "clicked", G_CALLBACK(on_font_choice_clicked), NULL);
+            gtk_box_pack_start(GTK_BOX(box), b, FALSE, FALSE, 0);
+        }
+        gtk_container_add(GTK_CONTAINER(pop), box);
+        btn->menu_popup = pop;
+    }
+    gtk_popover_popup(GTK_POPOVER(pop));
+}
+
+static void draw_link_button_custom(OkWidget *ow, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = ctx->theme ? ctx->theme : ok_theme_default();
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    OkRect r = ow->rect;
+    const char *txt = (gw && gw->text) ? gw->text : "";
+    OkColor c = (gw && gw->link_visited) ? OK_RGB(120, 70, 160) : OK_RGB(28, 95, 191);
+    int tw = txt[0] ? text_width(txt) : 0;
+    draw_text_in(s, ctx, (OkRect){ r.x + 4, r.y, r.w - 8, r.h }, txt, c, OK_ALIGN_LEFT, 0);
+    if (tw > 0) ok_surface_hline(s, r.x + 4, r.y + r.h / 2 + font_px() / 2, tw, c);
+    (void)t;
+}
+
+static gboolean emit_signal_string_ret(GObject *obj, const char *name, const char *str) {
+    gboolean ret = FALSE;
+    if (!obj || !name) return FALSE;
+    int n = 0;
+    OkGtkHandler *hs = okgo_handlers_begin(obj, &n);
+    for (int i = 0; i < n; i++) {
+        OkGtkHandler *h = &hs[i];
+        if (strcmp(h->name, name) != 0 || !h->cb) continue;
+        gboolean r;
+        if (h->swapped)
+            r = ((gboolean (*)(gpointer, GtkWidget *, const char *))h->cb)(h->data, (GtkWidget *)obj, str);
+        else
+            r = ((gboolean (*)(GtkWidget *, const char *, gpointer))h->cb)((GtkWidget *)obj, str, h->data);
+        if (r) ret = TRUE;
+    }
+    return ret;
+}
+
+static void on_calendar_down_cb(OkWidget *ow, int x, int y) {
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw || gw->kind != OKGTK_KIND_CALENDAR) return;
+    OkRect r = ow->rect;
+    int lx = x - r.x, ly = y - r.y;
+    if (ly < 30) {
+        if (gw->cal_display_options & GTK_CALENDAR_NO_MONTH_CHANGE) return;
+        if (lx < 30) {
+            gw->cal_month--;
+            if (gw->cal_month < 0) { gw->cal_month = 11; gw->cal_year--; }
+            okgtk_emit_void((GObject *)gw, "month-changed");
+            okgtk_request_redraw(gw);
+        } else if (lx > r.w - 30) {
+            gw->cal_month++;
+            if (gw->cal_month > 11) { gw->cal_month = 0; gw->cal_year++; }
+            okgtk_emit_void((GObject *)gw, "month-changed");
+            okgtk_request_redraw(gw);
+        }
+        return;
+    }
+    int cw = (r.w - 8) / 7;
+    if (cw < 20) cw = 20;
+    int grid_y = 30 + 2 + 20 + 2;
+    int rh = (r.h - 4 - grid_y) / 6;
+    if (rh < 18) rh = 18;
+    if (ly < grid_y) return;
+    int col = (lx - 4) / cw;
+    int row = (ly - grid_y) / rh;
+    if (col < 0 || col >= 7 || row < 0 || row >= 6) return;
+    int first = cal_first_weekday(gw->cal_year, gw->cal_month);
+    int day = row * 7 + col - first + 1;
+    int ndays = cal_month_days(gw->cal_year, gw->cal_month);
+    if (day < 1 || day > ndays) return;
+    gw->cal_sel_day = day;
+    double now = cal_now_seconds();
+    int was_double = (gw->cal_last_click_day == day && now - gw->cal_last_click_time < 0.4);
+    gw->cal_last_click_day = day;
+    gw->cal_last_click_time = now;
+    okgtk_request_redraw(gw);
+    okgtk_emit_void((GObject *)gw, "day-selected");
+    if (was_double) okgtk_emit_void((GObject *)gw, "day-selected-double-click");
+}
+
+static void on_color_button_down_cb(OkWidget *ow, int x, int y) {
+    (void)x; (void)y;
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (gw) color_button_show_palette(gw);
+}
+static void on_font_button_down_cb(OkWidget *ow, int x, int y) {
+    (void)x; (void)y;
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (gw) font_button_show_choices(gw);
+}
+static void on_link_button_down_cb(OkWidget *ow, int x, int y) {
+    (void)x; (void)y;
+    GtkWidget *gw = ow ? ow->user_data : NULL;
+    if (!gw) return;
+    gboolean handled = emit_signal_string_ret((GObject *)gw, "activate-link", gw->uri ? gw->uri : "");
+    if (!handled) okgtk_emit_void((GObject *)gw, "clicked");
+    gw->link_visited = 1;
+    okgtk_request_redraw(gw);
+}
+
+static void gtk_popover_popdown_internal(GtkWidget *pop) {
+    if (!pop || pop->kind != OKGTK_KIND_POPOVER) return;
+    GtkWidget *pw = pop->popup_window;
+    if (pw) {
+        if (pw->shown) gtk_widget_hide(pw);
+        pw->closed = 1;
+        pw->shown = 0;
+        pw->visible = 0;
+        if (pw->okwin) ok_window_hide(pw->okwin);
+        if (pw->uictx) pw->uictx->running = 0;
+        if (pw->child == pop) pw->child = NULL;
+        if (pop->parent == pw) pop->parent = NULL;
+        pop->popup_window = NULL;
+    }
+    reset_realize_rec(pop);
+    g_dirty = 1;
+}
+
 static gboolean spinner_tick(gpointer data) {
     GtkWidget *w = data;
     if (!w || w->closed || !w->spinner_spinning) {
@@ -1892,6 +2233,30 @@ static void realize_widget_self(GtkWidget *w, OkUiContext *ctx) {
                 ow->on_key = on_da_key_cb;
                 ow->on_wheel = on_da_wheel_cb;
                 break;
+            case OKGTK_KIND_POPOVER:
+                ow->draw = draw_popover_custom;
+                break;
+            case OKGTK_KIND_CALENDAR:
+                ow->interactive = 1;
+                ow->draw = draw_calendar_custom;
+                ow->on_mouse_down = on_calendar_down_cb;
+                break;
+            case OKGTK_KIND_COLOR_BUTTON:
+                ow->interactive = 1;
+                ow->draw = draw_color_button_custom;
+                ow->on_mouse_down = on_color_button_down_cb;
+                break;
+            case OKGTK_KIND_FONT_BUTTON:
+                ow->interactive = 1;
+                ow->draw = draw_font_button_custom;
+                ow->on_mouse_down = on_font_button_down_cb;
+                break;
+            case OKGTK_KIND_LINK_BUTTON:
+                ow->interactive = 1;
+                ow->focusable = 1;
+                ow->draw = draw_link_button_custom;
+                ow->on_mouse_down = on_link_button_down_cb;
+                break;
             default:
                 break;
         }
@@ -1921,6 +2286,7 @@ void okgtk_realize_tree(GtkWidget *w, OkUiContext *ctx) {
         case OKGTK_KIND_LIST_BOX_ROW:
         case OKGTK_KIND_FLOW_BOX_CHILD:
         case OKGTK_KIND_SEARCH_BAR:
+        case OKGTK_KIND_POPOVER:
             if (w->child) okgtk_realize_tree(w->child, ctx);
             break;
         case OKGTK_KIND_INFO_BAR:
@@ -2479,6 +2845,35 @@ void okgtk_measure(GtkWidget *w) {
             nw = w->width_req > 0 ? w->width_req : 200;
             nh = w->height_req > 0 ? w->height_req : 150;
             break;
+        case OKGTK_KIND_POPOVER: {
+            int cw = 0, ch = 0;
+            if (w->child) { okgtk_measure(w->child); cw = w->child->natural_w; ch = w->child->natural_h; }
+            nw = cw + 24;
+            nh = ch + 20;
+            if (nw < 80) nw = 80;
+            if (nh < 40) nh = 40;
+            break;
+        }
+        case OKGTK_KIND_CALENDAR:
+            nw = 252; nh = 214;
+            break;
+        case OKGTK_KIND_COLOR_BUTTON:
+            nw = 48; nh = 30;
+            break;
+        case OKGTK_KIND_FONT_BUTTON: {
+            const char *fn = w->font_name ? w->font_name : "Sans 12";
+            int tw = text_width(fn) + text_width("字体：") + 30;
+            nw = tw < 120 ? 120 : tw;
+            nh = 30;
+            break;
+        }
+        case OKGTK_KIND_LINK_BUTTON: {
+            int tw = w->text ? text_width(w->text) : 0;
+            nw = tw + 12;
+            if (nw < 40) nw = 40;
+            nh = 24;
+            break;
+        }
         case OKGTK_KIND_TREE_VIEW:
             nw = treeview_natural_width(w);
             nh = 140;
@@ -3043,6 +3438,11 @@ void okgtk_layout_tree(GtkWidget *w, int x, int y, int width, int height) {
             }
             break;
         }
+        case OKGTK_KIND_POPOVER:
+            if (w->child) okgtk_layout_tree(w->child, ix + 12, iy + 10,
+                                            iw - 24 > 0 ? iw - 24 : 0,
+                                            ih - 20 > 0 ? ih - 20 : 0);
+            break;
         default:
             break;
     }
@@ -3832,7 +4232,7 @@ void gtk_container_add(GtkContainer *container, GtkWidget *widget) {
     }
     if (c->kind == OKGTK_KIND_WINDOW || c->kind == OKGTK_KIND_FRAME ||
         c->kind == OKGTK_KIND_SCROLLED_WINDOW || c->kind == OKGTK_KIND_EXPANDER ||
-        c->kind == OKGTK_KIND_REVEALER) {
+        c->kind == OKGTK_KIND_REVEALER || c->kind == OKGTK_KIND_POPOVER) {
         if (c->child) okgtk_remove_child(c, c->child);
         c->child = widget;
         widget->parent = c;
@@ -4913,6 +5313,11 @@ static GtkWidget *new_by_type(GType t) {
         case GTK_TYPE_MENU_TOOL_BUTTON: return gtk_menu_tool_button_new(NULL, NULL);
         case GTK_TYPE_SEPARATOR_TOOL_ITEM: return gtk_separator_tool_item_new();
         case GTK_TYPE_DRAWING_AREA: return gtk_drawing_area_new();
+        case GTK_TYPE_POPOVER: return gtk_popover_new(NULL);
+        case GTK_TYPE_CALENDAR: return gtk_calendar_new();
+        case GTK_TYPE_COLOR_BUTTON: return gtk_color_button_new();
+        case GTK_TYPE_FONT_BUTTON: return gtk_font_button_new();
+        case GTK_TYPE_LINK_BUTTON: return gtk_link_button_new("");
         default: return NULL;
     }
 }
@@ -8487,3 +8892,425 @@ gboolean gtk_separator_tool_item_get_draw(GtkSeparatorToolItem *item) {
 /* Round-3 widgets API: GtkDrawingArea and allocation helpers */
 GtkWidget *gtk_drawing_area_new(void) { return gw_alloc(OKGTK_KIND_DRAWING_AREA); }
 GdkWindow *gtk_widget_get_window(GtkWidget *widget) { (void)widget; return NULL; }
+
+/* Round-4 widgets API */
+GtkWidget *gtk_popover_new(GtkWidget *relative_to) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_POPOVER);
+    w->relative_to = relative_to;
+    w->popover_pos = GTK_POS_BOTTOM;
+    w->popover_modal = 1;
+    w->popover_constrain = 1;
+    return w;
+}
+void gtk_popover_set_relative_to(GtkPopover *popover, GtkWidget *relative_to) {
+    GtkWidget *w = (GtkWidget *)popover;
+    if (w) w->relative_to = relative_to;
+}
+GtkWidget *gtk_popover_get_relative_to(GtkPopover *popover) {
+    GtkWidget *w = (GtkWidget *)popover;
+    return w ? w->relative_to : NULL;
+}
+void gtk_popover_set_position(GtkPopover *popover, GtkPositionType position) {
+    GtkWidget *w = (GtkWidget *)popover;
+    if (w) w->popover_pos = position;
+}
+GtkPositionType gtk_popover_get_position(GtkPopover *popover) {
+    GtkWidget *w = (GtkWidget *)popover;
+    return w ? (GtkPositionType)w->popover_pos : GTK_POS_BOTTOM;
+}
+void gtk_popover_set_modal(GtkPopover *popover, gboolean modal) {
+    GtkWidget *w = (GtkWidget *)popover;
+    if (w) w->popover_modal = modal ? 1 : 0;
+}
+gboolean gtk_popover_get_modal(GtkPopover *popover) {
+    GtkWidget *w = (GtkWidget *)popover;
+    return w && w->popover_modal ? TRUE : FALSE;
+}
+void gtk_popover_set_constrain_to(GtkPopover *popover, gint constraint) {
+    GtkWidget *w = (GtkWidget *)popover;
+    if (w) w->popover_constrain = constraint;
+}
+gint gtk_popover_get_constrain_to(GtkPopover *popover) {
+    GtkWidget *w = (GtkWidget *)popover;
+    return w ? w->popover_constrain : 1;
+}
+void gtk_popover_set_pointing_to(GtkPopover *popover, const GdkRectangle *rect) {
+    GtkWidget *w = (GtkWidget *)popover;
+    if (!w) return;
+    if (rect) { w->popover_pointing = *rect; w->has_pointing = 1; }
+    else w->has_pointing = 0;
+}
+gboolean gtk_popover_get_pointing_to(GtkPopover *popover, GdkRectangle *rect) {
+    GtkWidget *w = (GtkWidget *)popover;
+    if (!w || !rect) return FALSE;
+    if (w->has_pointing) *rect = w->popover_pointing;
+    return w->has_pointing ? TRUE : FALSE;
+}
+void gtk_popover_set_transitions_enabled(GtkPopover *popover, gboolean transitions_enabled) {
+    GtkWidget *w = (GtkWidget *)popover;
+    if (w) w->popover_transitions = transitions_enabled ? 1 : 0;
+}
+gboolean gtk_popover_get_visible(GtkPopover *popover) {
+    GtkWidget *w = (GtkWidget *)popover;
+    return w && w->popup_window && w->popup_window->shown ? TRUE : FALSE;
+}
+void gtk_popover_popup(GtkPopover *popover) {
+    GtkWidget *pop = (GtkWidget *)popover;
+    if (!pop || pop->kind != OKGTK_KIND_POPOVER) return;
+    if (pop->popup_window && pop->popup_window->shown) return;
+    reset_realize_rec(pop);
+    GtkWidget *pw = gw_alloc(OKGTK_KIND_WINDOW);
+    register_top(pw);
+    pw->win_type = GTK_WINDOW_POPUP;
+    pw->decorated = 0;
+    pw->resizable = 1;
+    pw->visible = 0;
+    gtk_window_set_title((GtkWindow *)pw, "");
+    pw->child = pop;
+    pop->parent = pw;
+    pop->popup_window = pw;
+    okgtk_measure(pop);
+    int ww = pop->natural_w, wh = pop->natural_h;
+    if (ww < 80) ww = 80;
+    if (wh < 40) wh = 40;
+    pw->default_w = ww;
+    pw->default_h = wh;
+    gtk_widget_show_all(pw);
+    int sx = 100, sy = 100;
+    GtkWidget *anchor = pop->relative_to;
+    GtkWidget *atop = anchor ? okgtk_window_of(anchor) : NULL;
+    if (anchor && atop && atop->okwin && atop->shown) {
+        int rx = 0, ry = 0;
+        ok_window_get_root_xy(atop->okwin, &rx, &ry);
+        int ax = rx + anchor->alloc_x, ay = ry + anchor->alloc_y;
+        int aw = anchor->alloc_w, ah = anchor->alloc_h;
+        if (pop->popover_pos == GTK_POS_TOP) {
+            sx = ax + (aw - ww) / 2;
+            sy = ay - wh - 4;
+        } else if (pop->popover_pos == GTK_POS_LEFT) {
+            sx = ax - ww - 4;
+            sy = ay + (ah - wh) / 2;
+        } else if (pop->popover_pos == GTK_POS_RIGHT) {
+            sx = ax + aw + 4;
+            sy = ay + (ah - wh) / 2;
+        } else {
+            sx = ax + (aw - ww) / 2;
+            sy = ay + ah + 4;
+        }
+        if (sx < 0) sx = 0;
+        if (sy < 0) sy = 0;
+    }
+    if (pw->okwin) ok_window_move(pw->okwin, sx, sy);
+    g_dirty = 1;
+}
+void gtk_popover_popdown(GtkPopover *popover) {
+    gtk_popover_popdown_internal((GtkWidget *)popover);
+}
+
+void gtk_calendar_select_month(GtkCalendar *calendar, guint month, guint year) {
+    GtkWidget *w = (GtkWidget *)calendar;
+    if (!w) return;
+    int m = (int)(month % 12);
+    w->cal_year = (int)year + (int)(month / 12);
+    w->cal_month = m;
+    okgtk_emit_void((GObject *)w, "month-changed");
+    okgtk_request_redraw(w);
+}
+void gtk_calendar_select_day(GtkCalendar *calendar, guint day) {
+    GtkWidget *w = (GtkWidget *)calendar;
+    if (!w) return;
+    int nd = cal_month_days(w->cal_year, w->cal_month);
+    if (day > (guint)nd) day = (guint)nd;
+    w->cal_sel_day = (int)day;
+    okgtk_request_redraw(w);
+}
+void gtk_calendar_mark_day(GtkCalendar *calendar, guint day) {
+    GtkWidget *w = (GtkWidget *)calendar;
+    if (!w || day < 1 || day > 31) return;
+    w->cal_marks_mask |= (1u << (day - 1));
+    okgtk_request_redraw(w);
+}
+void gtk_calendar_unmark_day(GtkCalendar *calendar, guint day) {
+    GtkWidget *w = (GtkWidget *)calendar;
+    if (!w || day < 1 || day > 31) return;
+    w->cal_marks_mask &= ~(1u << (day - 1));
+    okgtk_request_redraw(w);
+}
+void gtk_calendar_clear_marks(GtkCalendar *calendar) {
+    GtkWidget *w = (GtkWidget *)calendar;
+    if (!w) return;
+    w->cal_marks_mask = 0;
+    okgtk_request_redraw(w);
+}
+gboolean gtk_calendar_get_day_is_marked(GtkCalendar *calendar, guint day) {
+    GtkWidget *w = (GtkWidget *)calendar;
+    if (!w || day < 1 || day > 31) return FALSE;
+    return (w->cal_marks_mask & (1u << (day - 1))) ? TRUE : FALSE;
+}
+void gtk_calendar_get_date(GtkCalendar *calendar, guint *year, guint *month, guint *day) {
+    GtkWidget *w = (GtkWidget *)calendar;
+    if (!w) return;
+    if (year) *year = (guint)w->cal_year;
+    if (month) *month = (guint)w->cal_month;
+    if (day) *day = (guint)w->cal_sel_day;
+}
+void gtk_calendar_set_display_options(GtkCalendar *calendar, GtkCalendarDisplayOptions flags) {
+    GtkWidget *w = (GtkWidget *)calendar;
+    if (!w) return;
+    w->cal_display_options = (int)flags;
+    okgtk_request_redraw(w);
+}
+GtkCalendarDisplayOptions gtk_calendar_get_display_options(GtkCalendar *calendar) {
+    GtkWidget *w = (GtkWidget *)calendar;
+    return w ? (GtkCalendarDisplayOptions)w->cal_display_options : (GtkCalendarDisplayOptions)0;
+}
+void gtk_calendar_set_detail_func(GtkCalendar *calendar, gpointer func, gpointer data, GDestroyNotify destroy) {
+    (void)calendar; (void)func; (void)data; (void)destroy;
+}
+void gtk_calendar_freeze(GtkCalendar *calendar) { (void)calendar; }
+void gtk_calendar_thaw(GtkCalendar *calendar) { (void)calendar; }
+GtkWidget *gtk_calendar_new(void) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_CALENDAR);
+    time_t now = time(NULL);
+    struct tm tmv;
+    localtime_r(&now, &tmv);
+    w->cal_year = tmv.tm_year + 1900;
+    w->cal_month = tmv.tm_mon;
+    w->cal_sel_day = tmv.tm_mday;
+    w->cal_display_options = GTK_CALENDAR_SHOW_HEADING | GTK_CALENDAR_SHOW_DAY_NAMES;
+    return w;
+}
+
+GtkWidget *gtk_button_box_new(GtkOrientation orientation) {
+    GtkWidget *w = gtk_box_new(orientation, 6);
+    w->button_box_layout = GTK_BUTTONBOX_EDGE;
+    return w;
+}
+GtkWidget *gtk_hbutton_box_new(void) { return gtk_button_box_new(GTK_ORIENTATION_HORIZONTAL); }
+GtkWidget *gtk_vbutton_box_new(void) { return gtk_button_box_new(GTK_ORIENTATION_VERTICAL); }
+void gtk_button_box_set_layout(GtkButtonBox *widget, GtkButtonBoxStyle layout_style) {
+    GtkWidget *w = (GtkWidget *)widget;
+    if (!w) return;
+    w->button_box_layout = (int)layout_style;
+    okgtk_request_redraw(w);
+}
+GtkButtonBoxStyle gtk_button_box_get_layout(GtkButtonBox *widget) {
+    GtkWidget *w = (GtkWidget *)widget;
+    return w ? (GtkButtonBoxStyle)w->button_box_layout : GTK_BUTTONBOX_EDGE;
+}
+void gtk_button_box_set_child_secondary(GtkButtonBox *widget, GtkWidget *child, gboolean is_secondary) {
+    (void)widget;
+    if (child) g_object_set_data((GObject *)child, "okgtk-secondary", (gpointer)(intptr_t)(is_secondary ? 1 : 0));
+}
+gboolean gtk_button_box_get_child_secondary(GtkButtonBox *widget, GtkWidget *child) {
+    (void)widget;
+    return (child && (int)(intptr_t)g_object_get_data((GObject *)child, "okgtk-secondary")) ? TRUE : FALSE;
+}
+void gtk_button_box_set_child_non_homogeneous(GtkButtonBox *widget, GtkWidget *child, gboolean non_homogeneous) {
+    (void)widget;
+    if (child) g_object_set_data((GObject *)child, "okgtk-nonhomog", (gpointer)(intptr_t)(non_homogeneous ? 1 : 0));
+}
+gboolean gtk_button_box_get_child_non_homogeneous(GtkButtonBox *widget, GtkWidget *child) {
+    (void)widget;
+    return (child && (int)(intptr_t)g_object_get_data((GObject *)child, "okgtk-nonhomog")) ? TRUE : FALSE;
+}
+GtkWidget *gtk_aspect_frame_new(const gchar *label, gfloat xalign, gfloat yalign, gfloat ratio, gboolean obey_child) {
+    GtkWidget *w = gtk_frame_new(label);
+    w->aspect_xalign = xalign;
+    w->aspect_yalign = yalign;
+    w->aspect_ratio = ratio > 0.0f ? ratio : 1.0f;
+    w->aspect_obey = obey_child ? 1 : 0;
+    return w;
+}
+void gtk_aspect_frame_set(GtkAspectFrame *aspect_frame, gfloat xalign, gfloat yalign, gfloat ratio, gboolean obey_child) {
+    GtkWidget *w = (GtkWidget *)aspect_frame;
+    if (!w) return;
+    w->aspect_xalign = xalign;
+    w->aspect_yalign = yalign;
+    w->aspect_ratio = ratio > 0.0f ? ratio : 1.0f;
+    w->aspect_obey = obey_child ? 1 : 0;
+    okgtk_request_redraw(w);
+}
+void gtk_box_set_homogeneous(GtkBox *box, gboolean homogeneous) {
+    GtkWidget *w = (GtkWidget *)box;
+    if (w) { w->homogeneous = homogeneous ? 1 : 0; okgtk_request_redraw(w); }
+}
+gboolean gtk_box_get_homogeneous(GtkBox *box) {
+    GtkWidget *w = (GtkWidget *)box;
+    return w && w->homogeneous ? TRUE : FALSE;
+}
+GtkWidget *gtk_hbox_new(gboolean homogeneous, gint spacing) {
+    GtkWidget *w = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, spacing);
+    gtk_box_set_homogeneous(GTK_BOX(w), homogeneous);
+    return w;
+}
+GtkWidget *gtk_vbox_new(gboolean homogeneous, gint spacing) {
+    GtkWidget *w = gtk_box_new(GTK_ORIENTATION_VERTICAL, spacing);
+    gtk_box_set_homogeneous(GTK_BOX(w), homogeneous);
+    return w;
+}
+GtkWidget *gtk_hseparator_new(void) { return gtk_separator_new(GTK_ORIENTATION_HORIZONTAL); }
+GtkWidget *gtk_vseparator_new(void) { return gtk_separator_new(GTK_ORIENTATION_VERTICAL); }
+
+GtkWidget *gtk_color_button_new(void) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_COLOR_BUTTON);
+    w->color_rgba.red = 0; w->color_rgba.green = 0; w->color_rgba.blue = 0; w->color_rgba.alpha = 1.0;
+    w->color_use_alpha = 0;
+    w->color_title = g_strdup("选择颜色");
+    return w;
+}
+GtkWidget *gtk_color_button_new_with_rgba(const GdkRGBA *rgba) {
+    GtkWidget *w = gtk_color_button_new();
+    if (rgba) w->color_rgba = *rgba;
+    return w;
+}
+GtkWidget *gtk_color_button_new_with_color(const GdkColor *color) {
+    GtkWidget *w = gtk_color_button_new();
+    if (color) {
+        w->color_rgba.red = color->red / 65535.0;
+        w->color_rgba.green = color->green / 65535.0;
+        w->color_rgba.blue = color->blue / 65535.0;
+        w->color_rgba.alpha = 1.0;
+    }
+    return w;
+}
+void gtk_color_button_set_rgba(GtkColorButton *button, const GdkRGBA *color) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (!w || !color) return;
+    w->color_rgba = *color;
+    okgtk_request_redraw(w);
+}
+void gtk_color_button_get_rgba(GtkColorButton *button, GdkRGBA *color) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (w && color) *color = w->color_rgba;
+}
+void gtk_color_button_set_color(GtkColorButton *button, const GdkColor *color) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (!w || !color) return;
+    w->color_rgba.red = color->red / 65535.0;
+    w->color_rgba.green = color->green / 65535.0;
+    w->color_rgba.blue = color->blue / 65535.0;
+    w->color_rgba.alpha = 1.0;
+    okgtk_request_redraw(w);
+}
+void gtk_color_button_get_color(GtkColorButton *button, GdkColor *color) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (!w || !color) return;
+    color->red = (guint16)(w->color_rgba.red * 65535.0 + 0.5);
+    color->green = (guint16)(w->color_rgba.green * 65535.0 + 0.5);
+    color->blue = (guint16)(w->color_rgba.blue * 65535.0 + 0.5);
+}
+void gtk_color_button_set_alpha(GtkColorButton *button, guint16 alpha) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (!w) return;
+    w->color_rgba.alpha = alpha / 65535.0;
+    okgtk_request_redraw(w);
+}
+guint16 gtk_color_button_get_alpha(GtkColorButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return w ? (guint16)(w->color_rgba.alpha * 65535.0 + 0.5) : 65535;
+}
+void gtk_color_button_set_use_alpha(GtkColorButton *button, gboolean use_alpha) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (w) w->color_use_alpha = use_alpha ? 1 : 0;
+}
+gboolean gtk_color_button_get_use_alpha(GtkColorButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return w && w->color_use_alpha ? TRUE : FALSE;
+}
+void gtk_color_button_set_title(GtkColorButton *button, const gchar *title) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (w) set_string(&w->color_title, title ? title : "");
+}
+const gchar *gtk_color_button_get_title(GtkColorButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return (w && w->color_title) ? w->color_title : "";
+}
+
+GtkWidget *gtk_font_button_new(void) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_FONT_BUTTON);
+    w->font_name = g_strdup("Sans 12");
+    return w;
+}
+GtkWidget *gtk_font_button_new_with_font(const gchar *fontname) {
+    GtkWidget *w = gtk_font_button_new();
+    set_string(&w->font_name, fontname ? fontname : "Sans 12");
+    return w;
+}
+gboolean gtk_font_button_set_font_name(GtkFontButton *button, const gchar *fontname) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (!w || !fontname) return FALSE;
+    set_string(&w->font_name, fontname);
+    okgtk_request_redraw(w);
+    return TRUE;
+}
+const gchar *gtk_font_button_get_font_name(GtkFontButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return (w && w->font_name) ? w->font_name : "";
+}
+void gtk_font_button_set_use_font(GtkFontButton *button, gboolean use_font) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (w) w->font_use_font = use_font ? 1 : 0;
+}
+gboolean gtk_font_button_get_use_font(GtkFontButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return w && w->font_use_font ? TRUE : FALSE;
+}
+void gtk_font_button_set_use_size(GtkFontButton *button, gboolean use_size) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (w) w->font_use_size = use_size ? 1 : 0;
+}
+gboolean gtk_font_button_get_use_size(GtkFontButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return w && w->font_use_size ? TRUE : FALSE;
+}
+void gtk_font_button_set_show_style(GtkFontButton *button, gboolean show_style) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (w) w->font_show_style = show_style ? 1 : 0;
+}
+gboolean gtk_font_button_get_show_style(GtkFontButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return w && w->font_show_style ? TRUE : FALSE;
+}
+void gtk_font_button_set_show_size(GtkFontButton *button, gboolean show_size) {
+    GtkWidget *w = (GtkWidget *)button;
+    if (w) w->font_show_size = show_size ? 1 : 0;
+}
+gboolean gtk_font_button_get_show_size(GtkFontButton *button) {
+    GtkWidget *w = (GtkWidget *)button;
+    return w && w->font_show_size ? TRUE : FALSE;
+}
+void gtk_font_button_set_title(GtkFontButton *button, const gchar *title) {
+    (void)button; (void)title;
+}
+const gchar *gtk_font_button_get_title(GtkFontButton *button) {
+    (void)button;
+    return "选择字体";
+}
+GtkWidget *gtk_link_button_new(const gchar *uri) {
+    GtkWidget *w = gw_alloc(OKGTK_KIND_LINK_BUTTON);
+    set_string(&w->uri, uri ? uri : "");
+    set_string(&w->text, uri ? uri : "");
+    return w;
+}
+GtkWidget *gtk_link_button_new_with_label(const gchar *uri, const gchar *label) {
+    GtkWidget *w = gtk_link_button_new(uri);
+    set_string(&w->text, label ? label : (uri ? uri : ""));
+    return w;
+}
+void gtk_link_button_set_uri(GtkLinkButton *link_button, const gchar *uri) {
+    GtkWidget *w = (GtkWidget *)link_button;
+    if (w) set_string(&w->uri, uri ? uri : "");
+}
+const gchar *gtk_link_button_get_uri(GtkLinkButton *link_button) {
+    GtkWidget *w = (GtkWidget *)link_button;
+    return (w && w->uri) ? w->uri : "";
+}
+void gtk_link_button_set_visited(GtkLinkButton *link_button, gboolean visited) {
+    GtkWidget *w = (GtkWidget *)link_button;
+    if (w) { w->link_visited = visited ? 1 : 0; okgtk_request_redraw(w); }
+}
+gboolean gtk_link_button_get_visited(GtkLinkButton *link_button) {
+    GtkWidget *w = (GtkWidget *)link_button;
+    return w && w->link_visited ? TRUE : FALSE;
+}

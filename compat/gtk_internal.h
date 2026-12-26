@@ -90,7 +90,12 @@ typedef enum OkGtkKind {
     OKGTK_KIND_TOGGLE_TOOL_BUTTON,
     OKGTK_KIND_MENU_TOOL_BUTTON,
     OKGTK_KIND_SEPARATOR_TOOL_ITEM,
-    OKGTK_KIND_DRAWING_AREA
+    OKGTK_KIND_DRAWING_AREA,
+    OKGTK_KIND_POPOVER,
+    OKGTK_KIND_CALENDAR,
+    OKGTK_KIND_COLOR_BUTTON,
+    OKGTK_KIND_FONT_BUTTON,
+    OKGTK_KIND_LINK_BUTTON
 } OkGtkKind;
 
 typedef struct OkGtkGridChild {
@@ -336,6 +341,31 @@ struct _GtkWidget {
     int da_last_w, da_last_h;
     int da_configured;
     int da_events;
+
+    /* popover / calendar / color & font buttons / link button */
+    GtkWidget *relative_to;
+    GtkWidget *popup_window;
+    int popover_modal;
+    int popover_constrain;
+    int popover_pos;
+    GdkRectangle popover_pointing;
+    int has_pointing;
+    int popover_transitions;
+    int cal_year, cal_month, cal_sel_day;
+    guint32 cal_marks_mask;
+    int cal_display_options;
+    double cal_last_click_time;
+    int cal_last_click_day;
+    GdkRGBA color_rgba;
+    int color_use_alpha;
+    char *color_title;
+    char *font_name;
+    int font_use_font, font_use_size, font_show_style, font_show_size;
+    char *uri;
+    int link_visited;
+    int button_box_layout;
+    float aspect_ratio, aspect_xalign, aspect_yalign;
+    int aspect_obey;
 
     GtkStyleContext style;
     int realized;

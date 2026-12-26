@@ -1466,6 +1466,200 @@ static void test_round3_headless(void) {
     g_free(ctx);
 }
 
+
+static int r4_day_selected = 0, r4_month_changed = 0, r4_link_activate = 0, r4_link_clicked = 0, r4_link_not_handled = 0;
+static char r4_link_uri[128];
+static void r4_on_day_selected(GtkWidget *w, gpointer data) { (void)w; (void)data; r4_day_selected++; }
+static void r4_on_month_changed(GtkWidget *w, gpointer data) { (void)w; (void)data; r4_month_changed++; }
+static gboolean r4_on_activate_link(GtkWidget *w, const gchar *uri, gpointer data) {
+    (void)w; (void)data;
+    r4_link_activate++;
+    r4_link_uri[0] = 0;
+    if (uri) g_snprintf(r4_link_uri, sizeof(r4_link_uri), "%s", uri);
+    if (r4_link_not_handled) return FALSE;
+    return TRUE;
+}
+static void r4_on_link_clicked(GtkWidget *w, gpointer data) { (void)w; (void)data; r4_link_clicked++; }
+
+static void test_round4_headless(void) {
+    /* popover */
+    GtkWidget *btn = gtk_button_new_with_label("锚点");
+    GtkWidget *pop = gtk_popover_new(btn);
+    CHECK(pop && pop->kind == OKGTK_KIND_POPOVER, "popover constructed");
+    CHECK(gtk_popover_get_relative_to(GTK_POPOVER(pop)) == btn, "popover relative_to getter");
+    gtk_popover_set_position(GTK_POPOVER(pop), GTK_POS_TOP);
+    CHECK(gtk_popover_get_position(GTK_POPOVER(pop)) == GTK_POS_TOP, "popover position getter");
+    gtk_popover_set_modal(GTK_POPOVER(pop), FALSE);
+    CHECK(gtk_popover_get_modal(GTK_POPOVER(pop)) == FALSE, "popover modal getter");
+    gtk_popover_set_constrain_to(GTK_POPOVER(pop), 0);
+    CHECK(gtk_popover_get_constrain_to(GTK_POPOVER(pop)) == 0, "popover constrain getter");
+    GdkRectangle pt = { 1, 2, 3, 4 }, gout;
+    gtk_popover_set_pointing_to(GTK_POPOVER(pop), &pt);
+    CHECK(gtk_popover_get_pointing_to(GTK_POPOVER(pop), &gout) && gout.width == 3 && gout.y == 2,
+          "popover pointing_to roundtrip");
+    CHECK(gtk_popover_get_visible(GTK_POPOVER(pop)) == FALSE, "popover not visible before popup");
+    GtkWidget *plabel = gtk_label_new("浮层内容");
+    gtk_container_add(GTK_CONTAINER(pop), plabel);
+    CHECK(pop->child == plabel && plabel->parent == pop, "popover single child attached");
+    gtk_widget_destroy(pop);
+
+    /* calendar API */
+    GtkWidget *cal = gtk_calendar_new();
+    CHECK(cal && cal->kind == OKGTK_KIND_CALENDAR, "calendar constructed");
+    gtk_calendar_select_month(GTK_CALENDAR(cal), 1, 2024);
+    gtk_calendar_select_day(GTK_CALENDAR(cal), 31);
+    guint cy = 0, cm = 0, cd = 0;
+    gtk_calendar_get_date(GTK_CALENDAR(cal), &cy, &cm, &cd);
+    CHECK(cy == 2024 && cm == 1 && cd == 29, "calendar leap february clamps select_day to 29");
+    gtk_calendar_mark_day(GTK_CALENDAR(cal), 5);
+    CHECK(gtk_calendar_get_day_is_marked(GTK_CALENDAR(cal), 5), "calendar mark_day");
+    gtk_calendar_unmark_day(GTK_CALENDAR(cal), 5);
+    CHECK(!gtk_calendar_get_day_is_marked(GTK_CALENDAR(cal), 5), "calendar unmark_day");
+    gtk_calendar_mark_day(GTK_CALENDAR(cal), 9);
+    gtk_calendar_clear_marks(GTK_CALENDAR(cal));
+    CHECK(!gtk_calendar_get_day_is_marked(GTK_CALENDAR(cal), 9), "calendar clear_marks");
+    gtk_calendar_set_display_options(GTK_CALENDAR(cal), GTK_CALENDAR_SHOW_HEADING | GTK_CALENDAR_NO_MONTH_CHANGE);
+    CHECK(gtk_calendar_get_display_options(GTK_CALENDAR(cal)) == (GTK_CALENDAR_SHOW_HEADING | GTK_CALENDAR_NO_MONTH_CHANGE),
+          "calendar display options getter");
+    gtk_widget_destroy(cal);
+
+    /* color button */
+    GdkRGBA red = { 0.8, 0.1, 0.2, 0.5 };
+    GtkWidget *cb = gtk_color_button_new_with_rgba(&red);
+    CHECK(cb && cb->kind == OKGTK_KIND_COLOR_BUTTON, "color button constructed");
+    GdkRGBA got;
+    gtk_color_button_get_rgba(GTK_COLOR_BUTTON(cb), &got);
+    CHECK(got.red > 0.79 && got.green < 0.11 && got.blue > 0.19, "color button rgba getter");
+    gtk_color_button_set_use_alpha(GTK_COLOR_BUTTON(cb), TRUE);
+    CHECK(gtk_color_button_get_use_alpha(GTK_COLOR_BUTTON(cb)), "color button use_alpha");
+    gtk_color_button_set_alpha(GTK_COLOR_BUTTON(cb), 32768);
+    CHECK(gtk_color_button_get_alpha(GTK_COLOR_BUTTON(cb)) > 32000 &&
+          gtk_color_button_get_alpha(GTK_COLOR_BUTTON(cb)) < 33500, "color button alpha getter");
+    GdkColor gcol = { 0, 65535, 0, 0 };
+    gtk_color_button_set_color(GTK_COLOR_BUTTON(cb), &gcol);
+    GdkColor gcol2 = { 0, 0, 0, 0 };
+    gtk_color_button_get_color(GTK_COLOR_BUTTON(cb), &gcol2);
+    CHECK(gcol2.red == 65535 && gcol2.green == 0, "color button GdkColor roundtrip");
+    gtk_color_button_set_title(GTK_COLOR_BUTTON(cb), "选色");
+    CHECK(strcmp(gtk_color_button_get_title(GTK_COLOR_BUTTON(cb)), "选色") == 0, "color button title");
+    gtk_widget_destroy(cb);
+
+    /* font button */
+    GtkWidget *fb = gtk_font_button_new_with_font("Serif 18");
+    CHECK(fb && fb->kind == OKGTK_KIND_FONT_BUTTON, "font button constructed");
+    CHECK(strcmp(gtk_font_button_get_font_name(GTK_FONT_BUTTON(fb)), "Serif 18") == 0, "font button initial font");
+    CHECK(gtk_font_button_set_font_name(GTK_FONT_BUTTON(fb), "Monospace 11"), "font button set_font_name");
+    CHECK(strcmp(gtk_font_button_get_font_name(GTK_FONT_BUTTON(fb)), "Monospace 11") == 0, "font button get_font_name");
+    gtk_font_button_set_use_font(GTK_FONT_BUTTON(fb), TRUE);
+    gtk_font_button_set_use_size(GTK_FONT_BUTTON(fb), TRUE);
+    gtk_font_button_set_show_style(GTK_FONT_BUTTON(fb), TRUE);
+    gtk_font_button_set_show_size(GTK_FONT_BUTTON(fb), TRUE);
+    CHECK(gtk_font_button_get_use_font(GTK_FONT_BUTTON(fb)) &&
+          gtk_font_button_get_use_size(GTK_FONT_BUTTON(fb)) &&
+          gtk_font_button_get_show_style(GTK_FONT_BUTTON(fb)) &&
+          gtk_font_button_get_show_size(GTK_FONT_BUTTON(fb)), "font button flags getters");
+    gtk_widget_destroy(fb);
+
+    /* button box / aspect frame / legacy helpers */
+    GtkWidget *bb = gtk_hbutton_box_new();
+    CHECK(bb && bb->kind == OKGTK_KIND_BOX && bb->orientation == GTK_ORIENTATION_HORIZONTAL, "hbutton box is horizontal box");
+    gtk_button_box_set_layout(GTK_BUTTON_BOX(bb), GTK_BUTTONBOX_SPREAD);
+    CHECK(gtk_button_box_get_layout(GTK_BUTTON_BOX(bb)) == GTK_BUTTONBOX_SPREAD, "button box layout getter");
+    GtkWidget *bchild = gtk_button_new_with_label("次");
+    gtk_button_box_set_child_secondary(GTK_BUTTON_BOX(bb), bchild, TRUE);
+    CHECK(gtk_button_box_get_child_secondary(GTK_BUTTON_BOX(bb), bchild), "button box child_secondary");
+    gtk_button_box_set_child_non_homogeneous(GTK_BUTTON_BOX(bb), bchild, TRUE);
+    CHECK(gtk_button_box_get_child_non_homogeneous(GTK_BUTTON_BOX(bb), bchild), "button box child_non_homogeneous");
+    gtk_widget_destroy(bchild);
+    GtkWidget *vb = gtk_vbutton_box_new();
+    CHECK(vb && vb->orientation == GTK_ORIENTATION_VERTICAL, "vbutton box is vertical box");
+    GtkWidget *hb = gtk_hbox_new(TRUE, 4);
+    CHECK(gtk_box_get_homogeneous(GTK_BOX(hb)) == TRUE, "gtk_hbox_new sets homogeneous");
+    GtkWidget *af = gtk_aspect_frame_new("比例", 0.5f, 0.5f, 1.5f, FALSE);
+    CHECK(af && af->kind == OKGTK_KIND_FRAME && af->aspect_ratio > 1.49f && af->aspect_ratio < 1.51f,
+          "aspect frame stores ratio");
+    gtk_aspect_frame_set(GTK_ASPECT_FRAME(af), 0.0f, 1.0f, 2.0f, TRUE);
+    CHECK(af->aspect_ratio == 2.0f && af->aspect_obey == 1, "aspect frame set updates ratio");
+    GtkWidget *hs = gtk_hseparator_new();
+    CHECK(hs && hs->kind == OKGTK_KIND_SEPARATOR && hs->orientation == GTK_ORIENTATION_HORIZONTAL, "hseparator_new");
+    GtkWidget *vs = gtk_vseparator_new();
+    CHECK(vs && vs->orientation == GTK_ORIENTATION_VERTICAL, "vseparator_new");
+    GtkWidget *bc = g_object_new(GTK_TYPE_COLOR_BUTTON, NULL);
+    GtkWidget *bp = g_object_new(GTK_TYPE_POPOVER, NULL);
+    CHECK(bc && bc->kind == OKGTK_KIND_COLOR_BUTTON && bp && bp->kind == OKGTK_KIND_POPOVER,
+          "g_object_new supports new GTypes");
+    gtk_widget_destroy(bb); gtk_widget_destroy(vb); gtk_widget_destroy(hb);
+    gtk_widget_destroy(af); gtk_widget_destroy(hs); gtk_widget_destroy(vs);
+    gtk_widget_destroy(bc); gtk_widget_destroy(bp); gtk_widget_destroy(btn);
+
+    /* link button + interactive calendar in a headless context */
+    r4_day_selected = r4_month_changed = 0;
+    r4_link_activate = r4_link_clicked = 0; r4_link_uri[0] = 0; r4_link_not_handled = 0;
+    GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(win), 320, 380);
+    GtkWidget *boxw = gtk_vbox_new(FALSE, 6);
+    GtkWidget *cal2 = gtk_calendar_new();
+    GtkWidget *link = gtk_link_button_new_with_label("https://example.com/okuikit", "项目主页");
+    g_signal_connect(cal2, "day-selected", G_CALLBACK(r4_on_day_selected), NULL);
+    g_signal_connect(cal2, "month-changed", G_CALLBACK(r4_on_month_changed), NULL);
+    g_signal_connect(link, "activate-link", G_CALLBACK(r4_on_activate_link), NULL);
+    g_signal_connect(link, "clicked", G_CALLBACK(r4_on_link_clicked), NULL);
+    gtk_box_pack_start(GTK_BOX(boxw), cal2, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(boxw), link, FALSE, FALSE, 0);
+    gtk_container_add(GTK_CONTAINER(win), boxw);
+    OkUiContext *ctx = g_malloc0(sizeof(OkUiContext));
+    ok_ui_init_theme(ctx, okgtk_font(), ok_theme_default());
+    ctx->width = 320; ctx->height = 380;
+    OkPixel *pixels = g_malloc0(320 * 380 * sizeof(OkPixel));
+    ok_surface_init(&ctx->surface, 320, 380, pixels);
+    win->uictx = ctx;
+    okgtk_realize_tree(win, ctx);
+    okgtk_layout_and_sync(win);
+    ok_ui_render(ctx);
+    CHECK(cal2->alloc_w >= 252 && cal2->alloc_h >= 214, "calendar allocated natural size");
+    gtk_calendar_select_month(GTK_CALENDAR(cal2), 11, 2025);
+    gtk_calendar_select_day(GTK_CALENDAR(cal2), 1);
+    r4_month_changed = 0; r4_day_selected = 0;
+    int cx = cal2->alloc_x, cyy = cal2->alloc_y;
+    ok_ui_pointer_down(ctx, cx + 10, cyy + 12);
+    ok_ui_pointer_up(ctx, cx + 10, cyy + 12);
+    CHECK(r4_month_changed == 1, "calendar prev arrow emits month-changed");
+    guint y2 = 0, m2 = 0, d2 = 0;
+    gtk_calendar_get_date(GTK_CALENDAR(cal2), &y2, &m2, &d2);
+    CHECK(y2 == 2025 && m2 == 10, "calendar prev arrow decrements month");
+    ok_ui_pointer_down(ctx, cx + cal2->alloc_w - 12, cyy + 12);
+    ok_ui_pointer_up(ctx, cx + cal2->alloc_w - 12, cyy + 12);
+    gtk_calendar_get_date(GTK_CALENDAR(cal2), &y2, &m2, &d2);
+    CHECK(y2 == 2025 && m2 == 11, "calendar next arrow increments month");
+    /* Dec 2025 starts on Monday: cell col 0 row 2 is day 15 */
+    int ccw = (cal2->alloc_w - 8) / 7;
+    if (ccw < 20) ccw = 20;
+    int crh = (cal2->alloc_h - 4 - 54) / 6;
+    if (crh < 18) crh = 18;
+    int dx15 = cx + 4 + 0 * ccw + ccw / 2;
+    int dy15 = cyy + 54 + 2 * crh + crh / 2;
+    ok_ui_pointer_down(ctx, dx15, dy15);
+    ok_ui_pointer_up(ctx, dx15, dy15);
+    gtk_calendar_get_date(GTK_CALENDAR(cal2), &y2, &m2, &d2);
+    CHECK(r4_day_selected == 1 && d2 == 15 && m2 == 11, "calendar day click selects day 15");
+    const char *uri = gtk_link_button_get_uri(GTK_LINK_BUTTON(link));
+    CHECK(strcmp(uri, "https://example.com/okuikit") == 0, "link button uri getter");
+    int lx = link->alloc_x + link->alloc_w / 2, ly = link->alloc_y + link->alloc_h / 2;
+    ok_ui_pointer_down(ctx, lx, ly);
+    ok_ui_pointer_up(ctx, lx, ly);
+    CHECK(r4_link_activate == 1 && strcmp(r4_link_uri, "https://example.com/okuikit") == 0,
+          "activate-link receives uri");
+    CHECK(r4_link_clicked == 0 && gtk_link_button_get_visited(GTK_LINK_BUTTON(link)),
+          "handled activate-link suppresses clicked and marks visited");
+    r4_link_not_handled = 1;
+    ok_ui_pointer_down(ctx, lx, ly);
+    ok_ui_pointer_up(ctx, lx, ly);
+    CHECK(r4_link_clicked == 1, "unhandled activate-link falls through to clicked");
+    g_object_unref(win);
+    g_free(pixels);
+    g_free(ctx);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -1481,6 +1675,7 @@ int main(void) {
     test_round1_headless();
     test_round2_headless();
     test_round3_headless();
+    test_round4_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }

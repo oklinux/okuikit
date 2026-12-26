@@ -83,6 +83,13 @@ typedef GtkWidget GtkToggleToolButton;
 typedef GtkWidget GtkMenuToolButton;
 typedef GtkWidget GtkSeparatorToolItem;
 typedef GtkWidget GtkDrawingArea;
+typedef GtkWidget GtkPopover;
+typedef GtkWidget GtkCalendar;
+typedef GtkWidget GtkColorButton;
+typedef GtkWidget GtkFontButton;
+typedef GtkWidget GtkLinkButton;
+typedef GtkWidget GtkButtonBox;
+typedef GtkWidget GtkAspectFrame;
 
 typedef struct _GtkAdjustment GtkAdjustment;
 typedef struct _GtkListStore GtkListStore;
@@ -95,7 +102,6 @@ typedef struct _GtkTreePath GtkTreePath;
 typedef struct _GtkTreeViewColumn GtkTreeViewColumn;
 typedef struct _GtkTreeSelection GtkTreeSelection;
 typedef struct _GtkCellRenderer GtkCellRenderer;
-typedef struct _GtkPopover GtkPopover;
 typedef struct _GtkFileChooser GtkFileChooser;
 typedef struct _GtkFileFilter GtkFileFilter;
 typedef struct _GtkAccelGroup GtkAccelGroup;
@@ -490,6 +496,13 @@ typedef enum {
 #define GTK_MENU_TOOL_BUTTON(obj) ((GtkMenuToolButton *)(obj))
 #define GTK_SEPARATOR_TOOL_ITEM(obj) ((GtkSeparatorToolItem *)(obj))
 #define GTK_DRAWING_AREA(obj) ((GtkDrawingArea *)(obj))
+#define GTK_POPOVER(obj) ((GtkPopover *)(obj))
+#define GTK_CALENDAR(obj) ((GtkCalendar *)(obj))
+#define GTK_COLOR_BUTTON(obj) ((GtkColorButton *)(obj))
+#define GTK_FONT_BUTTON(obj) ((GtkFontButton *)(obj))
+#define GTK_LINK_BUTTON(obj) ((GtkLinkButton *)(obj))
+#define GTK_BUTTON_BOX(obj) ((GtkButtonBox *)(obj))
+#define GTK_ASPECT_FRAME(obj) ((GtkAspectFrame *)(obj))
 #define GTK_TREE_MODEL(obj) ((GtkTreeModel *)(obj))
 #define GTK_LIST_STORE(obj) ((GtkListStore *)(obj))
 #define GTK_TREE_STORE(obj) ((GtkTreeStore *)(obj))
@@ -546,7 +559,12 @@ enum {
     GTK_TYPE_TOGGLE_TOOL_BUTTON,
     GTK_TYPE_MENU_TOOL_BUTTON,
     GTK_TYPE_SEPARATOR_TOOL_ITEM,
-    GTK_TYPE_DRAWING_AREA
+    GTK_TYPE_DRAWING_AREA,
+    GTK_TYPE_POPOVER,
+    GTK_TYPE_CALENDAR,
+    GTK_TYPE_COLOR_BUTTON,
+    GTK_TYPE_FONT_BUTTON,
+    GTK_TYPE_LINK_BUTTON
 };
 
 /* main loop and init */
@@ -658,6 +676,8 @@ void gtk_box_pack_start(GtkBox *box, GtkWidget *child, gboolean expand, gboolean
 void gtk_box_pack_end(GtkBox *box, GtkWidget *child, gboolean expand, gboolean fill, guint padding);
 void gtk_box_set_spacing(GtkBox *box, gint spacing);
 gint gtk_box_get_spacing(GtkBox *box);
+void gtk_box_set_homogeneous(GtkBox *box, gboolean homogeneous);
+gboolean gtk_box_get_homogeneous(GtkBox *box);
 
 /* grid */
 GtkWidget *gtk_grid_new(void);
@@ -1255,6 +1275,108 @@ void gtk_statusbar_pop(GtkStatusbar *statusbar, guint context_id);
 void gtk_statusbar_remove(GtkStatusbar *statusbar, guint context_id, guint message_id);
 void gtk_statusbar_remove_all(GtkStatusbar *statusbar, guint context_id);
 GtkWidget *gtk_statusbar_get_message_area(GtkStatusbar *statusbar);
+
+typedef enum {
+    GTK_BUTTONBOX_SPREAD = 1,
+    GTK_BUTTONBOX_EDGE,
+    GTK_BUTTONBOX_START,
+    GTK_BUTTONBOX_END,
+    GTK_BUTTONBOX_CENTER,
+    GTK_BUTTONBOX_EXPAND
+} GtkButtonBoxStyle;
+
+typedef enum {
+    GTK_CALENDAR_SHOW_HEADING = 1 << 0,
+    GTK_CALENDAR_SHOW_DAY_NAMES = 1 << 1,
+    GTK_CALENDAR_NO_MONTH_CHANGE = 1 << 2,
+    GTK_CALENDAR_SHOW_WEEK_NUMBERS = 1 << 5,
+    GTK_CALENDAR_SHOW_DETAILS = 1 << 6,
+    GTK_CALENDAR_SHOW_WEEKDAYS = 1 << 7
+} GtkCalendarDisplayOptions;
+
+/* popover */
+GtkWidget *gtk_popover_new(GtkWidget *relative_to);
+void gtk_popover_set_relative_to(GtkPopover *popover, GtkWidget *relative_to);
+GtkWidget *gtk_popover_get_relative_to(GtkPopover *popover);
+void gtk_popover_set_position(GtkPopover *popover, GtkPositionType position);
+GtkPositionType gtk_popover_get_position(GtkPopover *popover);
+void gtk_popover_set_modal(GtkPopover *popover, gboolean modal);
+gboolean gtk_popover_get_modal(GtkPopover *popover);
+void gtk_popover_set_constrain_to(GtkPopover *popover, gint constraint);
+gint gtk_popover_get_constrain_to(GtkPopover *popover);
+void gtk_popover_set_pointing_to(GtkPopover *popover, const GdkRectangle *rect);
+gboolean gtk_popover_get_pointing_to(GtkPopover *popover, GdkRectangle *rect);
+void gtk_popover_set_transitions_enabled(GtkPopover *popover, gboolean transitions_enabled);
+void gtk_popover_popup(GtkPopover *popover);
+void gtk_popover_popdown(GtkPopover *popover);
+gboolean gtk_popover_get_visible(GtkPopover *popover);
+
+/* calendar */
+GtkWidget *gtk_calendar_new(void);
+void gtk_calendar_select_month(GtkCalendar *calendar, guint month, guint year);
+void gtk_calendar_select_day(GtkCalendar *calendar, guint day);
+void gtk_calendar_mark_day(GtkCalendar *calendar, guint day);
+void gtk_calendar_unmark_day(GtkCalendar *calendar, guint day);
+void gtk_calendar_clear_marks(GtkCalendar *calendar);
+gboolean gtk_calendar_get_day_is_marked(GtkCalendar *calendar, guint day);
+void gtk_calendar_get_date(GtkCalendar *calendar, guint *year, guint *month, guint *day);
+void gtk_calendar_set_display_options(GtkCalendar *calendar, GtkCalendarDisplayOptions flags);
+GtkCalendarDisplayOptions gtk_calendar_get_display_options(GtkCalendar *calendar);
+void gtk_calendar_set_detail_func(GtkCalendar *calendar, gpointer func, gpointer data, GDestroyNotify destroy);
+void gtk_calendar_freeze(GtkCalendar *calendar);
+void gtk_calendar_thaw(GtkCalendar *calendar);
+
+/* button box / aspect frame / legacy box & separator constructors */
+GtkWidget *gtk_button_box_new(GtkOrientation orientation);
+GtkWidget *gtk_hbutton_box_new(void);
+GtkWidget *gtk_vbutton_box_new(void);
+void gtk_button_box_set_layout(GtkButtonBox *widget, GtkButtonBoxStyle layout_style);
+GtkButtonBoxStyle gtk_button_box_get_layout(GtkButtonBox *widget);
+void gtk_button_box_set_child_secondary(GtkButtonBox *widget, GtkWidget *child, gboolean is_secondary);
+gboolean gtk_button_box_get_child_secondary(GtkButtonBox *widget, GtkWidget *child);
+void gtk_button_box_set_child_non_homogeneous(GtkButtonBox *widget, GtkWidget *child, gboolean non_homogeneous);
+gboolean gtk_button_box_get_child_non_homogeneous(GtkButtonBox *widget, GtkWidget *child);
+GtkWidget *gtk_aspect_frame_new(const gchar *label, gfloat xalign, gfloat yalign, gfloat ratio, gboolean obey_child);
+void gtk_aspect_frame_set(GtkAspectFrame *aspect_frame, gfloat xalign, gfloat yalign, gfloat ratio, gboolean obey_child);
+GtkWidget *gtk_hbox_new(gboolean homogeneous, gint spacing);
+GtkWidget *gtk_vbox_new(gboolean homogeneous, gint spacing);
+GtkWidget *gtk_hseparator_new(void);
+GtkWidget *gtk_vseparator_new(void);
+
+/* color button / font button / link button */
+GtkWidget *gtk_color_button_new(void);
+GtkWidget *gtk_color_button_new_with_rgba(const GdkRGBA *rgba);
+GtkWidget *gtk_color_button_new_with_color(const GdkColor *color);
+void gtk_color_button_set_rgba(GtkColorButton *button, const GdkRGBA *color);
+void gtk_color_button_get_rgba(GtkColorButton *button, GdkRGBA *color);
+void gtk_color_button_set_color(GtkColorButton *button, const GdkColor *color);
+void gtk_color_button_get_color(GtkColorButton *button, GdkColor *color);
+void gtk_color_button_set_alpha(GtkColorButton *button, guint16 alpha);
+guint16 gtk_color_button_get_alpha(GtkColorButton *button);
+void gtk_color_button_set_use_alpha(GtkColorButton *button, gboolean use_alpha);
+gboolean gtk_color_button_get_use_alpha(GtkColorButton *button);
+void gtk_color_button_set_title(GtkColorButton *button, const gchar *title);
+const gchar *gtk_color_button_get_title(GtkColorButton *button);
+GtkWidget *gtk_font_button_new(void);
+GtkWidget *gtk_font_button_new_with_font(const gchar *fontname);
+gboolean gtk_font_button_set_font_name(GtkFontButton *button, const gchar *fontname);
+const gchar *gtk_font_button_get_font_name(GtkFontButton *button);
+void gtk_font_button_set_use_font(GtkFontButton *button, gboolean use_font);
+gboolean gtk_font_button_get_use_font(GtkFontButton *button);
+void gtk_font_button_set_use_size(GtkFontButton *button, gboolean use_size);
+gboolean gtk_font_button_get_use_size(GtkFontButton *button);
+void gtk_font_button_set_show_style(GtkFontButton *button, gboolean show_style);
+gboolean gtk_font_button_get_show_style(GtkFontButton *button);
+void gtk_font_button_set_show_size(GtkFontButton *button, gboolean show_size);
+gboolean gtk_font_button_get_show_size(GtkFontButton *button);
+void gtk_font_button_set_title(GtkFontButton *button, const gchar *title);
+const gchar *gtk_font_button_get_title(GtkFontButton *button);
+GtkWidget *gtk_link_button_new(const gchar *uri);
+GtkWidget *gtk_link_button_new_with_label(const gchar *uri, const gchar *label);
+void gtk_link_button_set_uri(GtkLinkButton *link_button, const gchar *uri);
+const gchar *gtk_link_button_get_uri(GtkLinkButton *link_button);
+void gtk_link_button_set_visited(GtkLinkButton *link_button, gboolean visited);
+gboolean gtk_link_button_get_visited(GtkLinkButton *link_button);
 
 /* drawing area and widget allocation helpers */
 GtkWidget *gtk_drawing_area_new(void);
