@@ -62,6 +62,7 @@ compat/gtk_event_extra.c Round 44 替换占位：事件控制器（键盘/指针
 compat/gtk_gltest_extra.c Round 45 替换占位：GtkGLArea 属性状态、gtk_test 窗口/查找/文本/滑块/点击辅助
 compat/gtk_listflow_extra.c Round 46 替换占位：ListBox/FlowBox 选择与回调绑定、ListStore 批量/插入/移动/重排/交换
 compat/gtk_interfaces_extra.c Round 47 替换占位：Scrollable 调整量与策略、Buildable 名称/子控件、ColorChooser 颜色与 alpha、ProgressBar 文本/方向/省略
+compat/gtk_more_extra.c Round 48 替换占位：Actionable 动作名/目标值、GtkImage 各来源 setter、Viewport 调整量
 compat/gtk_fontpaper_extra.c Round 31 扩展：字体选择器字体/字号/语言/预览/级别与 GtkPaperSize 尺寸/单位/边距/复制比较
 compat/gtk_internal.h  兼容层内部结构体与原型
 compat/examples/gtk_settings.c  标准 GTK3 API 设置中心示例

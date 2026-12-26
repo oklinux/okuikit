@@ -5,13 +5,6 @@ void gtk_accessible_connect_widget_destroyed (GtkAccessible *accessible) { }
 GtkWidget *gtk_accessible_get_widget (GtkAccessible *accessible) { return NULL; }
 void gtk_accessible_set_widget (GtkAccessible *accessible, GtkWidget *widget) { }
 GType gtk_action_bar_get_type (void) { return 0; }
-const gchar * gtk_actionable_get_action_name (GtkActionable *actionable) { return NULL; }
-GVariant * gtk_actionable_get_action_target_value (GtkActionable *actionable) { return NULL; }
-GType gtk_actionable_get_type (void) { return 0; }
-void gtk_actionable_set_action_name (GtkActionable *actionable, const gchar *action_name) { }
-void gtk_actionable_set_action_target (GtkActionable *actionable, const gchar *format_string, ...) { }
-void gtk_actionable_set_action_target_value (GtkActionable *actionable, GVariant *target_value) { }
-void gtk_actionable_set_detailed_action_name (GtkActionable *actionable, const gchar *detailed_action_name) { }
 gboolean gtk_alternative_dialog_button_order (GdkScreen *screen) { return 0; }
 GType gtk_aspect_frame_get_type (void) { return 0; }
 GType gtk_bin_get_type (void) { return 0; }
@@ -100,13 +93,6 @@ gboolean gtk_header_bar_get_show_close_button (GtkHeaderBar *bar) { return 0; }
 GType gtk_header_bar_get_type (void) { return 0; }
 void gtk_header_bar_set_has_subtitle (GtkHeaderBar *bar, gboolean setting) { }
 void gtk_hsv_to_rgb (gdouble h, gdouble s, gdouble v, gdouble *r, gdouble *g, gdouble *b) { }
-void gtk_image_set_from_animation (GtkImage *image, GdkPixbufAnimation *animation) { }
-void gtk_image_set_from_gicon (GtkImage *image, GIcon *icon, GtkIconSize size) { }
-void gtk_image_set_from_icon_set (GtkImage *image, GtkIconSet *icon_set, GtkIconSize size) { }
-void gtk_image_set_from_pixbuf (GtkImage *image, GdkPixbuf *pixbuf) { }
-void gtk_image_set_from_resource (GtkImage *image, const gchar *resource_path) { }
-void gtk_image_set_from_stock (GtkImage *image, const gchar *stock_id, GtkIconSize size) { }
-void gtk_image_set_from_surface (GtkImage *image, cairo_surface_t *surface) { }
 void gtk_info_bar_add_buttons (GtkInfoBar *info_bar, const gchar *first_button_text, ...) { }
 GType gtk_info_bar_get_type (void) { return 0; }
 void gtk_init_abi_check (int *argc, char ***argv, int num_checks, size_t sizeof_GtkWindow, size_t sizeof_GtkBox) { }
@@ -273,13 +259,6 @@ gboolean gtk_toggle_button_get_mode (GtkToggleButton *toggle_button) { return 0;
 GType gtk_toggle_button_get_type (void) { return 0; }
 void gtk_toggle_button_set_inconsistent (GtkToggleButton *toggle_button, gboolean setting) { }
 gboolean gtk_true (void) { return 0; }
-GdkWindow* gtk_viewport_get_bin_window (GtkViewport *viewport) { return NULL; }
-GtkAdjustment* gtk_viewport_get_hadjustment (GtkViewport *viewport) { return NULL; }
-GType gtk_viewport_get_type (void) { return 0; }
-GtkAdjustment* gtk_viewport_get_vadjustment (GtkViewport *viewport) { return NULL; }
-GdkWindow* gtk_viewport_get_view_window (GtkViewport *viewport) { return NULL; }
-void gtk_viewport_set_hadjustment (GtkViewport *viewport, GtkAdjustment *adjustment) { }
-void gtk_viewport_set_vadjustment (GtkViewport *viewport, GtkAdjustment *adjustment) { }
 GType gtk_volume_button_get_type (void) { return 0; }
 GdkScreen* gtk_window_get_screen (GtkWindow *window) { return NULL; }
 GtkWindowType gtk_window_get_window_type (GtkWindow *window) { return 0; }
