@@ -386,6 +386,11 @@ struct _GtkWidget {
     /* menus / menu button / toolbar */
     GtkWidget *submenu;
     GtkWidget *menu_popup;
+    GtkWidget *menu_attach_widget, *menu_accel_group, *menu_align_widget;
+    gpointer menu_monitor, menu_model;
+    char *menu_title, *menu_accel_path;
+    int menu_right_just, menu_reserve, menu_inconsistent, menu_tearoff, menu_use_underline;
+    int menu_bar_dir, menu_bar_child_dir, menu_button_dir, menu_use_popover, menu_shell_take_focus;
     int is_separator_item;
     int draw_as_radio;
     int tool_style;

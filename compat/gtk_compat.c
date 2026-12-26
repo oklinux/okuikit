@@ -8869,7 +8869,7 @@ GtkWidget *gtk_statusbar_get_message_area(GtkStatusbar *statusbar) {
 /* Round-2 widgets API: menus, menu bar, menu button, toolbar */
 GtkWidget *gtk_menu_bar_new(void) { return gw_alloc(OKGTK_KIND_MENU_BAR); }
 GtkWidget *gtk_menu_bar_new_from_model(gpointer model) { (void)model; return gtk_menu_bar_new(); }
-void gtk_menu_bar_set_pack_direction(GtkMenuBar *menubar, gint direction) { (void)menubar; (void)direction; }
+void gtk_menu_bar_set_pack_direction(GtkMenuBar *menubar, gint direction) { if (menubar) ((GtkWidget *)menubar)->menu_bar_dir = direction; }
 void gtk_menu_bar_set_child_pack_direction(GtkMenuBar *menubar, gint direction) { (void)menubar; (void)direction; }
 GtkWidget *gtk_menu_new(void) { return gw_alloc(OKGTK_KIND_MENU); }
 GtkWidget *gtk_menu_new_from_model(gpointer model) { (void)model; return gtk_menu_new(); }
@@ -8940,7 +8940,7 @@ void gtk_menu_popup_at_pointer(GtkMenu *menu, gpointer trigger_event) {
     menu_popup_below((GtkWidget *)menu, NULL);
 }
 void gtk_menu_popdown(GtkMenu *menu) { (void)menu; close_all_menu_popups(); }
-GtkWidget *gtk_menu_get_attach_widget(GtkMenu *menu) { (void)menu; return NULL; }
+GtkWidget *gtk_menu_get_attach_widget(GtkMenu *menu) { return menu ? ((GtkWidget *)menu)->menu_attach_widget : NULL; }
 
 GtkWidget *gtk_menu_item_new(void) { return menu_item_alloc(OKGTK_KIND_MENU_ITEM, ""); }
 GtkWidget *gtk_menu_item_new_with_label(const gchar *label) { return menu_item_alloc(OKGTK_KIND_MENU_ITEM, label); }
@@ -8955,7 +8955,7 @@ const gchar *gtk_menu_item_get_label(GtkMenuItem *menu_item) {
     GtkWidget *w = (GtkWidget *)menu_item;
     return w && w->text ? w->text : "";
 }
-void gtk_menu_item_set_use_underline(GtkMenuItem *menu_item, gboolean setting) { (void)menu_item; (void)setting; }
+void gtk_menu_item_set_use_underline(GtkMenuItem *menu_item, gboolean setting) { if (menu_item) ((GtkWidget *)menu_item)->menu_use_underline = setting ? 1 : 0; }
 void gtk_menu_item_set_submenu(GtkMenuItem *menu_item, GtkWidget *submenu) {
     GtkWidget *w = (GtkWidget *)menu_item;
     if (!w) return;
@@ -8967,7 +8967,7 @@ GtkWidget *gtk_menu_item_get_submenu(GtkMenuItem *menu_item) {
     GtkWidget *w = (GtkWidget *)menu_item;
     return w ? w->submenu : NULL;
 }
-void gtk_menu_item_set_right_justified(GtkMenuItem *menu_item, gboolean right_justified) { (void)menu_item; (void)right_justified; }
+void gtk_menu_item_set_right_justified(GtkMenuItem *menu_item, gboolean right_justified) { if (menu_item) ((GtkWidget *)menu_item)->menu_right_just = right_justified ? 1 : 0; }
 void gtk_menu_item_set_accel_label(GtkMenuItem *menu_item, GtkWidget *accel_label) { (void)menu_item; (void)accel_label; }
 void gtk_menu_item_set_reserve_indicator(GtkMenuItem *menu_item, gboolean reserve) { (void)menu_item; (void)reserve; }
 void gtk_menu_item_activate(GtkMenuItem *menu_item) { menu_item_emit_activate((GtkWidget *)menu_item); }
@@ -9101,7 +9101,7 @@ const gchar *gtk_menu_button_get_label(GtkMenuButton *menu_button) {
     GtkWidget *w = (GtkWidget *)menu_button;
     return w && w->text ? w->text : "";
 }
-void gtk_menu_button_set_use_popover(GtkMenuButton *menu_button, gboolean use_popover) { (void)menu_button; (void)use_popover; }
+void gtk_menu_button_set_use_popover(GtkMenuButton *menu_button, gboolean use_popover) { if (menu_button) ((GtkWidget *)menu_button)->menu_use_popover = use_popover ? 1 : 0; }
 void gtk_menu_button_set_direction(GtkMenuButton *menu_button, gint direction) { (void)menu_button; (void)direction; }
 void gtk_menu_button_set_arrow_type(GtkMenuButton *menu_button, gint arrow_type) { (void)menu_button; (void)arrow_type; }
 void gtk_menu_button_popup(GtkMenuButton *menu_button) {

@@ -3709,6 +3709,50 @@ static void test_round19_headless(void) {
     CHECK(gtk_tooltip_get_type() != 0 && gtk_tool_palette_get_type() != 0 && gtk_tool_item_group_get_type() != 0, "tool palette/tip types");
 }
 
+static void test_round20_headless(void) {
+    GtkWidget *menu = gtk_menu_new();
+    GtkWidget *bar = gtk_menu_bar_new();
+    GtkWidget *mi = gtk_menu_item_new_with_label("File");
+    CHECK(menu && bar && mi && gtk_menu_get_type() != 0 && gtk_menu_item_get_type() != 0 && gtk_menu_bar_get_type() != 0, "menu types");
+    gtk_menu_set_title(GTK_MENU(menu), "Main");
+    CHECK(g_strcmp0(gtk_menu_get_title(GTK_MENU(menu)), "Main") == 0, "menu title");
+    gtk_menu_set_accel_path(GTK_MENU(menu), "<Main>/File");
+    CHECK(g_strcmp0(gtk_menu_get_accel_path(GTK_MENU(menu)), "<Main>/File") == 0, "menu accel path");
+    gtk_menu_set_tearoff_state(GTK_MENU(menu), TRUE);
+    CHECK(gtk_menu_get_tearoff_state(GTK_MENU(menu)), "menu tearoff");
+    gtk_menu_set_reserve_toggle_size(GTK_MENU(menu), TRUE);
+    CHECK(gtk_menu_get_reserve_toggle_size(GTK_MENU(menu)), "menu reserve toggle size");
+    gtk_menu_set_monitor(GTK_MENU(menu), 2);
+    CHECK((gint)(long)gtk_menu_get_monitor(GTK_MENU(menu)) == 2, "menu monitor");
+    gtk_menu_attach_to_widget(GTK_MENU(menu), bar, NULL);
+    CHECK(gtk_menu_get_attach_widget(GTK_MENU(menu)) == bar, "menu attach");
+    gtk_menu_detach(GTK_MENU(menu));
+    CHECK(gtk_menu_get_attach_widget(GTK_MENU(menu)) == NULL, "menu detach");
+    gtk_menu_attach(GTK_MENU(menu), mi, 0, 1, 0, 1);
+    CHECK(gtk_menu_shell_get_type() != 0 && gtk_menu_item_get_type() != 0, "menu attach/child types");
+    gtk_menu_item_set_accel_path(GTK_MENU_ITEM(mi), "<Main>/File/Open");
+    CHECK(g_strcmp0(gtk_menu_item_get_accel_path(GTK_MENU_ITEM(mi)), "<Main>/File/Open") == 0, "menu item accel path");
+    gtk_menu_item_set_right_justified(GTK_MENU_ITEM(mi), TRUE);
+    gtk_menu_item_set_use_underline(GTK_MENU_ITEM(mi), TRUE);
+    CHECK(gtk_menu_item_get_right_justified(GTK_MENU_ITEM(mi)) && gtk_menu_item_get_use_underline(GTK_MENU_ITEM(mi)), "menu item right/underline");
+    CHECK(!gtk_menu_item_get_reserve_indicator(GTK_MENU_ITEM(mi)), "menu item reserve indicator default");
+    gint req = 9; gtk_menu_item_toggle_size_request(GTK_MENU_ITEM(mi), &req);
+    CHECK(req == 0, "menu item toggle size request");
+    GtkWidget *chk = gtk_check_menu_item_new_with_label("Check");
+    CHECK(gtk_check_menu_item_get_type() != 0 && !gtk_check_menu_item_get_inconsistent(GTK_CHECK_MENU_ITEM(chk)), "check menu item inconsistent default");
+    GtkWidget *rad = gtk_radio_menu_item_new_with_label(NULL, "Radio");
+    CHECK(gtk_radio_menu_item_get_type() != 0 && gtk_radio_menu_item_join_group(GTK_RADIO_MENU_ITEM(rad), NULL) == NULL, "radio menu item group");
+    gtk_menu_bar_set_pack_direction(GTK_MENU_BAR(bar), 1);
+    CHECK(gtk_menu_bar_get_pack_direction(GTK_MENU_BAR(bar)) == 1 && gtk_menu_bar_get_child_pack_direction(GTK_MENU_BAR(bar)) == 0, "menu bar pack direction");
+    GtkWidget *mb = gtk_menu_button_new();
+    GtkWidget *al = gtk_label_new("align");
+    gtk_menu_button_set_align_widget(GTK_MENU_BUTTON(mb), al);
+    gtk_menu_button_set_use_popover(GTK_MENU_BUTTON(mb), TRUE);
+    CHECK(gtk_menu_button_get_align_widget(GTK_MENU_BUTTON(mb)) == al && gtk_menu_button_get_use_popover(GTK_MENU_BUTTON(mb)), "menu button align/popover");
+    CHECK(gtk_menu_button_get_direction(GTK_MENU_BUTTON(mb)) == 0 && gtk_menu_button_get_menu_model(GTK_MENU_BUTTON(mb)) == NULL && gtk_menu_button_get_type() != 0, "menu button getters/types");
+    gtk_menu_shell_set_take_focus(GTK_MENU_SHELL(menu), TRUE);
+}
+
 int main(void) {
     test_glib_basics();
     test_glib_timers();
@@ -3740,6 +3784,7 @@ int main(void) {
     test_round17_headless();
     test_round18_headless();
     test_round19_headless();
+    test_round20_headless();
     printf("%d checks passed\n", g_checks);
     return g_fail ? 1 : 0;
 }
