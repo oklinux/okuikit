@@ -1,6 +1,6 @@
 # okuikit 轻量化图形库（正式实现）
 
-okuikit 是一个面向 ok-de 风格的最小 C 图形库：不依赖 GTK/Qt，只使用 X11 + MIT-SHM、FreeType 和 libm；控件由主题令牌驱动、纯 C 绘制，同时保留第一版实验的 `.okui` 图集 9-slice 皮肤通道。公共 API 在 `include/okuikit.h`，GTK3 模拟 API 兼容层尚未接入（见知识库方案文档）。
+okuikit 是一个面向 ok-de 风格的最小 C 图形库：不依赖 GTK/Qt，只使用 X11 + MIT-SHM、FreeType 和 libm；控件由主题令牌驱动、纯 C 绘制，同时保留第一版实验的 `.okui` 图集 9-slice 皮肤通道。公共 API 在 `include/okuikit.h`。`compat/` 下提供 GTK3 模拟 API 兼容层，使标准 GTK3 C 源码可通过 `pkg-config gtk+-3.0` 直接编译运行。
 
 ## 目录结构
 
@@ -18,21 +18,32 @@ examples/demo.c        第一版实验 demo（沿用 .okui 图集皮肤）
 examples/okde_demo.c   第二版实验 demo（自绘 ok-de 桌面）
 examples/formal_demo.c 正式 API 演示（主题 + 布局 + 内置控件 + 自定义外框）
 tests/test_core.c      无 X11/字体依赖的核心单元测试
+compat/gtk/            GTK3 兼容层公共头（gtk/gtk.h）
+compat/glib/           GLib 兼容头与实现（内存、字符串、列表、哈希、GString 等）
+compat/gobject/        GObject 兼容头与实现（引用计数、信号、qdata 等）
+compat/gtk_compat.c    GTK3 控件、布局、事件、对话框与主循环兼容实现
+compat/gtk_internal.h  兼容层内部结构体与原型
+compat/examples/gtk_settings.c  标准 GTK3 API 设置中心示例
+compat/tests/test_gtk.c         兼容层 headless 单元测试
+compat/pkgconfig/      gtk+-3.0.pc.in / okuikit-gtk.pc.in 模板
 assets/                第一版 AI 皮肤图集与原始 PNG
 tools/build_assets.py  PNG -> .okui 打包脚本
 ```
 
-构建产物在 `build/`：`libokuikit.a`、`formal-demo`、`okuikit-demo`、`okde-demo`、`test_core`。
+构建产物在 `build/`：`libokuikit.a`、`libokuikit-gtk.a`、`pkgconfig/gtk+-3.0.pc`、`pkgconfig/okuikit-gtk.pc`、`formal-demo`、`okuikit-demo`、`okde-demo`、`gtk-settings`、`test_core`、`test_gtk`。
 
 ## 构建与测试
 
 依赖：`pkg-config` 可找到 `x11`、`xext`、`freetype2`。
 
 ```sh
-make            # 编译 libokuikit.a 与三个 demo
-make test       # 运行 tests/test_core（约 125 项断言，不需要 DISPLAY）
+make            # 编译 libokuikit.a、libokuikit-gtk.a、pkg-config 文件与全部 demo
+make test       # 运行 test_core（169 项断言）与 test_gtk（100 项断言），不需要 DISPLAY
 DISPLAY=:99 ./build/formal-demo
+DISPLAY=:99 ./build/gtk-settings
 ```
+
+测试不依赖 X11 与字体文件；三个 demo 与 `gtk-settings` 需要可用的 X11 DISPLAY（例如 Xvfb `:99`）。
 
 ## 快速上手
 
@@ -56,6 +67,46 @@ ok_window_destroy(win);
 ```
 
 窗口缩放后调用 `ok_ui_resize()` 并触发 `ctx.on_resize`，在回调里重新计算控件矩形（参见 `formal_demo.c` 的 `layout_demo`）。
+
+## GTK3 模拟 API 兼容层
+
+`compat/` 实现常用 GLib / GObject / GTK3 API 子集，控件仍由 okuikit 核心与主题令牌绘制。目标是**源码级兼容**：已按 GTK3 API 编写的 C 程序可只改构建参数直接编译运行，不提供与系统 GTK3 的二进制 ABI 兼容，也不依赖系统 GTK/GLib 库。
+
+### 构建与使用
+
+```sh
+make
+export PKG_CONFIG_PATH=$PWD/build/pkgconfig
+
+pkg-config --modversion gtk+-3.0        # 3.24.0
+pkg-config --cflags --libs gtk+-3.0     # -Icompat/... -Lbuild -lokuikit-gtk ...
+
+cc app.c $(pkg-config --cflags --libs gtk+-3.0) -o app
+DISPLAY=:99 ./app
+```
+
+`make` 生成静态库 `build/libokuikit-gtk.a`（核心 + 兼容层）、`build/pkgconfig/gtk+-3.0.pc` 和 `build/pkgconfig/okuikit-gtk.pc`。`gtk+-3.0.pc` 的 `Version` 报告为 `3.24.0`，用于满足常见 GTK3 构建脚本的版本检查。
+
+标准 GTK3 示例见 `compat/examples/gtk_settings.c`：`GtkApplication` + 860×560 设置中心窗口，包含头部、三页 Notebook（常规/编辑/关于）、下拉框、开关、复选框、单选组、切换按钮、滑块、输入框、进度条、状态栏、自定义模态对话框和 `GtkMessageDialog`。可直接运行 `DISPLAY=:99 ./build/gtk-settings`。
+
+示例效果见 `screenshots/gtk-settings-general.png`、`gtk-settings-combo.png`、`gtk-settings-toggles.png`、`gtk-settings-editor.png`、`gtk-settings-dialog.png`、`gtk-settings-about.png`、`gtk-settings-message.png`。
+
+### 已支持范围
+
+- **GLib**：`g_malloc*` / `g_free` / `g_strdup*` / `g_strdup_printf` / `g_strsplit` / `g_strjoin*` / `g_strstrip` / `g_str_equal` / `g_str_hash`、`GList` / `GSList`、`GHashTable`（线性表实现）、`GString`、`GPtrArray`、UTF-8 校验与转换辅助、`g_timeout_add` / `g_idle_add` / `g_source_remove`。
+- **GObject**：`GObject` 引用计数、`g_object_new` / `g_object_set` / `g_object_get`、属性到 setter 的映射、weak ref、qdata、quark、`g_signal_connect*` / `g_signal_connect_swapped` / `g_signal_handlers_disconnect_by_func` 与信号分发；内置 `clicked`、`toggled`、`changed`、`activate`、`value-changed`、`delete-event`、`destroy`、`response`、`switch-page` 等信号。
+- **窗口与容器**：`GtkApplication` / `GtkApplicationWindow` / `GtkWindow`（标题、默认尺寸、模态、关闭请求）、`GtkBox` / `GtkHBox` / `GtkVBox`、`GtkGrid`、`GtkFixed`、`GtkOverlay`、`GtkScrolledWindow`（布局容器，不提供滚动条交互）、`GtkFrame`、`GtkNotebook`。
+- **控件**：`GtkLabel`（含多行文本）、`GtkButton`、`GtkToggleButton`、`GtkCheckButton`、`GtkRadioButton`（组互斥）、`GtkEntry`（单向输入与占位符）、`GtkSwitch`、`GtkProgressBar`、`GtkScale`、`GtkSeparator`、`GtkComboBoxText`（弹层选择）、`GtkImage`（占位图标）。
+- **对话框与主循环**：`GtkDialog`、`GtkMessageDialog`、`gtk_dialog_run()` 模态嵌套循环、`gtk_dialog_response()`、默认响应、`gtk_main()` / `gtk_main_quit()` / `gtk_main_iteration*`；GLib 定时器与空闲源在窗口事件循环中驱动。
+- **窗口行为**：点击输入框只聚焦，Enter 才触发 `activate`；Escape 关闭弹出层或触发 `delete-event`；关闭窗口时向应用派发 `destroy` 并退出该窗口事件循环。
+
+### 限制与暂不支持
+
+- 这是常用 API 子集，**不是完整 GTK3 实现**：未实现 GTK CSS、`GtkBuilder` / `.ui` 文件、Pango 富文本与标记（`*_with_markup` 仅去除标记按纯文本显示）、输入法（IME）、剪贴板与拖放、无障碍、HiDPI 缩放、Wayland。
+- 未实现 `GtkMenu` / `GtkToolbar` / `GtkTreeView` / `GtkTextView` / `GtkFileChooser` / `GtkSpinButton` / `GtkPaned` 等复杂控件。
+- 布局为简化实现：支持 `margin_*`、`hexpand` / `vexpand`、`halign` / `valign` 基本对齐、Box padding/spacing、Grid attach、Notebook 分页；不保证与 GTK 的尺寸协商细节逐像素一致。
+- 程序链接的是内置静态库；若需要与系统 GTK 共享库的插件或 ABI 互操作（如 `GtkBuilder` 模块、Python GI 绑定），不适用。
+- 仅支持 X11 后端（与 okuikit 核心一致）。
 
 ## 主题令牌
 
@@ -97,7 +148,9 @@ ok_window_destroy(win);
 - 按钮点击与按下/松开错位、禁用；输入框 UTF-8 输入与退格；复选框/开关/单选框互斥组；滑块捕获拖动/步进吸附/范围钳制；Tab/Shift+Tab 跳过禁用与不可见控件；键盘激活；
 - 离屏渲染主题切换、禁用样式、自定义 draw 回调优先级、旧图集路径空安全。
 
+`compat/tests/test_gtk.c` 同样不依赖 X11，覆盖 GLib 容器/字符串/定时器、GObject 信号、单选框组、输入框 click 不触发 activate 而 Enter 触发、下拉选择、开关、进度/滑块、Notebook 分页、图片、对话框信号与响应链路，以及 Box/Grid/Notebook/Dialog 的 headless 布局与边距（100 项断言）。
+
 ## 后续
 
-- GTK3 模拟 API 兼容层（独立目录、`gtk+-3.0.pc` 入口）按方案文档推进；
+- 扩展 GTK3 兼容层控件与布局细节（如剪贴板、更多容器、滚动交互、Pango 基础标记）；
 - AI 生成的新皮肤可通过 `.okui` 图集 + `ok_asset_draw_9slice()` 或控件 `draw` 回调接入，不影响主题令牌与事件逻辑。

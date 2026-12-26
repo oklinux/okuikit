@@ -332,6 +332,145 @@ static void test_widgets(void) {
     CHECK(rb->checked == 1 && ra->checked == 0);
 }
 
+static int g_select, g_activate_count, g_select_id;
+
+static void on_select_cb(OkWidget *w) { g_select++; g_select_id = w->id; }
+static void on_activate_cb(OkWidget *w) { g_activate_count++; g_select_id = w->id; (void)w; }
+
+static void test_stage2_widgets(void) {
+    OkPixel buf[500 * 400];
+    OkUiContext ui;
+    ok_ui_init_theme(&ui, NULL, ok_theme_default());
+    ok_surface_init(&ui.surface, 500, 400, buf);
+    ui.width = 500; ui.height = 400;
+
+    OkWidget *frame = ok_ui_add_widget(&ui, OK_WIDGET_FRAME, (OkRect){ 0, 0, 200, 60 });
+    ok_ui_set_text(frame, "分组");
+    OkWidget *sep = ok_ui_add_widget(&ui, OK_WIDGET_SEPARATOR, (OkRect){ 0, 70, 200, 4 });
+    OkWidget *vsep = ok_ui_add_widget(&ui, OK_WIDGET_SEPARATOR, (OkRect){ 210, 0, 4, 60 });
+    vsep->vertical = 1;
+    CHECK(frame && sep && vsep);
+    CHECK(!frame->interactive && !frame->focusable && !sep->interactive && !vsep->interactive);
+
+    /* notebook tab switching */
+    const char *tabs[] = { "常规", "高级", "关于" };
+    OkWidget *nb = ok_ui_add_widget(&ui, OK_WIDGET_NOTEBOOK, (OkRect){ 10, 130, 220, 120 });
+    ok_ui_set_options(nb, tabs, 3);
+    nb->on_select = on_select_cb;
+    CHECK(nb->option_count == 3 && nb->active == 0 && nb->interactive && nb->focusable);
+    g_select = 0;
+    ok_ui_pointer_down(&ui, 84, 140);
+    ok_ui_pointer_up(&ui, 84, 140);
+    CHECK(nb->active == 1 && g_select == 1 && g_select_id == nb->id);
+    ok_ui_pointer_down(&ui, 20, 140); /* first 64px tab */
+    ok_ui_pointer_up(&ui, 20, 140);
+    CHECK(nb->active == 0 && g_select == 2);
+    ok_ui_pointer_up(&ui, 20, 140); /* no pressed widget now */
+    CHECK(g_select == 2);
+    ok_ui_set_active(nb, 99);
+    CHECK(nb->active == 2);
+    ok_ui_set_active(nb, -5);
+    CHECK(nb->active == 0);
+
+    /* list selection, hover and wheel scrolling */
+    const char *rows[] = { "r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9" };
+    OkWidget *list = ok_ui_add_widget(&ui, OK_WIDGET_LIST, (OkRect){ 250, 20, 200, 120 });
+    ok_ui_set_text(list, "文件");
+    ok_ui_set_options(list, rows, 10);
+    list->on_select = on_select_cb;
+    CHECK(list->interactive && list->focusable && list->option_count == 10 && list->selected == -1);
+    g_select = 0;
+    ok_ui_pointer_motion(&ui, 260, 52);
+    CHECK(list->hover_index == 0);
+    ok_ui_pointer_down(&ui, 260, 52);
+    ok_ui_pointer_up(&ui, 260, 52);
+    CHECK(list->selected == 0 && g_select == 1 && g_select_id == list->id);
+    ok_ui_pointer_down(&ui, 260, 74);
+    ok_ui_pointer_up(&ui, 260, 74);
+    CHECK(list->selected == 1 && g_select == 2);
+    CHECK(ok_ui_wheel(&ui, 260, 60, 3) == 1);
+    CHECK(list->scroll == 3);
+    CHECK(ok_ui_wheel(&ui, 260, 60, 100) == 1);
+    CHECK(list->scroll == 6); /* 10 rows - 4 visible rows */
+    CHECK(ok_ui_wheel(&ui, 260, 60, -2) == 1 && list->scroll == 4);
+    ok_ui_pointer_motion(&ui, 260, 52); /* top visible row is now row 4 */
+    CHECK(list->hover_index == 4);
+    ok_ui_pointer_down(&ui, 260, 52);
+    ok_ui_pointer_up(&ui, 260, 52);
+    CHECK(list->selected == 4 && g_select == 3);
+    CHECK(ok_ui_wheel(&ui, 5, 5, 1) == 0); /* outside list ignored */
+    ok_ui_set_selected(list, 99);
+    CHECK(list->selected == 9);
+
+    /* combo popup open, hover, choose, dismiss */
+    const char *opts[] = { "红旗经典", "经典蓝", "高对比" };
+    OkWidget *combo = ok_ui_add_widget(&ui, OK_WIDGET_COMBO, (OkRect){ 250, 200, 160, 26 });
+    ok_ui_set_options(combo, opts, 3);
+    combo->on_select = on_select_cb;
+    CHECK(combo->interactive && combo->focusable && combo->option_count == 3 && combo->active == 0);
+    g_select = 0;
+    ok_ui_pointer_down(&ui, 260, 210);
+    CHECK(ok_ui_popup_open(&ui) && ui.popup == combo && ui.pressed_widget == NULL);
+    ok_ui_pointer_up(&ui, 260, 210);
+    CHECK(ok_ui_popup_open(&ui)); /* releasing on combo does not close/select */
+    /* popup is below rect (y=226); second row spans y=248..269 */
+    ok_ui_pointer_motion(&ui, 260, 250);
+    CHECK(combo->hover_index == 1);
+    ok_ui_wheel(&ui, 260, 250, 1);
+    CHECK(combo->hover_index == 2);
+    ok_ui_pointer_down(&ui, 260, 250); /* y=250 is row index 1 regardless of hover */
+    CHECK(!ok_ui_popup_open(&ui));
+    CHECK(combo->active == 1 && combo->selected == 1 && g_select == 1 && g_select_id == combo->id);
+    ok_ui_pointer_up(&ui, 260, 250);
+    CHECK(g_select == 1);
+    /* clicking outside dismisses and swallows the click */
+    ok_ui_pointer_down(&ui, 260, 210);
+    CHECK(ok_ui_popup_open(&ui));
+    ok_ui_pointer_down(&ui, 450, 350);
+    CHECK(!ok_ui_popup_open(&ui) && ui.pressed_widget == NULL);
+    ok_ui_pointer_up(&ui, 450, 350);
+    CHECK(ui.focused == combo);
+    ok_ui_pointer_down(&ui, 260, 210);
+    CHECK(ok_ui_popup_open(&ui));
+    ok_ui_close_popup(&ui);
+    CHECK(!ok_ui_popup_open(&ui));
+
+    /* entry activate via Enter-equivalent */
+    OkWidget *entry = ok_ui_add_widget(&ui, OK_WIDGET_ENTRY, (OkRect){ 10, 270, 150, 26 });
+    entry->on_activate = on_activate_cb;
+    ok_ui_pointer_down(&ui, 20, 280);
+    ok_ui_pointer_up(&ui, 20, 280);
+    CHECK(ui.focused == entry);
+    g_activate_count = 0;
+    ok_ui_key_activate(&ui);
+    CHECK(g_activate_count == 1 && g_select_id == entry->id);
+
+    /* option clamping */
+    const char *many[20];
+    char manybuf[20][8];
+    for (int i = 0; i < 20; i++) { snprintf(manybuf[i], 8, "o%d", i); many[i] = manybuf[i]; }
+    ok_ui_set_options(list, many, 20);
+    CHECK(list->option_count == 16);
+    ok_ui_set_selected(list, 99);
+    CHECK(list->selected == 15);
+    ok_ui_set_options(combo, NULL, 0);
+    CHECK(combo->option_count == 0 && combo->active == 0);
+
+    /* popup + stage-2 render smoke */
+    ok_ui_set_options(combo, opts, 3);
+    combo->active = 1; combo->selected = 1;
+    ok_ui_pointer_down(&ui, 260, 210);
+    CHECK(ok_ui_popup_open(&ui));
+    ok_ui_render(&ui);
+    CHECK(rgb_eq(px_at(&ui.surface, 250, 226), ok_theme_default()->panel_border));
+    CHECK(rgb_eq(px_at(&ui.surface, 252, 258), ok_theme_default()->selection_bg)); /* active row 1 inside popup */
+    CHECK(rgb_eq(px_at(&ui.surface, 252, 236), ok_theme_default()->input_bg)); /* row 0 stays white */
+    /* dismiss and render stage-2 widgets without popup */
+    ok_ui_close_popup(&ui);
+    ok_ui_render(&ui);
+    CHECK(1);
+}
+
 static void test_render(void) {
     OkPixel buf[400 * 300];
     OkUiContext ui;
@@ -420,6 +559,7 @@ int main(void) {
     test_rect_surface();
     test_layout();
     test_widgets();
+    test_stage2_widgets();
     test_render();
     test_font_null_safety();
     if (g_fails) {

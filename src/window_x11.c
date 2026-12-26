@@ -5,6 +5,8 @@
 #include <X11/keysym.h>
 #include <X11/extensions/XShm.h>
 #include <sys/ipc.h>
+#include <sys/select.h>
+#include <sys/time.h>
 #include <sys/shm.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -159,78 +161,140 @@ static uint32_t x11_utf8_next(const char **ps) {
     return cp;
 }
 
+static int window_redraw(OkWindow *win) {
+    OkUiContext *ctx = win->ctx;
+    if (!ctx->running) return 0;
+    ok_ui_render(ctx);
+    ok_window_present(win);
+    return 1;
+}
+
+int ok_window_step(OkWindow *win, int timeout_ms) {
+    if (!win || !win->dpy || !win->ctx) return -1;
+    OkUiContext *ctx = win->ctx;
+    Display *dpy = win->dpy;
+    if (XPending(dpy) == 0) {
+        if (timeout_ms == 0) return 0;
+        int fd = ConnectionNumber(dpy);
+        fd_set fds;
+        FD_ZERO(&fds);
+        FD_SET(fd, &fds);
+        struct timeval tv;
+        struct timeval *ptv = NULL;
+        if (timeout_ms > 0) {
+            tv.tv_sec = timeout_ms / 1000;
+            tv.tv_usec = (timeout_ms % 1000) * 1000;
+            ptv = &tv;
+        }
+        int r = select(fd + 1, &fds, NULL, NULL, ptv);
+        if (r <= 0) return 0;
+    }
+    XEvent ev;
+    XNextEvent(dpy, &ev);
+    int redraw = 0;
+    switch (ev.type) {
+        case Expose:
+            if (ev.xexpose.count == 0) redraw = 1;
+            break;
+        case ConfigureNotify: {
+            int nw = ev.xconfigure.width, nh = ev.xconfigure.height;
+            if (nw != win->w || nh != win->h) {
+                free_backbuffer(win);
+                if (!alloc_backbuffer(win, nw, nh)) { ctx->running = 0; break; }
+                ok_ui_resize(ctx, nw, nh);
+                redraw = 1;
+            }
+            break;
+        }
+        case MotionNotify:
+            ok_ui_pointer_motion(ctx, ev.xmotion.x, ev.xmotion.y);
+            redraw = 1;
+            break;
+        case ButtonPress:
+            if (ev.xbutton.button == Button1) {
+                ok_ui_pointer_motion(ctx, ev.xbutton.x, ev.xbutton.y);
+                ok_ui_pointer_down(ctx, ev.xbutton.x, ev.xbutton.y);
+                redraw = 1;
+            } else if (ev.xbutton.button == Button4 || ev.xbutton.button == Button5) {
+                if (ok_ui_wheel(ctx, ev.xbutton.x, ev.xbutton.y,
+                                ev.xbutton.button == Button4 ? -1 : 1))
+                    redraw = 1;
+            }
+            break;
+        case ButtonRelease:
+            if (ev.xbutton.button == Button1) {
+                ok_ui_pointer_up(ctx, ev.xbutton.x, ev.xbutton.y);
+                redraw = 1;
+            }
+            break;
+        case KeyPress: {
+            char buf[16] = { 0 };
+            KeySym ks = 0;
+            int n = XLookupString(&ev.xkey, buf, sizeof(buf) - 1, &ks, NULL);
+            if (ks == XK_Escape) {
+                if (ok_ui_popup_open(ctx)) ok_ui_close_popup(ctx);
+                else if (!ctx->on_close_request) ctx->running = 0;
+                redraw = 1;
+                break;
+            }
+            if (ks == XK_BackSpace) ok_ui_key_backspace(ctx);
+            else if (ks == XK_Tab || ks == XK_ISO_Left_Tab) {
+                ok_ui_key_tab(ctx, (ev.xkey.state & ShiftMask) || ks == XK_ISO_Left_Tab);
+            } else if (ks == XK_Return || ks == XK_KP_Enter) {
+                ok_ui_key_activate(ctx);
+            } else if (ks == XK_space && (!ctx->focused || ctx->focused->type != OK_WIDGET_ENTRY)) {
+                ok_ui_key_activate(ctx);
+            } else if (n > 0) {
+                const char *p = buf;
+                uint32_t cp = x11_utf8_next(&p);
+                if (cp >= 32) ok_ui_key_char(ctx, cp);
+            }
+            redraw = 1;
+            break;
+        }
+        case ClientMessage:
+            if ((Atom)ev.xclient.data.l[0] == win->wm_delete) {
+                if (ctx->on_close_request && ctx->on_close_request(ctx)) {
+                    /* handler blocked the close */
+                } else {
+                    ctx->running = 0;
+                }
+            }
+            break;
+        default:
+            break;
+    }
+    if (redraw) window_redraw(win);
+    return 1;
+}
+
 void ok_window_run(OkWindow *win) {
     if (!win) return;
     OkUiContext *ctx = win->ctx;
     ctx->running = 1;
-    ok_ui_render(ctx);
-    ok_window_present(win);
+    window_redraw(win);
     while (ctx->running) {
-        XEvent ev;
-        XNextEvent(win->dpy, &ev);
-        int redraw = 0;
-        switch (ev.type) {
-            case Expose:
-                if (ev.xexpose.count == 0) redraw = 1;
-                break;
-            case ConfigureNotify: {
-                int nw = ev.xconfigure.width, nh = ev.xconfigure.height;
-                if (nw != win->w || nh != win->h) {
-                    free_backbuffer(win);
-                    if (!alloc_backbuffer(win, nw, nh)) { ctx->running = 0; break; }
-                    ok_ui_resize(ctx, nw, nh);
-                    redraw = 1;
-                }
-                break;
-            }
-            case MotionNotify:
-                ok_ui_pointer_motion(ctx, ev.xmotion.x, ev.xmotion.y);
-                redraw = 1;
-                break;
-            case ButtonPress:
-                if (ev.xbutton.button == Button1) {
-                    ok_ui_pointer_motion(ctx, ev.xbutton.x, ev.xbutton.y);
-                    ok_ui_pointer_down(ctx, ev.xbutton.x, ev.xbutton.y);
-                    redraw = 1;
-                }
-                break;
-            case ButtonRelease:
-                if (ev.xbutton.button == Button1) {
-                    ok_ui_pointer_up(ctx, ev.xbutton.x, ev.xbutton.y);
-                    redraw = 1;
-                }
-                break;
-            case KeyPress: {
-                char buf[16] = { 0 };
-                KeySym ks = 0;
-                int n = XLookupString(&ev.xkey, buf, sizeof(buf) - 1, &ks, NULL);
-                if (ks == XK_Escape) { ctx->running = 0; break; }
-                if (ks == XK_BackSpace) ok_ui_key_backspace(ctx);
-                else if (ks == XK_Tab || ks == XK_ISO_Left_Tab) {
-                    ok_ui_key_tab(ctx, (ev.xkey.state & ShiftMask) || ks == XK_ISO_Left_Tab);
-                } else if (ks == XK_Return || ks == XK_KP_Enter) {
-                    ok_ui_key_activate(ctx);
-                } else if (ks == XK_space && (!ctx->focused || ctx->focused->type != OK_WIDGET_ENTRY)) {
-                    ok_ui_key_activate(ctx);
-                } else if (n > 0) {
-                    const char *p = buf;
-                    uint32_t cp = x11_utf8_next(&p);
-                    if (cp >= 32) ok_ui_key_char(ctx, cp);
-                }
-                redraw = 1;
-                break;
-            }
-            case ClientMessage:
-                if ((Atom)ev.xclient.data.l[0] == win->wm_delete) ctx->running = 0;
-                break;
-            default:
-                break;
-        }
-        if (redraw && ctx->running) {
-            ok_ui_render(ctx);
-            ok_window_present(win);
-        }
+        if (ok_window_step(win, -1) < 0) break;
     }
+}
+
+void ok_window_hide(OkWindow *win) {
+    if (!win || !win->dpy) return;
+    XUnmapWindow(win->dpy, win->win);
+    XFlush(win->dpy);
+    if (win->ctx) win->ctx->running = 0;
+}
+
+void ok_window_show(OkWindow *win) {
+    if (!win || !win->dpy) return;
+    if (win->ctx) win->ctx->running = 1;
+    XMapWindow(win->dpy, win->win);
+    XFlush(win->dpy);
+}
+
+int ok_window_pending(OkWindow *win) {
+    if (!win || !win->dpy) return 0;
+    return XPending(win->dpy) > 0;
 }
 
 void ok_window_destroy(OkWindow *win) {

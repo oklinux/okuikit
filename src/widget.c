@@ -39,6 +39,9 @@ static int widget_is_interactive(OkWidgetType type) {
         case OK_WIDGET_RADIO:
         case OK_WIDGET_SWITCH:
         case OK_WIDGET_SLIDER:
+        case OK_WIDGET_NOTEBOOK:
+        case OK_WIDGET_LIST:
+        case OK_WIDGET_COMBO:
             return 1;
         default:
             return 0;
@@ -60,6 +63,10 @@ OkWidget *ok_ui_add_widget(OkUiContext *ctx, OkWidgetType type, OkRect rect) {
     w->max_value = 100;
     w->value = 0;
     w->step = 0;
+    w->active = 0;
+    w->selected = -1;
+    w->scroll = 0;
+    w->hover_index = -1;
     w->text_color = (OkColor){ 0, 0, 0, 0 };
     w->ctx = ctx;
     if (!ctx->widgets) ctx->widgets = w;
@@ -92,6 +99,120 @@ void ok_ui_set_checked(OkWidget *w, int checked) {
                 o->checked = 0;
     }
     w->checked = checked ? 1 : 0;
+}
+
+void ok_ui_set_options(OkWidget *w, const char *const *options, int count) {
+    if (!w) return;
+    if (count < 0) count = 0;
+    if (count > 16) count = 16;
+    w->option_count = 0;
+    for (int i = 0; i < count; i++) {
+        if (options && options[i]) snprintf(w->options[i], sizeof(w->options[i]), "%s", options[i]);
+        else w->options[i][0] = 0;
+        w->option_count++;
+    }
+    if (w->active >= w->option_count) w->active = w->option_count > 0 ? w->option_count - 1 : 0;
+    if (w->selected >= w->option_count) w->selected = w->option_count - 1;
+    if (w->scroll > w->option_count) w->scroll = 0;
+}
+
+void ok_ui_set_active(OkWidget *w, int index) {
+    if (!w) return;
+    if (index < 0) index = 0;
+    if (w->option_count > 0 && index >= w->option_count) index = w->option_count - 1;
+    if (w->option_count == 0) index = 0;
+    w->active = index;
+}
+
+void ok_ui_set_selected(OkWidget *w, int index) {
+    if (!w) return;
+    if (index < -1) index = -1;
+    if (w->option_count > 0 && index >= w->option_count) index = w->option_count - 1;
+    w->selected = index;
+}
+
+/* ------------------------- stage-2 geometry ------------------------- */
+#define NB_TAB_H 26
+#define LIST_ROW_H 22
+#define COMBO_ROW_H 22
+
+static int notebook_tab_width(OkUiContext *ctx, const char *label) {
+    int tw = ctx->font ? ok_font_text_width(ctx->font, label) : 0;
+    int w = tw + 24;
+    return w < 64 ? 64 : w;
+}
+
+static int notebook_tab_at(OkUiContext *ctx, OkWidget *w, int x) {
+    int tx = w->rect.x;
+    for (int i = 0; i < w->option_count; i++) {
+        int tw = notebook_tab_width(ctx, w->options[i]);
+        if (x >= tx && x < tx + tw) return i;
+        tx += tw;
+    }
+    return -1;
+}
+
+static int list_header_h(OkWidget *w) {
+    return w->text[0] ? 22 : 0;
+}
+
+static int list_visible_rows(OkWidget *w) {
+    int vh = w->rect.h - list_header_h(w);
+    int n = vh / LIST_ROW_H;
+    return n < 0 ? 0 : n;
+}
+
+static int list_row_at(OkWidget *w, int x, int y) {
+    if (x < w->rect.x || x >= w->rect.x + w->rect.w) return -1;
+    int top = w->rect.y + list_header_h(w);
+    if (y < top || y >= w->rect.y + w->rect.h) return -1;
+    int row = w->scroll + (y - top) / LIST_ROW_H;
+    if (row < 0 || row >= w->option_count) return -1;
+    return row;
+}
+
+static OkRect combo_popup_rect(OkWidget *w) {
+    int h = w->option_count * COMBO_ROW_H;
+    int py = w->rect.y + w->rect.h;
+    if (w->ctx && py + h > w->ctx->height) py = w->rect.y - h;
+    if (py < 0) py = 0;
+    return (OkRect){ w->rect.x, py, w->rect.w, h };
+}
+
+static int combo_popup_index(OkWidget *w, int x, int y) {
+    OkRect pr = combo_popup_rect(w);
+    if (!ok_rect_contains(pr, x, y)) return -1;
+    int idx = (y - pr.y) / COMBO_ROW_H;
+    if (idx < 0 || idx >= w->option_count) return -1;
+    return idx;
+}
+
+void ok_ui_close_popup(OkUiContext *ctx) {
+    if (!ctx) return;
+    if (ctx->popup) ctx->popup->hover_index = -1;
+    ctx->popup = NULL;
+}
+
+int ok_ui_popup_open(OkUiContext *ctx) {
+    return ctx && ctx->popup != NULL;
+}
+
+static int popup_pointer_down(OkUiContext *ctx, int x, int y) {
+    OkWidget *p = ctx->popup;
+    if (!p) return 0;
+    int idx = combo_popup_index(p, x, y);
+    if (idx >= 0) {
+        p->active = idx;
+        p->selected = idx;
+        ok_ui_close_popup(ctx);
+        if (p->on_select) p->on_select(p);
+        if (p->on_changed) p->on_changed(p);
+        return 1;
+    }
+    /* Clicking the combo itself or anywhere else dismisses the popup and
+       swallows the click so it never falls through to widgets underneath. */
+    ok_ui_close_popup(ctx);
+    return 1;
 }
 
 static OkWidget *hit_test(OkUiContext *ctx, int x, int y) {
@@ -160,13 +281,34 @@ void ok_ui_pointer_motion(OkUiContext *ctx, int x, int y) {
         slider_update_from_x(ctx->capture, x);
         return;
     }
-    set_hover(ctx, hit_test(ctx, x, y));
+    if (ctx->popup) {
+        ctx->popup->hover_index = combo_popup_index(ctx->popup, x, y);
+        return;
+    }
+    OkWidget *hit = hit_test(ctx, x, y);
+    if (ctx->hover && ctx->hover->type == OK_WIDGET_LIST) ctx->hover->hover_index = -1;
+    set_hover(ctx, hit);
+    if (hit && hit->type == OK_WIDGET_LIST) hit->hover_index = list_row_at(hit, x, y);
 }
 
 void ok_ui_pointer_down(OkUiContext *ctx, int x, int y) {
+    if (ctx->popup) { popup_pointer_down(ctx, x, y); return; }
     OkWidget *hit = hit_test(ctx, x, y);
     if (!hit) return;
     if (hit->focusable) set_focus(ctx, hit);
+    if (hit->type == OK_WIDGET_COMBO) {
+        hit->pressed = 0;
+        if (hit->option_count > 0) {
+            ctx->popup = hit;
+            hit->hover_index = -1;
+        }
+        return;
+    }
+    if (hit->type == OK_WIDGET_NOTEBOOK || hit->type == OK_WIDGET_LIST) {
+        ctx->pressed_widget = hit;
+        hit->pressed = 1;
+        return;
+    }
     ctx->pressed_widget = hit;
     if (hit->type == OK_WIDGET_SLIDER) {
         ctx->capture = hit;
@@ -178,6 +320,7 @@ void ok_ui_pointer_down(OkUiContext *ctx, int x, int y) {
 }
 
 void ok_ui_pointer_up(OkUiContext *ctx, int x, int y) {
+    if (ctx->popup) return;
     if (ctx->capture && ctx->capture->type == OK_WIDGET_SLIDER) {
         ctx->capture->pressed = 0;
         ctx->capture = NULL;
@@ -191,7 +334,47 @@ void ok_ui_pointer_up(OkUiContext *ctx, int x, int y) {
     if (!pw->enabled) return;
     OkWidget *hit = hit_test(ctx, x, y);
     if (hit != pw) return;
+    if (pw->type == OK_WIDGET_NOTEBOOK) {
+        int tab = notebook_tab_at(ctx, pw, x);
+        if (tab >= 0 && tab != pw->active) {
+            pw->active = tab;
+            if (pw->on_select) pw->on_select(pw);
+        }
+        return;
+    }
+    if (pw->type == OK_WIDGET_LIST) {
+        int row = list_row_at(pw, x, y);
+        if (row >= 0) {
+            pw->selected = row;
+            if (pw->on_select) pw->on_select(pw);
+        }
+        return;
+    }
     activate_widget(pw);
+}
+
+int ok_ui_wheel(OkUiContext *ctx, int x, int y, int delta) {
+    if (!ctx) return 0;
+    if (ctx->popup) {
+        OkWidget *p = ctx->popup;
+        int idx = p->hover_index >= 0 ? p->hover_index : p->active;
+        idx += delta;
+        if (idx < 0) idx = 0;
+        if (idx >= p->option_count) idx = p->option_count - 1;
+        p->hover_index = idx;
+        return 1;
+    }
+    OkWidget *hit = hit_test(ctx, x, y);
+    if (!hit || hit->type != OK_WIDGET_LIST) return 0;
+    int vis = list_visible_rows(hit);
+    int max_scroll = hit->option_count - vis;
+    if (max_scroll < 0) max_scroll = 0;
+    int ns = hit->scroll + delta;
+    if (ns < 0) ns = 0;
+    if (ns > max_scroll) ns = max_scroll;
+    hit->scroll = ns;
+    hit->hover_index = list_row_at(hit, x, y);
+    return 1;
 }
 
 void ok_ui_key_char(OkUiContext *ctx, uint32_t cp) {
@@ -265,6 +448,10 @@ void ok_ui_key_tab(OkUiContext *ctx, int shift) {
 void ok_ui_key_activate(OkUiContext *ctx) {
     OkWidget *w = ctx->focused;
     if (!w || !w->enabled) return;
+    if (w->type == OK_WIDGET_ENTRY) {
+        if (w->on_activate) w->on_activate(w);
+        return;
+    }
     activate_widget(w);
 }
 
@@ -290,7 +477,18 @@ static void draw_text_clipped(OkSurface *s, OkFont *f, OkRect clip,
     int x = clip.x + pad;
     if (align == OK_ALIGN_CENTER) x = clip.x + (clip.w - tw) / 2;
     else if (align == OK_ALIGN_RIGHT) x = clip.x + clip.w - pad - tw;
-    int baseline = clip.y + clip.h / 2 + (fh * 2) / 5;
+    int lines = 1;
+    for (const char *p = txt; *p; p++) if (*p == '\n') lines++;
+    int baseline;
+    if (lines > 1) {
+        int line_h = fh + 4;
+        int block_h = lines * line_h - 4;
+        int top = clip.y + (clip.h - block_h) / 2;
+        if (clip.h < block_h) top = clip.y;
+        baseline = top + (fh * 4) / 5;
+    } else {
+        baseline = clip.y + clip.h / 2 + (fh * 2) / 5;
+    }
     ok__font_draw_clipped(s, f, x, baseline, txt, color,
                           clip.x + 1, clip.y + 1, clip.w - 2, clip.h - 2);
 }
@@ -435,11 +633,11 @@ static void draw_theme_switch(OkWidget *w, OkUiContext *ctx, OkSurface *s) {
     OkRect r = w->rect;
     int tx = r.x + 1, ty = r.y + (r.h - 18) / 2, tw = 34, th = 18;
     OkColor track = w->checked ? t->rf_light : t->btn_disabled_bg;
-    ok_surface_fill_round(s, tx, ty, tw, th, 8, track);
-    ok_surface_frame(s, tx, ty, tw, th, t->panel_border);
+    ok_surface_fill_round(s, tx, ty, tw, th, 8, w->enabled ? t->panel_border : t->btn_border);
+    ok_surface_fill_round(s, tx + 1, ty + 1, tw - 2, th - 2, 7, track);
     int kx = w->checked ? tx + tw - 9 : tx + 9;
-    ok_surface_fill_circle(s, kx, ty + th / 2, 8, t->panel_border);
-    ok_surface_fill_circle(s, kx, ty + th / 2, 7, OK_RGB(255, 255, 255));
+    ok_surface_fill_circle(s, kx, ty + th / 2, 7, t->panel_border);
+    ok_surface_fill_circle(s, kx, ty + th / 2, 6, OK_RGB(255, 255, 255));
     if (ctx->font && w->text[0]) {
         OkRect tr = { tx + tw + 7, r.y, r.w - tw - 8, r.h };
         draw_text_clipped(s, ctx->font, tr, w->text,
@@ -491,6 +689,150 @@ static void draw_theme_slider(OkWidget *w, OkUiContext *ctx, OkSurface *s) {
     for (int i = 0; i < 3; i++)
         ok_surface_vline(s, thumb_x + 4 + i * 2, thumb_y + 5, 8, t->panel_border);
     if (w->focused) dotted_frame(s, r.x - 1, r.y, r.w + 2, r.h, t->rf_mid);
+}
+
+static void draw_theme_separator(OkWidget *w, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = theme_or_default(ctx);
+    OkRect r = w->rect;
+    if (w->vertical) {
+        int x = r.x + r.w / 2;
+        ok_surface_vline(s, x, r.y, r.h, t->panel_border);
+        if (x + 1 < r.x + r.w) ok_surface_vline(s, x + 1, r.y, r.h, OK_RGB(255, 255, 255));
+    } else {
+        int y = r.y + r.h / 2;
+        ok_surface_hline(s, r.x, y, r.w, t->panel_border);
+        if (y + 1 < r.y + r.h) ok_surface_hline(s, r.x, y + 1, r.w, OK_RGB(255, 255, 255));
+    }
+}
+
+static void draw_theme_frame(OkWidget *w, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = theme_or_default(ctx);
+    OkRect r = w->rect;
+    ok_surface_fill(s, r.x, r.y, r.w, r.h, t->panel_bg);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, t->panel_border);
+    if (w->text[0]) {
+        int hh = 22;
+        if (hh > r.h - 2) hh = r.h - 2;
+        if (hh > 0) {
+            ok_surface_gradient_v(s, r.x + 1, r.y + 1, r.w - 2, hh - 1, t->panel_bg, t->panel_bg2);
+            ok_surface_hline(s, r.x + 1, r.y + hh, r.w - 2, t->panel_border);
+            OkRect hr = { r.x + 1, r.y + 1, r.w - 2, hh - 1 };
+            draw_text_clipped(s, ctx->font, hr, w->text, t->header_text, OK_ALIGN_LEFT, 8);
+        }
+    }
+}
+
+static void draw_theme_notebook(OkWidget *w, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = theme_or_default(ctx);
+    OkRect r = w->rect;
+    ok_surface_fill(s, r.x, r.y, r.w, r.h, t->panel_bg);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, t->panel_border);
+    int tab_h = NB_TAB_H;
+    if (tab_h > r.h - 2) tab_h = r.h - 2;
+    if (tab_h > 0) {
+        OkRect body = { r.x + 1, r.y + 1 + tab_h, r.w - 2, r.h - 2 - tab_h };
+        if (body.h > 0) {
+            ok_surface_fill(s, body.x, body.y, body.w, body.h, t->window_bg);
+            ok_surface_frame(s, body.x, body.y, body.w, body.h, t->panel_border);
+        }
+        int tx = r.x;
+        int active_x = r.x, active_w = 0;
+        for (int i = 0; i < w->option_count; i++) {
+            int tw = notebook_tab_width(ctx, w->options[i]);
+            if (tx >= r.x + r.w) break;
+            if (tx + tw > r.x + r.w) tw = r.x + r.w - tx;
+            int active = (i == w->active);
+            if (active) {
+                active_x = tx; active_w = tw;
+                ok_surface_fill(s, tx, r.y + 1, tw, tab_h, t->window_bg);
+                ok_surface_fill(s, tx, r.y + 1, tw, 2, t->rf_mid);
+                ok_surface_vline(s, tx, r.y + 1, tab_h, t->panel_border);
+                ok_surface_vline(s, tx + tw - 1, r.y + 1, tab_h, t->panel_border);
+                if (r.y + 1 + tab_h < r.y + r.h - 1)
+                    ok_surface_hline(s, tx + 1, r.y + 1 + tab_h, tw - 2, t->window_bg);
+            } else {
+                ok_surface_gradient_v(s, tx, r.y + 1, tw, tab_h - 1, t->panel_bg, t->panel_bg2);
+                ok_surface_frame(s, tx, r.y + 1, tw, tab_h, t->panel_border);
+                ok_surface_hline(s, tx + 1, r.y + 2, tw - 2, OK_RGB(255, 255, 255));
+            }
+            OkRect tr = { tx + 1, r.y + 1, tw - 2, tab_h - 1 };
+            draw_text_clipped(s, ctx->font, tr, w->options[i],
+                              active ? t->panel_text : t->text_muted, OK_ALIGN_CENTER, 4);
+            tx += tw;
+        }
+        if (w->focused && active_w > 8)
+            dotted_frame(s, active_x + 3, r.y + 3, active_w - 6, tab_h - 4, t->rf_mid);
+    }
+}
+
+static void draw_theme_list(OkWidget *w, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = theme_or_default(ctx);
+    OkRect r = w->rect;
+    ok_surface_fill(s, r.x, r.y, r.w, r.h, t->input_bg);
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, w->focused ? t->rf_mid : t->entry_border);
+    int hh = list_header_h(w);
+    if (hh > 0) {
+        ok_surface_gradient_v(s, r.x + 1, r.y + 1, r.w - 2, hh - 1, t->panel_bg, t->panel_bg2);
+        ok_surface_hline(s, r.x + 1, r.y + hh, r.w - 2, t->panel_border);
+        OkRect hr = { r.x + 1, r.y + 1, r.w - 2, hh - 1 };
+        draw_text_clipped(s, ctx->font, hr, w->text, t->header_text, OK_ALIGN_LEFT, 8);
+    }
+    int vis = list_visible_rows(w);
+    int top = r.y + hh;
+    for (int j = 0; j < vis; j++) {
+        int idx = w->scroll + j;
+        if (idx >= w->option_count) break;
+        int ry = top + j * LIST_ROW_H;
+        if (idx == w->selected)
+            ok_surface_fill(s, r.x + 1, ry, r.w - 2, LIST_ROW_H, t->selection_bg);
+        else if (idx == w->hover_index)
+            ok_surface_fill(s, r.x + 1, ry, r.w - 2, LIST_ROW_H, t->hover_bg);
+        else if (j > 0)
+            ok_surface_hline(s, r.x + 1, ry - 1, r.w - 2, ok_color_mix(t->panel_bg, t->panel_border, 0.28f));
+        OkRect row = { r.x + 1, ry, r.w - 2, LIST_ROW_H };
+        draw_text_clipped(s, ctx->font, row, w->options[idx], t->panel_text, OK_ALIGN_LEFT, 8);
+    }
+    if (w->option_count == 0 && ctx->font) {
+        OkRect row = { r.x + 1, top, r.w - 2, LIST_ROW_H };
+        draw_text_clipped(s, ctx->font, row, "（空）", t->text_muted, OK_ALIGN_LEFT, 8);
+    }
+}
+
+static void draw_theme_combo(OkWidget *w, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = theme_or_default(ctx);
+    OkRect r = w->rect;
+    ok_surface_fill(s, r.x, r.y, r.w, r.h, t->input_bg);
+    OkColor border = (w->focused || ctx->popup == w) ? t->rf_mid : t->entry_border;
+    ok_surface_frame(s, r.x, r.y, r.w, r.h, border);
+    const char *txt = (w->active >= 0 && w->active < w->option_count) ? w->options[w->active] : w->text;
+    OkRect tr = { r.x + 1, r.y + 1, r.w - 22, r.h - 2 };
+    draw_text_clipped(s, ctx->font, tr, txt, t->panel_text, OK_ALIGN_LEFT, 8);
+    int ax = r.x + r.w - 14, ay = r.y + r.h / 2 - 2;
+    ok_surface_hline(s, ax, ay, 9, t->panel_text);
+    ok_surface_hline(s, ax + 1, ay + 1, 7, t->panel_text);
+    ok_surface_hline(s, ax + 2, ay + 2, 5, t->panel_text);
+    ok_surface_hline(s, ax + 3, ay + 3, 3, t->panel_text);
+    ok_surface_fill(s, ax + 4, ay + 4, 1, 1, t->panel_text);
+    if (w->focused) dotted_frame(s, r.x + 4, r.y + 4, r.w - 8, r.h - 8, t->rf_mid);
+}
+
+static void draw_combo_popup(OkWidget *p, OkUiContext *ctx, OkSurface *s) {
+    const OkTheme *t = theme_or_default(ctx);
+    OkRect pr = combo_popup_rect(p);
+    ok_surface_fill(s, pr.x + 2, pr.y + 2, pr.w, pr.h, OK_COLOR(0, 0, 0, 80));
+    ok_surface_fill(s, pr.x, pr.y, pr.w, pr.h, t->input_bg);
+    ok_surface_frame(s, pr.x, pr.y, pr.w, pr.h, t->panel_border);
+    for (int i = 0; i < p->option_count; i++) {
+        int ry = pr.y + i * COMBO_ROW_H;
+        if (i == p->active)
+            ok_surface_fill(s, pr.x + 1, ry, pr.w - 2, COMBO_ROW_H, t->selection_bg);
+        else if (i == p->hover_index)
+            ok_surface_fill(s, pr.x + 1, ry, pr.w - 2, COMBO_ROW_H, t->hover_bg);
+        else if (i > 0)
+            ok_surface_hline(s, pr.x + 1, ry - 1, pr.w - 2, ok_color_mix(t->panel_bg, t->panel_border, 0.28f));
+        OkRect row = { pr.x + 1, ry, pr.w - 2, COMBO_ROW_H };
+        draw_text_clipped(s, ctx->font, row, p->options[i], t->panel_text, OK_ALIGN_LEFT, 8);
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -566,6 +908,18 @@ void ok_ui_render(OkUiContext *ctx) {
             draw_theme_progress(w, ctx, s);
         } else if (w->type == OK_WIDGET_SLIDER) {
             draw_theme_slider(w, ctx, s);
+        } else if (w->type == OK_WIDGET_SEPARATOR) {
+            draw_theme_separator(w, ctx, s);
+        } else if (w->type == OK_WIDGET_FRAME) {
+            draw_theme_frame(w, ctx, s);
+        } else if (w->type == OK_WIDGET_NOTEBOOK) {
+            draw_theme_notebook(w, ctx, s);
+        } else if (w->type == OK_WIDGET_LIST) {
+            draw_theme_list(w, ctx, s);
+        } else if (w->type == OK_WIDGET_COMBO) {
+            draw_theme_combo(w, ctx, s);
         }
     }
+    if (ctx->popup && ctx->popup->visible)
+        draw_combo_popup(ctx->popup, ctx, s);
 }

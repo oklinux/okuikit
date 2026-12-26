@@ -121,7 +121,12 @@ typedef enum OkWidgetType {
     OK_WIDGET_RADIO,
     OK_WIDGET_SWITCH,
     OK_WIDGET_PROGRESS,
-    OK_WIDGET_SLIDER
+    OK_WIDGET_SLIDER,
+    OK_WIDGET_SEPARATOR,
+    OK_WIDGET_FRAME,
+    OK_WIDGET_NOTEBOOK,
+    OK_WIDGET_LIST,
+    OK_WIDGET_COMBO
 } OkWidgetType;
 
 typedef enum OkAlign {
@@ -153,10 +158,21 @@ struct OkWidget {
     double max_value;
     double step;
 
+    /* Notebook tabs / list rows / combo options (UTF-8, NUL-terminated). */
+    char options[16][64];
+    int option_count;
+    int active;        /* notebook current tab / combo active option */
+    int selected;      /* list selected row / combo selected option (-1 = none) */
+    int scroll;        /* list first visible row */
+    int hover_index;   /* list row under pointer / combo popup hover row */
+    int vertical;      /* separator orientation / progress-bar style flag */
+
     void (*on_click)(OkWidget *w);
     void (*on_toggle)(OkWidget *w);
     void (*on_changed)(OkWidget *w);
     void (*on_value_changed)(OkWidget *w);
+    void (*on_activate)(OkWidget *w);
+    void (*on_select)(OkWidget *w);
     void (*draw)(OkWidget *w, OkUiContext *ctx, OkSurface *s);
     void *user_data;
 
@@ -174,10 +190,12 @@ struct OkUiContext {
     OkWidget *pressed_widget;
     OkWidget *capture;
     OkWidget *focused;
+    OkWidget *popup;      /* open combo/list popup, drawn above all widgets */
     int width, height;
     int running;
     void (*on_resize)(OkUiContext *ctx);
     void (*on_render)(OkUiContext *ctx);
+    int (*on_close_request)(OkUiContext *ctx); /* return non-zero to block close */
 };
 
 void ok_ui_init(OkUiContext *ctx, OkAssetPack *assets, OkFont *font);
@@ -188,6 +206,11 @@ OkWidget *ok_ui_add_widget(OkUiContext *ctx, OkWidgetType type, OkRect rect);
 void ok_ui_set_text(OkWidget *w, const char *utf8);
 void ok_ui_set_value(OkWidget *w, double value);
 void ok_ui_set_checked(OkWidget *w, int checked);
+void ok_ui_set_options(OkWidget *w, const char *const *options, int count);
+void ok_ui_set_active(OkWidget *w, int index);
+void ok_ui_set_selected(OkWidget *w, int index);
+void ok_ui_close_popup(OkUiContext *ctx);
+int ok_ui_popup_open(OkUiContext *ctx);
 
 void ok_ui_render(OkUiContext *ctx);
 void ok_ui_pointer_motion(OkUiContext *ctx, int x, int y);
@@ -197,6 +220,7 @@ void ok_ui_key_char(OkUiContext *ctx, uint32_t codepoint);
 void ok_ui_key_backspace(OkUiContext *ctx);
 void ok_ui_key_tab(OkUiContext *ctx, int shift);
 void ok_ui_key_activate(OkUiContext *ctx);
+int ok_ui_wheel(OkUiContext *ctx, int x, int y, int delta);
 void ok_ui_resize(OkUiContext *ctx, int w, int h);
 
 /* ------------------------------------------------------------------ */
@@ -216,6 +240,12 @@ OkWindow *ok_window_open_ex(OkUiContext *ctx, int w, int h, const char *title,
 void ok_window_run(OkWindow *win);
 void ok_window_destroy(OkWindow *win);
 void ok_window_present(OkWindow *win);
+/* Process at most one pending event; wait up to timeout_ms (0 = poll, -1 = block).
+ * Returns 1 if an event was handled, 0 on timeout/no pending event, -1 on error. */
+int ok_window_step(OkWindow *win, int timeout_ms);
+void ok_window_hide(OkWindow *win);
+void ok_window_show(OkWindow *win);
+int ok_window_pending(OkWindow *win);
 
 #ifdef __cplusplus
 }

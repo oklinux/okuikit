@@ -1,0 +1,12 @@
+prefix=@PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/build
+includedir=${prefix}
+
+Name: GTK+
+Description: okuikit GTK3 source-level compatibility layer (simulated API)
+Version: 3.24.0
+Requires: x11 xext freetype2
+Libs: -L${libdir} -lokuikit-gtk -lm
+Libs.private: -lm
+Cflags: -I${includedir}/compat/gtk -I${includedir}/compat/glib -I${includedir}/compat/gobject -I${includedir}/include

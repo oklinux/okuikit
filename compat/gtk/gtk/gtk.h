@@ -1,0 +1,625 @@
+#ifndef OKGTK_GTK_H
+#define OKGTK_GTK_H
+
+#include <glib.h>
+#include <glib-object.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define GTK_MAJOR_VERSION 3
+#define GTK_MINOR_VERSION 24
+#define GTK_MICRO_VERSION 0
+#define GTK_CHECK_VERSION(x, y, z) \
+    ((GTK_MAJOR_VERSION > (x)) || \
+     (GTK_MAJOR_VERSION == (x) && GTK_MINOR_VERSION > (y)) || \
+     (GTK_MAJOR_VERSION == (x) && GTK_MINOR_VERSION == (y) && GTK_MICRO_VERSION >= (z)))
+
+typedef struct _GtkWidget GtkWidget;
+typedef GtkWidget GtkWindow;
+typedef GtkWidget GtkContainer;
+typedef GtkWidget GtkBin;
+typedef GtkWidget GtkBox;
+typedef GtkWidget GtkGrid;
+typedef GtkWidget GtkFixed;
+typedef GtkWidget GtkOverlay;
+typedef GtkWidget GtkScrolledWindow;
+typedef GtkWidget GtkLabel;
+typedef GtkWidget GtkButton;
+typedef GtkWidget GtkToggleButton;
+typedef GtkWidget GtkCheckButton;
+typedef GtkWidget GtkRadioButton;
+typedef GtkWidget GtkEntry;
+typedef GtkWidget GtkEditable;
+typedef GtkWidget GtkSwitch;
+typedef GtkWidget GtkProgressBar;
+typedef GtkWidget GtkRange;
+typedef GtkWidget GtkScale;
+typedef GtkWidget GtkSeparator;
+typedef GtkWidget GtkNotebook;
+typedef GtkWidget GtkComboBox;
+typedef GtkWidget GtkComboBoxText;
+typedef GtkWidget GtkFrame;
+typedef GtkWidget GtkImage;
+typedef GtkWidget GtkDialog;
+typedef GtkWidget GtkMessageDialog;
+typedef GtkWidget GtkExpander;
+typedef GtkWidget GtkOverlay;
+typedef GtkWidget GtkApplicationWindow;
+
+/* Unsupported GTK widget types kept as opaque names so legacy declarations compile. */
+typedef struct _GtkAdjustment GtkAdjustment;
+typedef struct _GtkListStore GtkListStore;
+typedef struct _GtkTreeStore GtkTreeStore;
+typedef struct _GtkTreeView GtkTreeView;
+typedef struct _GtkTextView GtkTextView;
+typedef struct _GtkTextBuffer GtkTextBuffer;
+typedef struct _GtkMenu GtkMenu;
+typedef struct _GtkMenuBar GtkMenuBar;
+typedef struct _GtkMenuItem GtkMenuItem;
+typedef struct _GtkToolbar GtkToolbar;
+typedef struct _GtkListBox GtkListBox;
+typedef struct _GtkHeaderBar GtkHeaderBar;
+typedef struct _GtkStack GtkStack;
+typedef struct _GtkRevealer GtkRevealer;
+typedef struct _GtkPopover GtkPopover;
+typedef struct _GtkFileChooser GtkFileChooser;
+typedef struct _GtkFileFilter GtkFileFilter;
+typedef struct _GtkAccelGroup GtkAccelGroup;
+typedef struct _PangoFontDescription PangoFontDescription;
+
+typedef struct _GtkStyleContext GtkStyleContext;
+typedef struct _GtkApplication GtkApplication;
+typedef GtkApplication GApplication;
+
+typedef struct _GdkEvent GdkEvent;
+typedef struct _GdkEventAny GdkEventAny;
+typedef struct _GdkEventButton GdkEventButton;
+typedef struct _GdkEventKey GdkEventKey;
+typedef struct _GdkCursor GdkCursor;
+typedef struct _GdkPixbuf GdkPixbuf;
+typedef GdkPixbuf GdkPixbufAnimation;
+typedef struct _GdkColor { guint32 pixel; guint16 red, green, blue; } GdkColor;
+typedef struct _GdkRGBA { gdouble red, green, blue, alpha; } GdkRGBA;
+
+typedef enum {
+    GTK_WINDOW_TOPLEVEL,
+    GTK_WINDOW_POPUP
+} GtkWindowType;
+
+typedef enum {
+    GTK_WIN_POS_NONE,
+    GTK_WIN_POS_CENTER,
+    GTK_WIN_POS_MOUSE,
+    GTK_WIN_POS_CENTER_ALWAYS,
+    GTK_WIN_POS_CENTER_ON_PARENT
+} GtkWindowPosition;
+
+typedef enum {
+    GTK_ORIENTATION_HORIZONTAL = 0,
+    GTK_ORIENTATION_VERTICAL = 1
+} GtkOrientation;
+
+typedef enum {
+    GTK_ALIGN_FILL,
+    GTK_ALIGN_START,
+    GTK_ALIGN_END,
+    GTK_ALIGN_CENTER,
+    GTK_ALIGN_BASELINE
+} GtkAlign;
+
+typedef enum {
+    GTK_RELIEF_NORMAL,
+    GTK_RELIEF_HALF,
+    GTK_RELIEF_NONE
+} GtkReliefStyle;
+
+typedef enum {
+    GTK_POS_LEFT,
+    GTK_POS_RIGHT,
+    GTK_POS_TOP,
+    GTK_POS_BOTTOM
+} GtkPositionType;
+
+typedef enum {
+    GTK_JUSTIFY_LEFT,
+    GTK_JUSTIFY_RIGHT,
+    GTK_JUSTIFY_CENTER,
+    GTK_JUSTIFY_FILL
+} GtkJustification;
+
+typedef enum {
+    GTK_SHADOW_NONE,
+    GTK_SHADOW_IN,
+    GTK_SHADOW_OUT,
+    GTK_SHADOW_ETCHED_IN,
+    GTK_SHADOW_ETCHED_OUT
+} GtkShadowType;
+
+typedef enum {
+    GTK_MESSAGE_INFO,
+    GTK_MESSAGE_WARNING,
+    GTK_MESSAGE_QUESTION,
+    GTK_MESSAGE_ERROR,
+    GTK_MESSAGE_OTHER
+} GtkMessageType;
+
+typedef enum {
+    GTK_BUTTONS_NONE,
+    GTK_BUTTONS_OK,
+    GTK_BUTTONS_CLOSE,
+    GTK_BUTTONS_CANCEL,
+    GTK_BUTTONS_YES_NO,
+    GTK_BUTTONS_OK_CANCEL
+} GtkButtonsType;
+
+typedef enum {
+    GTK_RESPONSE_NONE = -1,
+    GTK_RESPONSE_REJECT = -2,
+    GTK_RESPONSE_ACCEPT = -3,
+    GTK_RESPONSE_DELETE_EVENT = -4,
+    GTK_RESPONSE_OK = -5,
+    GTK_RESPONSE_CANCEL = -6,
+    GTK_RESPONSE_CLOSE = -7,
+    GTK_RESPONSE_YES = -8,
+    GTK_RESPONSE_NO = -9,
+    GTK_RESPONSE_APPLY = -10,
+    GTK_RESPONSE_HELP = -11
+} GtkResponseType;
+
+typedef enum {
+    GTK_DIALOG_MODAL = 1 << 0,
+    GTK_DIALOG_DESTROY_WITH_PARENT = 1 << 1,
+    GTK_DIALOG_USE_HEADER_BAR = 1 << 2
+} GtkDialogFlags;
+
+typedef enum {
+    GTK_POLICY_ALWAYS,
+    GTK_POLICY_AUTOMATIC,
+    GTK_POLICY_NEVER,
+    GTK_POLICY_EXTERNAL
+} GtkPolicyType;
+
+typedef enum {
+    GTK_SELECTION_NONE,
+    GTK_SELECTION_SINGLE,
+    GTK_SELECTION_BROWSE,
+    GTK_SELECTION_MULTIPLE
+} GtkSelectionMode;
+
+typedef enum {
+    GTK_ICON_SIZE_INVALID,
+    GTK_ICON_SIZE_MENU,
+    GTK_ICON_SIZE_SMALL_TOOLBAR,
+    GTK_ICON_SIZE_LARGE_TOOLBAR,
+    GTK_ICON_SIZE_BUTTON,
+    GTK_ICON_SIZE_DND,
+    GTK_ICON_SIZE_DIALOG
+} GtkIconSize;
+
+typedef enum {
+    GTK_PACK_START,
+    GTK_PACK_END
+} GtkPackType;
+
+typedef enum {
+    GTK_INPUT_PURPOSE_FREE_FORM,
+    GTK_INPUT_PURPOSE_DIGITS,
+    GTK_INPUT_PURPOSE_NUMBER
+} GtkInputPurpose;
+
+typedef enum {
+    G_APPLICATION_FLAGS_NONE = 0,
+    G_APPLICATION_DEFAULT_FLAGS = 0,
+    G_APPLICATION_IS_SERVICE = 1 << 0,
+    G_APPLICATION_IS_LAUNCHER = 1 << 1,
+    G_APPLICATION_HANDLES_OPEN = 1 << 2,
+    G_APPLICATION_HANDLES_COMMAND_LINE = 1 << 3,
+    G_APPLICATION_NON_UNIQUE = 1 << 4
+} GApplicationFlags;
+
+#define GDK_BUTTON_PRESS_MASK (1 << 8)
+#define GDK_BUTTON_RELEASE_MASK (1 << 9)
+#define GDK_POINTER_MOTION_MASK (1 << 6)
+#define GDK_KEY_PRESS_MASK (1 << 0)
+#define GDK_KEY_RELEASE_MASK (1 << 1)
+#define GDK_STRUCTURE_MASK (1 << 5)
+
+/* cast macros (all widget subtypes are simulated by the same structure) */
+#define GTK_WIDGET(obj) ((GtkWidget *)(obj))
+#define GTK_WINDOW(obj) ((GtkWindow *)(obj))
+#define GTK_CONTAINER(obj) ((GtkContainer *)(obj))
+#define GTK_BIN(obj) ((GtkBin *)(obj))
+#define GTK_BOX(obj) ((GtkBox *)(obj))
+#define GTK_GRID(obj) ((GtkGrid *)(obj))
+#define GTK_FIXED(obj) ((GtkFixed *)(obj))
+#define GTK_OVERLAY(obj) ((GtkOverlay *)(obj))
+#define GTK_SCROLLED_WINDOW(obj) ((GtkScrolledWindow *)(obj))
+#define GTK_FRAME(obj) ((GtkFrame *)(obj))
+#define GTK_LABEL(obj) ((GtkLabel *)(obj))
+#define GTK_BUTTON(obj) ((GtkButton *)(obj))
+#define GTK_TOGGLE_BUTTON(obj) ((GtkToggleButton *)(obj))
+#define GTK_CHECK_BUTTON(obj) ((GtkCheckButton *)(obj))
+#define GTK_RADIO_BUTTON(obj) ((GtkRadioButton *)(obj))
+#define GTK_ENTRY(obj) ((GtkEntry *)(obj))
+#define GTK_EDITABLE(obj) ((GtkEditable *)(obj))
+#define GTK_SWITCH(obj) ((GtkSwitch *)(obj))
+#define GTK_PROGRESS_BAR(obj) ((GtkProgressBar *)(obj))
+#define GTK_RANGE(obj) ((GtkRange *)(obj))
+#define GTK_SCALE(obj) ((GtkScale *)(obj))
+#define GTK_SEPARATOR(obj) ((GtkSeparator *)(obj))
+#define GTK_NOTEBOOK(obj) ((GtkNotebook *)(obj))
+#define GTK_COMBO_BOX(obj) ((GtkComboBox *)(obj))
+#define GTK_COMBO_BOX_TEXT(obj) ((GtkComboBoxText *)(obj))
+#define GTK_IMAGE(obj) ((GtkImage *)(obj))
+#define GTK_DIALOG(obj) ((GtkDialog *)(obj))
+#define GTK_MESSAGE_DIALOG(obj) ((GtkMessageDialog *)(obj))
+#define GTK_APPLICATION(obj) ((GtkApplication *)(obj))
+#define G_APPLICATION(obj) ((GApplication *)(obj))
+#define G_IS_APPLICATION(obj) ((obj) != NULL)
+#define GTK_APPLICATION_WINDOW(obj) ((GtkApplicationWindow *)(obj))
+#define GTK_STYLE_CONTEXT(obj) ((GtkStyleContext *)(obj))
+
+/* type tags for g_object_new() */
+enum {
+    GTK_TYPE_WINDOW = 1001,
+    GTK_TYPE_BUTTON,
+    GTK_TYPE_TOGGLE_BUTTON,
+    GTK_TYPE_CHECK_BUTTON,
+    GTK_TYPE_RADIO_BUTTON,
+    GTK_TYPE_LABEL,
+    GTK_TYPE_ENTRY,
+    GTK_TYPE_BOX,
+    GTK_TYPE_GRID,
+    GTK_TYPE_FIXED,
+    GTK_TYPE_FRAME,
+    GTK_TYPE_SEPARATOR,
+    GTK_TYPE_SWITCH,
+    GTK_TYPE_PROGRESS_BAR,
+    GTK_TYPE_SCALE,
+    GTK_TYPE_NOTEBOOK,
+    GTK_TYPE_COMBO_BOX_TEXT,
+    GTK_TYPE_SCROLLED_WINDOW,
+    GTK_TYPE_IMAGE,
+    GTK_TYPE_DIALOG,
+    GTK_TYPE_MESSAGE_DIALOG,
+    GTK_TYPE_APPLICATION
+};
+
+/* main loop and init */
+void gtk_init(int *argc, char ***argv);
+gboolean gtk_init_check(int *argc, char ***argv);
+void gtk_main(void);
+void gtk_main_quit(void);
+gboolean gtk_main_iteration(void);
+gboolean gtk_main_iteration_do(gboolean blocking);
+gboolean gtk_events_pending(void);
+
+/* application */
+GtkApplication *gtk_application_new(const gchar *application_id, GApplicationFlags flags);
+int g_application_run(GApplication *application, int argc, char **argv);
+void g_application_quit(GApplication *application);
+void g_application_hold(GApplication *application);
+void g_application_release(GApplication *application);
+gboolean g_application_set_application_id(GApplication *application, const gchar *application_id);
+
+/* windows */
+GtkWidget *gtk_window_new(GtkWindowType type);
+GtkWidget *gtk_application_window_new(GtkApplication *application);
+void gtk_window_set_title(GtkWindow *window, const gchar *title);
+const gchar *gtk_window_get_title(GtkWindow *window);
+void gtk_window_set_default_size(GtkWindow *window, gint width, gint height);
+void gtk_window_set_position(GtkWindow *window, GtkWindowPosition position);
+void gtk_window_set_resizable(GtkWindow *window, gboolean resizable);
+gboolean gtk_window_get_resizable(GtkWindow *window);
+void gtk_window_set_decorated(GtkWindow *window, gboolean setting);
+void gtk_window_set_border_width(GtkWindow *window, guint border_width);
+void gtk_window_set_application(GtkWindow *window, GtkApplication *application);
+void gtk_window_present(GtkWindow *window);
+void gtk_window_close(GtkWindow *window);
+void gtk_window_move(GtkWindow *window, gint x, gint y);
+void gtk_window_resize(GtkWindow *window, gint width, gint height);
+gboolean gtk_window_set_focus(GtkWindow *window, GtkWidget *focus);
+GtkWidget *gtk_window_get_focus(GtkWindow *window);
+void gtk_window_set_default(GtkWindow *window, GtkWidget *default_widget);
+void gtk_window_add_accel_group(GtkWindow *window, GtkAccelGroup *accel_group);
+void gtk_window_set_keep_above(GtkWindow *window, gboolean setting);
+void gtk_window_maximize(GtkWindow *window);
+void gtk_window_set_modal(GtkWindow *window, gboolean modal);
+void gtk_window_set_icon_name(GtkWindow *window, const gchar *name);
+
+/* widget base */
+void gtk_widget_show(GtkWidget *widget);
+void gtk_widget_show_all(GtkWidget *widget);
+void gtk_widget_hide(GtkWidget *widget);
+void gtk_widget_set_visible(GtkWidget *widget, gboolean visible);
+gboolean gtk_widget_get_visible(GtkWidget *widget);
+void gtk_widget_set_sensitive(GtkWidget *widget, gboolean sensitive);
+gboolean gtk_widget_get_sensitive(GtkWidget *widget);
+void gtk_widget_set_can_focus(GtkWidget *widget, gboolean can_focus);
+gboolean gtk_widget_get_can_focus(GtkWidget *widget);
+gboolean gtk_widget_grab_focus(GtkWidget *widget);
+void gtk_widget_grab_default(GtkWidget *widget);
+void gtk_widget_destroy(GtkWidget *widget);
+void gtk_widget_set_size_request(GtkWidget *widget, gint width, gint height);
+void gtk_widget_get_size_request(GtkWidget *widget, gint *width, gint *height);
+void gtk_widget_set_hexpand(GtkWidget *widget, gboolean expand);
+void gtk_widget_set_vexpand(GtkWidget *widget, gboolean expand);
+void gtk_widget_set_halign(GtkWidget *widget, GtkAlign align);
+void gtk_widget_set_valign(GtkWidget *widget, GtkAlign align);
+void gtk_widget_set_margin_start(GtkWidget *widget, gint margin);
+void gtk_widget_set_margin_end(GtkWidget *widget, gint margin);
+void gtk_widget_set_margin_top(GtkWidget *widget, gint margin);
+void gtk_widget_set_margin_bottom(GtkWidget *widget, gint margin);
+void gtk_widget_set_margin_left(GtkWidget *widget, gint margin);
+void gtk_widget_set_margin_right(GtkWidget *widget, gint margin);
+void gtk_widget_set_name(GtkWidget *widget, const gchar *name);
+GtkWidget *gtk_widget_get_toplevel(GtkWidget *widget);
+GtkWidget *gtk_widget_get_parent(GtkWidget *widget);
+void gtk_widget_queue_draw(GtkWidget *widget);
+void gtk_widget_queue_resize(GtkWidget *widget);
+void gtk_widget_set_can_default(GtkWidget *widget, gboolean can_default);
+void gtk_widget_show_now(GtkWidget *widget);
+void gtk_widget_set_focus_on_click(GtkWidget *widget, gboolean focus_on_click);
+void gtk_widget_set_tooltip_text(GtkWidget *widget, const gchar *text);
+GtkWidget *gtk_widget_get_ancestor(GtkWidget *widget, GType widget_type);
+gboolean gtk_widget_is_visible(GtkWidget *widget);
+void gtk_widget_add_events(GtkWidget *widget, gint events);
+void gtk_widget_set_events(GtkWidget *widget, gint events);
+void gtk_widget_realize(GtkWidget *widget);
+void gtk_widget_set_opacity(GtkWidget *widget, gdouble opacity);
+void gtk_widget_get_allocation(GtkWidget *widget, void *allocation);
+void gtk_widget_set_app_paintable(GtkWidget *widget, gboolean app_paintable);
+
+/* style context (no-op CSS hooks) */
+GtkStyleContext *gtk_widget_get_style_context(GtkWidget *widget);
+void gtk_style_context_add_class(GtkStyleContext *context, const gchar *class_name);
+void gtk_style_context_remove_class(GtkStyleContext *context, const gchar *class_name);
+void gtk_style_context_set_state(GtkStyleContext *context, guint flags);
+
+/* containers */
+void gtk_container_add(GtkContainer *container, GtkWidget *widget);
+void gtk_container_remove(GtkContainer *container, GtkWidget *widget);
+void gtk_container_set_border_width(GtkContainer *container, guint border_width);
+guint gtk_container_get_border_width(GtkContainer *container);
+GList *gtk_container_get_children(GtkContainer *container);
+void gtk_container_foreach(GtkContainer *container, GCallback callback, gpointer callback_data);
+void gtk_container_check_resize(GtkContainer *container);
+GtkWidget *gtk_bin_get_child(GtkBin *bin);
+
+/* box */
+GtkWidget *gtk_box_new(GtkOrientation orientation, gint spacing);
+void gtk_box_pack_start(GtkBox *box, GtkWidget *child, gboolean expand, gboolean fill, guint padding);
+void gtk_box_pack_end(GtkBox *box, GtkWidget *child, gboolean expand, gboolean fill, guint padding);
+void gtk_box_set_spacing(GtkBox *box, gint spacing);
+gint gtk_box_get_spacing(GtkBox *box);
+
+/* grid */
+GtkWidget *gtk_grid_new(void);
+void gtk_grid_attach(GtkGrid *grid, GtkWidget *child, gint left, gint top, gint width, gint height);
+void gtk_grid_attach_next_to(GtkGrid *grid, GtkWidget *child, GtkWidget *sibling,
+                             GtkPositionType side, gint width, gint height);
+void gtk_grid_set_row_spacing(GtkGrid *grid, guint spacing);
+void gtk_grid_set_column_spacing(GtkGrid *grid, guint spacing);
+void gtk_grid_set_row_homogeneous(GtkGrid *grid, gboolean homogeneous);
+void gtk_grid_set_column_homogeneous(GtkGrid *grid, gboolean homogeneous);
+
+/* fixed */
+GtkWidget *gtk_fixed_new(void);
+void gtk_fixed_put(GtkFixed *fixed, GtkWidget *widget, gint x, gint y);
+void gtk_fixed_move(GtkFixed *fixed, GtkWidget *widget, gint x, gint y);
+
+/* overlay */
+GtkWidget *gtk_overlay_new(void);
+void gtk_overlay_add_overlay(GtkOverlay *overlay, GtkWidget *widget);
+void gtk_overlay_set_overlay_pass_through(GtkOverlay *overlay, GtkWidget *widget, gboolean pass_through);
+
+/* scrolled window */
+GtkWidget *gtk_scrolled_window_new(GtkAdjustment *hadjustment, GtkAdjustment *vadjustment);
+void gtk_scrolled_window_set_policy(GtkScrolledWindow *scrolled_window,
+                                    GtkPolicyType hscrollbar_policy, GtkPolicyType vscrollbar_policy);
+void gtk_scrolled_window_set_shadow_type(GtkScrolledWindow *scrolled_window, GtkShadowType type);
+void gtk_scrolled_window_set_min_content_height(GtkScrolledWindow *scrolled_window, gint height);
+void gtk_scrolled_window_set_min_content_width(GtkScrolledWindow *scrolled_window, gint width);
+
+/* frame */
+GtkWidget *gtk_frame_new(const gchar *label);
+void gtk_frame_set_label(GtkFrame *frame, const gchar *label);
+const gchar *gtk_frame_get_label(GtkFrame *frame);
+void gtk_frame_set_shadow_type(GtkFrame *frame, GtkShadowType type);
+void gtk_frame_set_label_align(GtkFrame *frame, gfloat xalign, gfloat yalign);
+
+/* label */
+GtkWidget *gtk_label_new(const gchar *str);
+void gtk_label_set_text(GtkLabel *label, const gchar *str);
+const gchar *gtk_label_get_text(GtkLabel *label);
+void gtk_label_set_markup(GtkLabel *label, const gchar *str);
+void gtk_label_set_mnemonic_widget(GtkLabel *label, GtkWidget *widget);
+void gtk_label_set_xalign(GtkLabel *label, gfloat xalign);
+void gtk_label_set_yalign(GtkLabel *label, gfloat yalign);
+void gtk_label_set_justify(GtkLabel *label, GtkJustification jtype);
+void gtk_label_set_line_wrap(GtkLabel *label, gboolean wrap);
+void gtk_label_set_selectable(GtkLabel *label, gboolean setting);
+void gtk_label_set_ellipsize(GtkLabel *label, gint mode);
+void gtk_label_set_max_width_chars(GtkLabel *label, gint n_chars);
+void gtk_label_set_width_chars(GtkLabel *label, gint n_chars);
+
+/* button family */
+GtkWidget *gtk_button_new(void);
+GtkWidget *gtk_button_new_with_label(const gchar *label);
+GtkWidget *gtk_button_new_with_mnemonic(const gchar *label);
+GtkWidget *gtk_button_new_from_icon_name(const gchar *icon_name, GtkIconSize size);
+void gtk_button_set_label(GtkButton *button, const gchar *label);
+const gchar *gtk_button_get_label(GtkButton *button);
+void gtk_button_clicked(GtkButton *button);
+void gtk_button_set_relief(GtkButton *button, GtkReliefStyle relief);
+void gtk_button_set_use_underline(GtkButton *button, gboolean use_underline);
+void gtk_button_set_image(GtkButton *button, GtkWidget *image);
+void gtk_button_set_always_show_image(GtkButton *button, gboolean always_show);
+void gtk_button_set_focus_on_click(GtkButton *button, gboolean focus_on_click);
+
+GtkWidget *gtk_toggle_button_new(void);
+GtkWidget *gtk_toggle_button_new_with_label(const gchar *label);
+GtkWidget *gtk_toggle_button_new_with_mnemonic(const gchar *label);
+void gtk_toggle_button_set_active(GtkToggleButton *toggle_button, gboolean is_active);
+gboolean gtk_toggle_button_get_active(GtkToggleButton *toggle_button);
+void gtk_toggle_button_toggled(GtkToggleButton *toggle_button);
+void gtk_toggle_button_set_mode(GtkToggleButton *toggle_button, gboolean draw_indicator);
+
+GtkWidget *gtk_check_button_new(void);
+GtkWidget *gtk_check_button_new_with_label(const gchar *label);
+GtkWidget *gtk_check_button_new_with_mnemonic(const gchar *label);
+
+GtkWidget *gtk_radio_button_new(GSList *group);
+GtkWidget *gtk_radio_button_new_with_label(GSList *group, const gchar *label);
+GtkWidget *gtk_radio_button_new_with_mnemonic(GSList *group, const gchar *label);
+GtkWidget *gtk_radio_button_new_from_widget(GtkRadioButton *radio_group_member);
+GtkWidget *gtk_radio_button_new_with_label_from_widget(GtkRadioButton *radio_group_member, const gchar *label);
+void gtk_radio_button_set_group(GtkRadioButton *radio_button, GSList *group);
+GSList *gtk_radio_button_get_group(GtkRadioButton *radio_button);
+
+/* entry */
+GtkWidget *gtk_entry_new(void);
+void gtk_entry_set_text(GtkEntry *entry, const gchar *text);
+const gchar *gtk_entry_get_text(GtkEntry *entry);
+void gtk_entry_set_placeholder_text(GtkEntry *entry, const gchar *text);
+void gtk_entry_set_width_chars(GtkEntry *entry, gint n_chars);
+void gtk_entry_set_max_width_chars(GtkEntry *entry, gint n_chars);
+void gtk_entry_set_max_length(GtkEntry *entry, gint max);
+gint gtk_entry_get_max_length(GtkEntry *entry);
+void gtk_entry_set_visibility(GtkEntry *entry, gboolean visible);
+void gtk_entry_set_invisible_char(GtkEntry *entry, gunichar ch);
+void gtk_entry_set_activates_default(GtkEntry *entry, gboolean setting);
+void gtk_entry_set_alignment(GtkEntry *entry, gfloat xalign);
+void gtk_entry_set_editable(GtkEntry *entry, gboolean editable);
+void gtk_editable_set_editable(GtkEditable *editable, gboolean is_editable);
+
+/* switch */
+GtkWidget *gtk_switch_new(void);
+void gtk_switch_set_active(GtkSwitch *sw, gboolean is_active);
+gboolean gtk_switch_get_active(GtkSwitch *sw);
+void gtk_switch_set_state(GtkSwitch *sw, gboolean state);
+gboolean gtk_switch_get_state(GtkSwitch *sw);
+
+/* progress bar / scale */
+GtkWidget *gtk_progress_bar_new(void);
+void gtk_progress_bar_set_fraction(GtkProgressBar *pbar, gdouble fraction);
+gdouble gtk_progress_bar_get_fraction(GtkProgressBar *pbar);
+void gtk_progress_bar_set_text(GtkProgressBar *pbar, const gchar *text);
+void gtk_progress_bar_set_show_text(GtkProgressBar *pbar, gboolean show_text);
+void gtk_progress_bar_set_inverted(GtkProgressBar *pbar, gboolean inverted);
+void gtk_progress_bar_pulse(GtkProgressBar *pbar);
+
+GtkWidget *gtk_scale_new(GtkOrientation orientation, GtkAdjustment *adjustment);
+GtkWidget *gtk_scale_new_with_range(GtkOrientation orientation, gdouble min, gdouble max, gdouble step);
+void gtk_range_set_value(GtkRange *range, gdouble value);
+gdouble gtk_range_get_value(GtkRange *range);
+void gtk_range_set_range(GtkRange *range, gdouble min, gdouble max);
+void gtk_range_set_increments(GtkRange *range, gdouble step, gdouble page);
+void gtk_scale_set_digits(GtkScale *scale, gint digits);
+void gtk_scale_set_draw_value(GtkScale *scale, gboolean draw_value);
+void gtk_scale_set_value_pos(GtkScale *scale, GtkPositionType pos);
+GtkAdjustment *gtk_adjustment_new(gdouble value, gdouble lower, gdouble upper, gdouble step_increment, gdouble page_increment, gdouble page_size);
+
+/* separator */
+GtkWidget *gtk_separator_new(GtkOrientation orientation);
+
+/* notebook */
+GtkWidget *gtk_notebook_new(void);
+gint gtk_notebook_append_page(GtkNotebook *notebook, GtkWidget *child, GtkWidget *tab_label);
+gint gtk_notebook_append_page_with_id(GtkNotebook *notebook, GtkWidget *child, GtkWidget *tab_label, const gchar *id);
+gint gtk_notebook_prepend_page(GtkNotebook *notebook, GtkWidget *child, GtkWidget *tab_label);
+void gtk_notebook_remove_page(GtkNotebook *notebook, gint page_num);
+void gtk_notebook_set_current_page(GtkNotebook *notebook, gint page_num);
+gint gtk_notebook_get_current_page(GtkNotebook *notebook);
+gint gtk_notebook_get_n_pages(GtkNotebook *notebook);
+GtkWidget *gtk_notebook_get_nth_page(GtkNotebook *notebook, gint page_num);
+gint gtk_notebook_page_num(GtkNotebook *notebook, GtkWidget *child);
+void gtk_notebook_set_show_tabs(GtkNotebook *notebook, gboolean show_tabs);
+void gtk_notebook_set_tab_pos(GtkNotebook *notebook, GtkPositionType pos);
+void gtk_notebook_set_scrollable(GtkNotebook *notebook, gboolean scrollable);
+void gtk_notebook_set_show_border(GtkNotebook *notebook, gboolean show_border);
+void gtk_notebook_set_tab_label_text(GtkNotebook *notebook, GtkWidget *child, const gchar *tab_text);
+void gtk_notebook_next_page(GtkNotebook *notebook);
+void gtk_notebook_prev_page(GtkNotebook *notebook);
+
+/* combo box text */
+GtkWidget *gtk_combo_box_text_new(void);
+GtkWidget *gtk_combo_box_text_new_with_entry(void);
+void gtk_combo_box_text_append(GtkComboBoxText *combo_box, const gchar *id, const gchar *text);
+void gtk_combo_box_text_append_text(GtkComboBoxText *combo_box, const gchar *text);
+void gtk_combo_box_text_prepend(GtkComboBoxText *combo_box, const gchar *id, const gchar *text);
+void gtk_combo_box_text_prepend_text(GtkComboBoxText *combo_box, const gchar *text);
+void gtk_combo_box_text_insert(GtkComboBoxText *combo_box, gint position, const gchar *id, const gchar *text);
+void gtk_combo_box_text_insert_text(GtkComboBoxText *combo_box, gint position, const gchar *text);
+void gtk_combo_box_text_remove(GtkComboBoxText *combo_box, gint position);
+void gtk_combo_box_text_remove_all(GtkComboBoxText *combo_box);
+gchar *gtk_combo_box_text_get_active_text(GtkComboBoxText *combo_box);
+gchar *gtk_combo_box_get_active_id(GtkComboBox *combo_box);
+gboolean gtk_combo_box_set_active_id(GtkComboBox *combo_box, const gchar *active_id);
+gint gtk_combo_box_get_active(GtkComboBox *combo_box);
+void gtk_combo_box_set_active(GtkComboBox *combo_box, gint index_);
+void gtk_combo_box_set_entry_text_column(GtkComboBox *combo_box, gint text_column);
+
+/* image */
+GtkWidget *gtk_image_new(void);
+GtkWidget *gtk_image_new_from_icon_name(const gchar *icon_name, GtkIconSize size);
+GtkWidget *gtk_image_new_from_file(const gchar *filename);
+GtkWidget *gtk_image_new_from_stock(const gchar *stock_id, GtkIconSize size);
+void gtk_image_set_from_icon_name(GtkImage *image, const gchar *icon_name, GtkIconSize size);
+void gtk_image_set_from_file(GtkImage *image, const gchar *filename);
+void gtk_image_clear(GtkImage *image);
+void gtk_image_set_pixel_size(GtkImage *image, gint pixel_size);
+
+/* dialog */
+GtkWidget *gtk_dialog_new(void);
+GtkWidget *gtk_dialog_new_with_buttons(const gchar *title, GtkWindow *parent, GtkDialogFlags flags,
+                                       const gchar *first_button_text, ...);
+void gtk_dialog_add_button(GtkDialog *dialog, const gchar *button_text, gint response_id);
+void gtk_dialog_add_action_widget(GtkDialog *dialog, GtkWidget *child, gint response_id);
+GtkWidget *gtk_dialog_get_content_area(GtkDialog *dialog);
+GtkWidget *gtk_dialog_get_action_area(GtkDialog *dialog);
+gint gtk_dialog_run(GtkDialog *dialog);
+void gtk_dialog_response(GtkDialog *dialog, gint response_id);
+void gtk_dialog_set_default_response(GtkDialog *dialog, gint response_id);
+void gtk_dialog_set_alternative_button_order_from_array(GtkDialog *dialog, gint n_params, gint *new_order);
+GtkWidget *gtk_message_dialog_new(GtkWindow *parent, GtkDialogFlags flags,
+                                  GtkMessageType type, GtkButtonsType buttons,
+                                  const gchar *message_format, ...);
+GtkWidget *gtk_message_dialog_new_with_markup(GtkWindow *parent, GtkDialogFlags flags,
+                                              GtkMessageType type, GtkButtonsType buttons,
+                                              const gchar *message_format, ...);
+void gtk_message_dialog_set_markup(GtkMessageDialog *message_dialog, const gchar *str);
+void gtk_message_dialog_format_secondary_text(GtkMessageDialog *message_dialog, const gchar *message_format, ...);
+
+/* accelerator / misc no-op compatibility hooks */
+GtkAccelGroup *gtk_accel_group_new(void);
+void gtk_widget_add_accelerator(GtkWidget *widget, const gchar *accel_signal,
+                                GtkAccelGroup *accel_group, guint accel_key,
+                                guint accel_mods, guint accel_flags);
+void gtk_widget_set_no_show_all(GtkWidget *widget, gboolean no_show_all);
+void gtk_widget_set_has_window(GtkWidget *widget, gboolean has_window);
+void gtk_widget_set_realized(GtkWidget *widget, gboolean realized);
+void gtk_widget_set_parent_window(GtkWidget *widget, gpointer parent_window);
+void gtk_widget_set_double_buffered(GtkWidget *widget, gboolean double_buffered);
+void gtk_window_set_type_hint(GtkWindow *window, gint hint);
+void gtk_window_set_skip_taskbar_hint(GtkWindow *window, gboolean setting);
+void gtk_window_set_visual(GtkWindow *window, gpointer visual);
+void gtk_window_set_screen(GtkWindow *window, gpointer screen);
+void gtk_widget_override_background_color(GtkWidget *widget, guint state, const GdkRGBA *color);
+void gtk_widget_override_color(GtkWidget *widget, guint state, const GdkRGBA *color);
+void gtk_widget_override_font(GtkWidget *widget, const PangoFontDescription *font_desc);
+
+void gtk_widget_hide_on_delete(GtkWidget *widget);
+void gtk_widget_set_direction(GtkWidget *widget, gint dir);
+gint gtk_widget_get_allocated_width(GtkWidget *widget);
+gint gtk_widget_get_allocated_height(GtkWidget *widget);
+void gtk_widget_get_preferred_width(GtkWidget *widget, gint *minimal_width, gint *natural_width);
+void gtk_widget_get_preferred_height(GtkWidget *widget, gint *minimal_height, gint *natural_height);
+void gtk_widget_size_allocate(GtkWidget *widget, void *allocation);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

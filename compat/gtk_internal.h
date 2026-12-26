@@ -1,0 +1,203 @@
+#ifndef OKGTK_INTERNAL_H
+#define OKGTK_INTERNAL_H
+
+#include <gtk/gtk.h>
+#include "okuikit.h"
+
+typedef struct OkGtkHandler {
+    gulong id;
+    char *name;
+    GCallback cb;
+    gpointer data;
+    GClosureNotify destroy;
+    int swapped;
+} OkGtkHandler;
+
+typedef struct OkGtkQData {
+    char *key;
+    gpointer data;
+    GDestroyNotify destroy;
+} OkGtkQData;
+
+struct _GObject {
+    guint ref_count;
+    int type_tag;
+    OkGtkHandler *handlers;
+    int n_handlers, cap_handlers;
+    gulong next_handler_id;
+    OkGtkQData *qdata;
+    int n_qdata, cap_qdata;
+    void (*finalize)(GObject *);
+};
+
+struct _GtkStyleContext {
+    int dummy;
+};
+
+typedef enum OkGtkKind {
+    OKGTK_KIND_WINDOW = 1,
+    OKGTK_KIND_BOX,
+    OKGTK_KIND_GRID,
+    OKGTK_KIND_FIXED,
+    OKGTK_KIND_OVERLAY,
+    OKGTK_KIND_SCROLLED_WINDOW,
+    OKGTK_KIND_FRAME,
+    OKGTK_KIND_LABEL,
+    OKGTK_KIND_BUTTON,
+    OKGTK_KIND_TOGGLE_BUTTON,
+    OKGTK_KIND_CHECK_BUTTON,
+    OKGTK_KIND_RADIO_BUTTON,
+    OKGTK_KIND_ENTRY,
+    OKGTK_KIND_SWITCH,
+    OKGTK_KIND_PROGRESS_BAR,
+    OKGTK_KIND_SCALE,
+    OKGTK_KIND_SEPARATOR,
+    OKGTK_KIND_NOTEBOOK,
+    OKGTK_KIND_COMBO_BOX_TEXT,
+    OKGTK_KIND_IMAGE,
+    OKGTK_KIND_DIALOG,
+    OKGTK_KIND_APPLICATION
+} OkGtkKind;
+
+typedef struct OkGtkGridChild {
+    GtkWidget *child;
+    int left, top, width, height;
+} OkGtkGridChild;
+
+typedef struct OkGtkPage {
+    GtkWidget *child;
+    char *title;
+    char *id;
+} OkGtkPage;
+
+typedef struct OkGtkOption {
+    char *id;
+    char *text;
+} OkGtkOption;
+
+struct _GtkWidget {
+    GObject parent_instance;
+    OkGtkKind kind;
+
+    GtkWidget *parent;
+    GtkWidget **children;
+    int n_children, cap_children;
+
+    OkGtkGridChild *grid;
+    int n_grid, cap_grid;
+
+    OkGtkPage pages[16];
+    int n_pages;
+
+    OkGtkOption options[16];
+    int n_options;
+    int active;
+
+    int visible;
+    int sensitive;
+    int can_focus;
+    int hexpand, vexpand;
+    GtkAlign halign, valign;
+    int margin_start, margin_end, margin_top, margin_bottom;
+    int width_req, height_req; /* -1 = unset */
+    int alloc_x, alloc_y, alloc_w, alloc_h;
+    int natural_w, natural_h;
+
+    OkWidget *okw;
+    OkUiContext *uictx; /* only for top-level windows/dialogs */
+
+    char *text;       /* label / button / window title / placeholder */
+    char *subtitle;   /* entry placeholder / dialog secondary text */
+    char *icon_name;
+
+    int active_flag;  /* GtkToggleButton active state */
+    int switch_state; /* desired GtkSwitch state if not realized */
+
+    GtkOrientation orientation;
+    int spacing;
+    gboolean homogeneous;
+    int fixed_x, fixed_y;
+    double fraction;
+    gboolean show_text;
+    float label_xalign;
+
+    /* top-level window */
+    OkWindow *okwin;
+    int default_w, default_h;
+    int shown;
+    int closed;
+    int decorated;
+    int resizable;
+    GtkWindowType win_type;
+    GtkWidget *child;              /* binary container child */
+    GtkWidget *dialog_content;     /* dialog vbox */
+    GtkWidget *dialog_action;      /* dialog hbox */
+    int response_id;
+    int response_received;
+    int modal_running;
+    int modal_done;
+    GtkApplication *app;
+    GtkWidget *transient;
+
+    int radio_group;
+    double range_value, range_min, range_max, range_step;
+    int range_inited;
+    int dialog_default_response;
+    int nb_current;
+    int width_chars;
+    int pixel_size;
+
+    GtkStyleContext style;
+    int realized;
+};
+
+struct _GtkApplication {
+    GObject parent_instance;
+    char *app_id;
+    guint flags;
+    int quit;
+    int running;
+};
+
+/* gobject helpers */
+void okgo_object_init(GObject *obj, int type_tag, void (*finalize)(GObject *));
+OkGtkHandler *okgo_get_handlers(GObject *obj, int *n_handlers);
+void okgo_disconnect_handlers(GObject *obj);
+
+/* glib timer helpers */
+gboolean okgtk_timers_pending(void);
+void okgtk_run_timers(void);
+int okgtk_next_timer_ms(void);
+
+/* gtk compat internals */
+void okgtk_ensure_init(void);
+OkFont *okgtk_font(void);
+void okgtk_emit_void(GObject *obj, const char *name);
+void okgtk_emit_notify(GObject *obj, const char *name);
+gboolean okgtk_emit_bool(GObject *obj, const char *name, gboolean value);
+void okgtk_emit_response(GtkWidget *dlg, int response);
+void okgtk_emit_switch_page(GtkWidget *nb, GtkWidget *page, guint page_num);
+void okgtk_widget_emit_destroy(GtkWidget *w);
+
+void okgtk_append_child(GtkWidget *parent, GtkWidget *child);
+void okgtk_remove_child(GtkWidget *parent, GtkWidget *child);
+void okgtk_realize_tree(GtkWidget *w, OkUiContext *ctx);
+void okgtk_layout_tree(GtkWidget *w, int x, int y, int width, int height);
+void okgtk_sync_visibility(GtkWidget *w);
+void okgtk_measure(GtkWidget *w);
+void okgtk_request_redraw(GtkWidget *w);
+void okgtk_layout_and_sync(GtkWidget *win);
+GtkWidget *okgtk_window_of(GtkWidget *w);
+GtkWidget *okgtk_dialog_message(GtkWidget *parent, GtkDialogFlags flags,
+                                GtkMessageType type, GtkButtonsType buttons,
+                                const char *message);
+
+/* gtk entry points implemented in gtk_compat.c */
+gpointer okgtk_object_new(GType type, const char *first_name, va_list ap);
+void okgtk_object_set(GObject *obj, const char *first_name, va_list ap);
+void okgtk_object_get(GObject *obj, const char *first_name, va_list ap);
+void okgtk_emit_by_name(GObject *obj, const char *name, va_list ap);
+
+extern OkGtkHandler *okgo_handlers_begin(GObject *obj, int *count);
+
+#endif

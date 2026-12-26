@@ -5,21 +5,49 @@ CFLAGS ?= -O2 -g -Wall -Wextra -std=gnu11
 CFLAGS += -Iinclude -Isrc $(PKG_CFLAGS)
 LDLIBS += $(PKG_LIBS) -lm
 
+# ---------------------------------------------------------------- core
 LIB_SRC := src/surface.c src/asset.c src/font.c src/theme.c src/layout.c \
            src/widget.c src/window_x11.c
 LIB_OBJ := $(LIB_SRC:src/%.c=build/obj/%.o)
 LIB := build/libokuikit.a
 
-all: $(LIB) build/okuikit-demo build/okde-demo build/formal-demo
+# ------------------------------------------------- GTK3 compat layer
+COMPAT_SRC := compat/glib/glib_compat.c compat/gobject/gobject_compat.c compat/gtk_compat.c
+COMPAT_OBJ := $(COMPAT_SRC:compat/%.c=build/compat_obj/%.o)
+COMPAT_CFLAGS := -Icompat/gtk -Icompat/glib -Icompat/gobject -Icompat -Iinclude $(PKG_CFLAGS) \
+                 -Wno-cast-function-type
+GTK_LIB := build/libokuikit-gtk.a
+GTK_PC := build/pkgconfig/gtk+-3.0.pc
+OKGTK_PC := build/pkgconfig/okuikit-gtk.pc
+
+all: $(LIB) $(GTK_LIB) $(GTK_PC) $(OKGTK_PC) \
+     build/okuikit-demo build/okde-demo build/formal-demo build/gtk-settings
 
 build/obj:
 	@mkdir -p build/obj
 
 build/obj/%.o: src/%.c include/okuikit.h src/internal.h | build/obj
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(LIB): $(LIB_OBJ)
 	ar rcs $@ $(LIB_OBJ)
+
+build/compat_obj/%.o: compat/%.c compat/gtk_internal.h compat/gtk/gtk/gtk.h \
+                       compat/glib/glib.h compat/gobject/glib-object.h include/okuikit.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(COMPAT_CFLAGS) -c $< -o $@
+
+$(GTK_LIB): $(LIB_OBJ) $(COMPAT_OBJ)
+	ar rcs $@ $(LIB_OBJ) $(COMPAT_OBJ)
+
+$(GTK_PC): compat/pkgconfig/gtk+-3.0.pc.in
+	@mkdir -p build/pkgconfig
+	sed 's|@PREFIX@|$(CURDIR)|g' $< > $@
+
+$(OKGTK_PC): compat/pkgconfig/okuikit-gtk.pc.in
+	@mkdir -p build/pkgconfig
+	sed 's|@PREFIX@|$(CURDIR)|g' $< > $@
 
 build/okuikit-demo: examples/demo.c $(LIB)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDLIBS)
@@ -30,11 +58,21 @@ build/okde-demo: examples/okde_demo.c $(LIB)
 build/formal-demo: examples/formal_demo.c $(LIB)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDLIBS)
 
+build/gtk-settings: compat/examples/gtk_settings.c $(GTK_LIB)
+	$(CC) $(CFLAGS) -Icompat/gtk -Icompat/glib -Icompat/gobject \
+		compat/examples/gtk_settings.c $(GTK_LIB) -o $@ $(LDLIBS)
+
 build/test_core: tests/test_core.c $(LIB)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDLIBS)
 
-test: build/test_core
+build/test_gtk: compat/tests/test_gtk.c $(GTK_LIB)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -Icompat/gtk -Icompat/glib -Icompat/gobject -Icompat \
+		compat/tests/test_gtk.c $(GTK_LIB) -o $@ $(LDLIBS)
+
+test: build/test_core build/test_gtk
 	./build/test_core
+	./build/test_gtk
 
 assets: assets/okuikit.okui
 
